@@ -1,0 +1,19 @@
+{
+  "principal": { "name": "", "role": "", "roleShort": "", "pronoun": "they", "patterns": [] },
+  "slack": { "workspaceUrl": "" },
+  "watcher": { "enabled": false },
+  "persona": { "learnVoice": true },
+  "repos": [],
+  "answer": {},
+  "trigger": {
+    "channels": [],
+    "channelNames": {},
+    "questionChannels": [],
+    "dms": true,
+    "postMode": "shadow",
+    "markPosts": true,
+    "maxRepliesPerThread": 3
+  },
+  "knowledge": { "channels": [] },
+  "review": { "enabled": false }
+}

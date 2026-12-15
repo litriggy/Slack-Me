@@ -1,0 +1,35 @@
+{
+  "name": "slack-me",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "SlackMe — a Slack assistant that answers as you",
+  "scripts": {
+    "start": "tsx src/poll.ts",
+    "repos:sync": "tsx src/cli.ts sync-repos",
+    "ask": "tsx src/cli.ts ask",
+    "digest": "tsx src/cli.ts digest",
+    "test": "D=\"$(mktemp -d)\" && cp -R test/fixtures/data-root/. \"$D\" && SLACKME_DATA_ROOT=\"$D\" SLACKME_TEST_STATE_DIR=\"$(mktemp -d)\" tsx --test $(find test -name '*.test.ts' -not -path 'test/fixtures/*' | sort)",
+    "typecheck": "tsc --noEmit",
+    "probe": "tsx src/cli.ts probe",
+    "history": "tsx src/cli.ts history",
+    "owner-backfill": "tsx src/cli.ts owner-backfill",
+    "tours": "tsx src/cli.ts tours"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@slack/bolt": "^5.2.0",
+    "@slack/web-api": "^8.7.0",
+    "dotenv": "^18.0.10",
+    "viem": "^2.58.10",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}

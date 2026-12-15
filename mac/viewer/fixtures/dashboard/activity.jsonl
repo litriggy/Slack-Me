@@ -1,0 +1,118 @@
+{"t": "2026-12-04T22:19:00.000Z", "kind": "answer", "channel": "C0FAKECHAN1", "ts": "1796422440.000000", "status": "posted", "reason": "question", "backfill": true}
+{"t": "2026-12-04T22:32:00.000Z", "kind": "answer", "channel": "C0FAKECHAN1", "ts": "1796423425.000000", "status": "refused", "reason": "question", "backfill": true}
+{"t": "2026-12-04T22:37:00.000Z", "kind": "answer", "channel": "C0FAKECHAN1", "ts": "1796423520.000000", "status": "refused", "reason": "mention", "backfill": true}
+{"t": "2026-12-04T23:28:00.000Z", "kind": "answer", "channel": "C0FAKECHAN2", "ts": "1796426810.000000", "status": "posted", "reason": "followup", "backfill": true}
+{"t": "2026-12-05T00:49:00.000Z", "kind": "answer", "channel": "C0FAKECHAN1", "ts": "1796431440.000000", "status": "posted", "reason": "mention", "backfill": true}
+{"t": "2026-12-05T01:14:00.000Z", "kind": "answer", "channel": "D0FAKEDM002", "ts": "1796432820.000000", "status": "skipped", "reason": "dm", "backfill": true}
+{"t": "2026-12-05T01:31:00.000Z", "kind": "answer", "channel": "C0FAKECHAN2", "ts": "1796434120.000000", "status": "posted", "reason": "question", "backfill": true}
+{"t": "2026-12-05T02:40:00.000Z", "kind": "answer", "channel": "C0FAKECHAN2", "ts": "1796438100.000000", "status": "skipped", "reason": "mention", "backfill": true}
+{"t": "2026-12-05T05:18:00.000Z", "kind": "answer", "channel": "C0FAKECHAN2", "ts": "1796447810.000000", "status": "refused", "reason": "followup", "backfill": true}
+{"t": "2026-12-05T06:53:00.000Z", "kind": "answer", "channel": "D0FAKEDM002", "ts": "1796453420.000000", "status": "skipped", "reason": "dm", "backfill": true}
+{"t": "2026-12-05T09:17:00.000Z", "kind": "answer", "channel": "C0FAKECHAN1", "ts": "1796462175.000000", "status": "posted", "reason": "followup", "backfill": true}
+{"t": "2026-12-05T09:48:00.000Z", "kind": "answer", "channel": "D0FAKEDM002", "ts": "1796464010.000000", "status": "skipped", "reason": "dm", "backfill": true}
+{"t": "2026-12-05T12:07:00.000Z", "kind": "answer", "channel": "C0FAKECHAN3", "ts": "1796472120.000000", "status": "skipped", "reason": "question", "backfill": true}
+{"t": "2026-12-05T13:48:00.000Z", "kind": "answer", "channel": "C0FAKECHAN1", "ts": "1796478270.000000", "status": "refused", "reason": "question", "backfill": true}
+{"t": "2026-12-05T14:43:00.000Z", "kind": "answer", "channel": "D0FAKEDM001", "ts": "1796481360.000000", "status": "posted", "reason": "dm", "backfill": true}
+{"t": "2026-12-05T18:11:00.000Z", "kind": "answer", "channel": "D0FAKEDM002", "ts": "1796494215.000000", "status": "skipped", "reason": "dm", "backfill": true}
+{"t": "2026-12-05T22:55:00.000Z", "kind": "answer", "channel": "C0FAKECHAN3", "ts": "1796510880.000000", "status": "posted", "reason": "followup", "backfill": true}
+{"t": "2026-12-06T00:48:00.000Z", "kind": "answer", "channel": "C0FAKECHAN2", "ts": "1796517780.000000", "status": "posted", "reason": "question", "backfill": true}
+{"t": "2026-12-06T03:07:00.000Z", "kind": "answer", "channel": "C0FAKECHAN2", "ts": "1796526350.000000", "status": "refused", "reason": "question", "backfill": true}
+{"t": "2026-12-06T04:10:00.000Z", "kind": "answer", "channel": "D0FAKEDM001", "ts": "1796529780.000000", "status": "skipped", "reason": "dm", "backfill": true}
+{"t": "2026-12-06T07:56:00.000Z", "kind": "answer", "channel": "C0FAKECHAN1", "ts": "1796543340.000000", "status": "posted", "reason": "question", "backfill": true}
+{"t": "2026-12-06T09:45:00.000Z", "kind": "answer", "channel": "C0FAKECHAN4", "ts": "1796550205.000000", "status": "skipped", "reason": "question", "backfill": true}
+{"t": "2026-12-06T09:46:00.000Z", "kind": "answer", "channel": "C0FAKECHAN4", "ts": "1796550060.000000", "status": "skipped", "reason": "question", "backfill": true}
+{"t": "2026-12-06T14:18:00.000Z", "kind": "answer", "channel": "D0FAKEDM002", "ts": "1796566585.000000", "status": "skipped", "reason": "dm", "backfill": true}
+{"t": "2026-12-06T14:56:00.000Z", "kind": "answer", "channel": "C0FAKECHAN4", "ts": "1796568540.000000", "status": "skipped", "reason": "question", "backfill": true}
+{"t": "2026-12-06T17:17:00.000Z", "kind": "answer", "channel": "D0FAKEDM002", "ts": "1796577350.000000", "status": "skipped", "reason": "dm", "backfill": true}
+{"t": "2026-12-06T23:58:00.000Z", "kind": "answer", "channel": "C0FAKECHAN4", "ts": "1796601435.000000", "status": "skipped", "reason": "mention", "backfill": true}
+{"t": "2026-12-07T01:38:00.000Z", "kind": "answer", "channel": "C0FAKECHAN1", "ts": "1796607410.000000", "status": "posted", "reason": "followup", "backfill": true}
+{"t": "2026-12-07T02:36:00.000Z", "kind": "answer", "channel": "C0FAKECHAN1", "ts": "1796610915.000000", "status": "posted", "reason": "followup", "backfill": true}
+{"t": "2026-12-07T02:41:00.000Z", "kind": "answer", "channel": "C0FAKECHAN4", "ts": "1796610840.000000", "status": "skipped", "reason": "followup", "backfill": true}
+{"t": "2026-12-07T03:24:00.000Z", "kind": "answer", "channel": "C0FAKECHAN1", "ts": "1796613700.000000", "status": "posted", "reason": "followup", "backfill": true}
+{"t": "2026-12-07T03:25:00.000Z", "kind": "answer", "channel": "D0FAKEDM002", "ts": "1796613830.000000", "status": "skipped", "reason": "dm", "backfill": true}
+{"t": "2026-12-07T03:50:00.000Z", "kind": "answer", "channel": "C0FAKECHAN2", "ts": "1796615190.000000", "status": "posted", "reason": "followup", "backfill": true}
+{"t": "2026-12-07T04:37:00.000Z", "kind": "answer", "channel": "D0FAKEDM002", "ts": "1796617800.000000", "status": "skipped", "reason": "dm", "backfill": true}
+{"t": "2026-12-07T05:18:00.000Z", "kind": "answer", "channel": "D0FAKEDM001", "ts": "1796620585.000000", "status": "skipped", "reason": "dm", "backfill": true}
+{"t": "2026-12-07T07:39:00.000Z", "kind": "answer", "channel": "D0FAKEDM002", "ts": "1796628720.000000", "status": "posted", "reason": "dm", "backfill": true}
+{"t": "2026-12-07T12:39:00.000Z", "kind": "answer", "channel": "D0FAKEDM002", "ts": "1796647000.000000", "status": "skipped", "reason": "dm", "backfill": true}
+{"t": "2026-12-07T14:34:00.000Z", "kind": "answer", "channel": "C0FAKECHAN1", "ts": "1796653740.000000", "status": "skipped", "reason": "question", "backfill": true}
+{"t": "2026-12-07T17:53:00.000Z", "kind": "answer", "channel": "C0FAKECHAN1", "ts": "1796665840.000000", "status": "skipped", "reason": "question", "backfill": true}
+{"t": "2026-12-07T22:36:00.000Z", "kind": "answer", "channel": "D0FAKEDM001", "ts": "1796682820.000000", "status": "skipped", "reason": "dm", "backfill": true}
+{"t": "2026-12-07T23:10:00.000Z", "kind": "answer", "channel": "D0FAKEDM002", "ts": "1796684860.000000", "status": "skipped", "reason": "dm", "backfill": true}
+{"t": "2026-12-07T23:54:00.000Z", "kind": "answer", "channel": "D0FAKEDM001", "ts": "1796687430.000000", "status": "skipped", "reason": "dm", "backfill": true}
+{"t": "2026-12-08T03:26:00.000Z", "kind": "answer", "channel": "C0FAKECHAN1", "ts": "1796700290.000000", "status": "posted", "reason": "mention", "backfill": true}
+{"t": "2026-12-08T06:48:00.000Z", "kind": "answer", "channel": "D0FAKEDM002", "ts": "1796712385.000000", "status": "skipped", "reason": "dm", "backfill": true}
+{"t": "2026-12-08T07:02:00.000Z", "kind": "answer", "channel": "C0FAKECHAN3", "ts": "1796713180.000000", "status": "posted", "reason": "question", "backfill": true}
+{"t": "2026-12-08T07:07:00.000Z", "kind": "answer", "channel": "C0FAKECHAN4", "ts": "1796713480.000000", "status": "skipped", "reason": "followup", "backfill": true}
+{"t": "2026-12-08T08:40:00.000Z", "kind": "answer", "channel": "D0FAKEDM002", "ts": "1796719155.000000", "status": "skipped", "reason": "dm", "backfill": true}
+{"t": "2026-12-08T09:01:00.000Z", "kind": "answer", "channel": "D0FAKEDM001", "ts": "1796720415.000000", "status": "skipped", "reason": "dm", "backfill": true}
+{"t": "2026-12-08T09:01:00.000Z", "kind": "answer", "channel": "C0FAKECHAN4", "ts": "1796720390.000000", "status": "skipped", "reason": "followup", "backfill": true}
+{"t": "2026-12-08T11:39:00.000Z", "kind": "answer", "channel": "D0FAKEDM001", "ts": "1796729730.000000", "status": "posted", "reason": "dm", "backfill": true}
+{"t": "2026-12-08T12:18:00.000Z", "kind": "answer", "channel": "C0FAKECHAN1", "ts": "1796732070.000000", "status": "skipped", "reason": "followup", "backfill": true}
+{"t": "2026-12-08T12:42:00.000Z", "kind": "answer", "channel": "D0FAKEDM001", "ts": "1796733420.000000", "status": "skipped", "reason": "dm", "backfill": true}
+{"t": "2026-12-08T21:38:00.000Z", "kind": "answer", "channel": "C0FAKECHAN3", "ts": "1796765720.000000", "status": "posted", "reason": "mention", "backfill": true}
+{"t": "2026-12-08T23:28:00.000Z", "kind": "answer", "channel": "C0FAKECHAN3", "ts": "1796772435.000000", "status": "posted", "reason": "mention", "backfill": true}
+{"t": "2026-12-09T00:59:00.000Z", "kind": "answer", "channel": "C0FAKECHAN3", "ts": "1796777730.000000", "status": "refused", "reason": "question", "backfill": true}
+{"t": "2026-12-09T03:04:00.000Z", "kind": "answer", "channel": "D0FAKEDM002", "ts": "1796785345.000000", "status": "posted", "reason": "dm", "backfill": true}
+{"t": "2026-12-09T07:09:00.000Z", "kind": "answer", "channel": "C0FAKECHAN1", "ts": "1796800095.000000", "status": "refused", "reason": "question", "backfill": true}
+{"t": "2026-12-09T09:09:00.000Z", "kind": "answer", "channel": "C0FAKECHAN2", "ts": "1796807295.000000", "status": "refused", "reason": "question", "backfill": true}
+{"t": "2026-12-09T09:34:00.000Z", "kind": "answer", "channel": "D0FAKEDM002", "ts": "1796808795.000000", "status": "skipped", "reason": "dm", "backfill": true}
+{"t": "2026-12-09T11:09:00.000Z", "kind": "answer", "channel": "D0FAKEDM002", "ts": "1796814120.000000", "status": "skipped", "reason": "dm", "backfill": true}
+{"t": "2026-12-09T13:10:00.000Z", "kind": "answer", "channel": "C0FAKECHAN1", "ts": "1796821705.000000", "status": "refused", "reason": "question", "backfill": true}
+{"t": "2026-12-09T13:26:00.000Z", "kind": "answer", "channel": "D0FAKEDM001", "ts": "1796822665.000000", "status": "skipped", "reason": "dm", "backfill": true}
+{"t": "2026-12-09T14:17:00.000Z", "kind": "answer", "channel": "D0FAKEDM002", "ts": "1796825775.000000", "status": "skipped", "reason": "dm", "backfill": true}
+{"t": "2026-12-09T16:21:00.000Z", "kind": "answer", "channel": "C0FAKECHAN2", "ts": "1796833165.000000", "status": "posted", "reason": "question", "backfill": true}
+{"t": "2026-12-09T19:41:00.000Z", "kind": "answer", "channel": "C0FAKECHAN3", "ts": "1796844960.000000", "status": "posted", "reason": "question", "backfill": true}
+{"t": "2026-12-09T20:33:00.000Z", "kind": "answer", "channel": "C0FAKECHAN3", "ts": "1796848080.000000", "status": "posted", "reason": "followup", "backfill": true}
+{"t": "2026-12-09T22:15:00.000Z", "kind": "answer", "channel": "C0FAKECHAN4", "ts": "1796854430.000000", "status": "skipped", "reason": "mention", "backfill": true}
+{"t": "2026-12-09T22:48:00.000Z", "kind": "answer", "channel": "C0FAKECHAN1", "ts": "1796856320.000000", "status": "posted", "reason": "question", "backfill": true}
+{"t": "2026-12-10T00:10:00.000Z", "kind": "answer", "channel": "C0FAKECHAN1", "ts": "1796861240.000000", "status": "posted", "reason": "mention", "backfill": true}
+{"t": "2026-12-10T00:31:00.000Z", "kind": "answer", "channel": "C0FAKECHAN1", "ts": "1796862360.000000", "status": "posted", "reason": "mention", "backfill": true}
+{"t": "2026-12-10T01:47:00.000Z", "kind": "answer", "channel": "C0FAKECHAN1", "ts": "1796866920.000000", "status": "posted", "reason": "mention", "backfill": true}
+{"t": "2026-12-10T02:18:00.000Z", "kind": "answer", "channel": "C0FAKECHAN4", "ts": "1796869010.000000", "status": "skipped", "reason": "mention", "backfill": true}
+{"t": "2026-12-10T03:10:00.000Z", "kind": "answer", "channel": "D0FAKEDM001", "ts": "1796871990.000000", "status": "skipped", "reason": "dm", "backfill": true}
+{"t": "2026-12-10T04:47:00.000Z", "kind": "answer", "channel": "D0FAKEDM001", "ts": "1796877880.000000", "status": "posted", "reason": "dm", "backfill": true}
+{"t": "2026-12-10T06:26:00.000Z", "kind": "answer", "channel": "C0FAKECHAN1", "ts": "1796883540.000000", "status": "posted", "reason": "question", "backfill": true}
+{"t": "2026-12-10T06:29:00.000Z", "kind": "answer", "channel": "C0FAKECHAN1", "ts": "1796883840.000000", "status": "posted", "reason": "question", "backfill": true}
+{"t": "2026-12-10T06:39:00.000Z", "kind": "answer", "channel": "D0FAKEDM002", "ts": "1796884440.000000", "status": "skipped", "reason": "dm", "backfill": true}
+{"t": "2026-12-10T09:12:00.000Z", "kind": "answer", "channel": "D0FAKEDM002", "ts": "1796893760.000000", "status": "skipped", "reason": "dm", "backfill": true}
+{"t": "2026-12-10T09:18:00.000Z", "kind": "answer", "channel": "D0FAKEDM002", "ts": "1796894210.000000", "status": "skipped", "reason": "dm", "backfill": true}
+{"t": "2026-12-10T10:05:00.000Z", "kind": "answer", "channel": "C0FAKECHAN3", "ts": "1796897005.000000", "status": "skipped", "reason": "question", "backfill": true}
+{"t": "2026-12-10T11:45:00.000Z", "kind": "answer", "channel": "C0FAKECHAN3", "ts": "1796902940.000000", "status": "posted", "reason": "mention", "backfill": true}
+{"t": "2026-12-10T11:54:00.000Z", "kind": "answer", "channel": "C0FAKECHAN3", "ts": "1796903220.000000", "status": "posted", "reason": "followup", "backfill": true}
+{"t": "2026-12-10T12:13:00.000Z", "kind": "answer", "channel": "C0FAKECHAN2", "ts": "1796904640.000000", "status": "posted", "reason": "mention", "backfill": true}
+{"t": "2026-12-10T12:57:00.000Z", "kind": "answer", "channel": "D0FAKEDM001", "ts": "1796907260.000000", "status": "skipped", "reason": "dm", "backfill": true}
+{"t": "2026-12-10T14:04:00.000Z", "kind": "answer", "channel": "C0FAKECHAN4", "ts": "1796911140.000000", "status": "skipped", "reason": "mention", "backfill": true}
+{"t": "2026-12-10T15:30:00.000Z", "kind": "answer", "channel": "C0FAKECHAN2", "ts": "1796916460.000000", "status": "posted", "reason": "mention", "backfill": true}
+{"t": "2026-12-10T15:37:00.000Z", "kind": "answer", "channel": "C0FAKECHAN1", "ts": "1796916975.000000", "status": "posted", "reason": "followup", "backfill": true}
+{"t": "2026-12-10T16:10:00.000Z", "kind": "answer", "channel": "C0FAKECHAN4", "ts": "1796918860.000000", "status": "skipped", "reason": "question", "backfill": true}
+{"t": "2026-12-10T16:51:00.000Z", "kind": "answer", "channel": "C0FAKECHAN1", "ts": "1796921300.000000", "status": "posted", "reason": "question", "backfill": true}
+{"t": "2026-12-11T00:10:00.000Z", "kind": "answer", "channel": "D0FAKEDM002", "ts": "1796947640.000000", "status": "skipped", "reason": "dm", "backfill": true}
+{"t": "2026-12-11T01:00:00.000Z", "kind": "answer", "channel": "C0FAKECHAN1", "ts": "1796950705.000000", "status": "skipped", "reason": "mention", "backfill": true}
+{"t": "2026-12-11T01:24:00.000Z", "kind": "answer", "channel": "C0FAKECHAN3", "ts": "1796951820.000000", "status": "posted", "reason": "followup", "backfill": true}
+{"t": "2026-12-11T02:41:00.000Z", "kind": "answer", "channel": "C0FAKECHAN3", "ts": "1796956560.000000", "status": "posted", "reason": "question", "backfill": true}
+{"t": "2026-12-11T03:25:00.000Z", "kind": "answer", "channel": "D0FAKEDM001", "ts": "1796959360.000000", "status": "skipped", "reason": "dm", "backfill": true}
+{"t": "2026-12-11T04:00:00.000Z", "kind": "answer", "channel": "C0FAKECHAN4", "ts": "1796961460.000000", "status": "skipped", "reason": "followup", "backfill": true}
+{"t": "2026-12-11T04:01:00.000Z", "kind": "answer", "channel": "C0FAKECHAN1", "ts": "1796961500.000000", "status": "skipped", "reason": "followup", "backfill": true}
+{"t": "2026-12-11T04:25:00.000Z", "kind": "answer", "channel": "C0FAKECHAN4", "ts": "1796962960.000000", "status": "skipped", "reason": "mention", "backfill": true}
+{"t": "2026-12-11T06:15:00.000Z", "kind": "answer", "channel": "C0FAKECHAN1", "ts": "1796969280.000000", "status": "skipped", "reason": "followup", "backfill": true}
+{"t": "2026-12-11T08:15:00.000Z", "kind": "answer", "channel": "C0FAKECHAN3", "ts": "1796976480.000000", "status": "refused", "reason": "mention", "backfill": true}
+{"t": "2026-12-11T11:40:00.000Z", "kind": "boot", "status": "live", "user": "U0FAKEOWNER", "requester": "Owner"}
+{"t": "2026-12-11T11:49:11.000Z", "kind": "post", "channel": "C0FAKECHAN1", "threadTs": "1796989660.000000", "ts": "1796989751.000000", "status": "sent", "text": ":robot_face: On it, I'll summarize shortly."}
+{"t": "2026-12-11T11:51:59.000Z", "kind": "post", "channel": "C0FAKECHAN1", "threadTs": "1796989660.000000", "ts": "1796989919.000000", "status": "sent", "text": ":robot_face: Short answer: *yes* :white_check_mark: details are in <https://example.com/docs|the doc>."}
+{"t": "2026-12-11T11:52:00.000Z", "kind": "answer", "channel": "C0FAKECHAN1", "ts": "1796989660.000000", "status": "posted", "reason": "followup", "user": "U0FAKEUSER1", "requester": "Alex", "route": "deep", "model": "opus", "firstMs": 91000, "doneMs": 260000, "costUsd": 0.055, "text": "Can we merge PR #61 today? <@U0FAKEOWNER> the CI check is still flaky"}
+{"t": "2026-12-11T12:04:59.000Z", "kind": "post", "channel": "D0FAKEDM001", "ts": "1796990699.000000", "status": "sent", "text": ":robot_face: Short answer: *yes* :white_check_mark: details are in <https://example.com/docs|the doc>."}
+{"t": "2026-12-11T12:05:00.000Z", "kind": "answer", "channel": "D0FAKEDM001", "ts": "1796990652.000000", "status": "posted", "reason": "dm", "user": "U0FAKEUSER1", "requester": "Alex", "route": "quick", "model": "sonnet", "firstMs": 43200, "doneMs": 48000, "costUsd": 0.075, "text": "Where is the staging config documented?"}
+{"t": "2026-12-11T12:20:00.000Z", "kind": "answer", "channel": "D0FAKEDM002", "ts": "1796991555.000000", "status": "skipped", "reason": "dm", "user": "U0FAKEUSER2", "requester": "Sam"}
+{"t": "2026-12-11T12:33:59.000Z", "kind": "post", "channel": "C0FAKECHAN2", "threadTs": "1796992365.000000", "ts": "1796992439.000000", "status": "sent", "text": ":robot_face: Short answer: *yes* :white_check_mark: details are in <https://example.com/docs|the doc>."}
+{"t": "2026-12-11T12:34:00.000Z", "kind": "answer", "channel": "C0FAKECHAN2", "ts": "1796992365.000000", "status": "posted", "reason": "mention", "user": "U0FAKEUSER2", "requester": "Sam", "route": "quick", "model": "sonnet", "firstMs": 67500, "doneMs": 75000, "costUsd": 0.136, "text": "Which build is on staging right now?"}
+{"t": "2026-12-11T12:49:59.000Z", "kind": "post", "channel": "D0FAKEDM001", "ts": "1796993399.000000", "status": "sent", "text": ":robot_face: Short answer: *yes* :white_check_mark: details are in <https://example.com/docs|the doc>."}
+{"t": "2026-12-11T12:50:00.000Z", "kind": "answer", "channel": "D0FAKEDM001", "ts": "1796993360.000000", "status": "refused", "reason": "dm", "user": "U0FAKEUSER1", "requester": "Alex", "route": "quick", "model": "sonnet", "firstMs": 36000, "doneMs": 40000, "costUsd": 0.052, "text": "Any plans for the weekend?", "note": "personal"}
+{"t": "2026-12-11T13:05:53.000Z", "kind": "post", "channel": "C0FAKECHAN1", "threadTs": "1796994220.000000", "ts": "1796994353.000000", "status": "sent", "text": ":robot_face: On it, I'll summarize shortly."}
+{"t": "2026-12-11T13:09:59.000Z", "kind": "post", "channel": "C0FAKECHAN1", "threadTs": "1796994220.000000", "ts": "1796994599.000000", "status": "sent", "text": ":robot_face: Short answer: *yes* :white_check_mark: details are in <https://example.com/docs|the doc>."}
+{"t": "2026-12-11T13:10:00.000Z", "kind": "answer", "channel": "C0FAKECHAN1", "ts": "1796994220.000000", "status": "posted", "reason": "followup", "user": "U0FAKEUSER1", "requester": "Alex", "route": "deep", "model": "opus", "firstMs": 133000, "doneMs": 380000, "costUsd": 0.27, "text": "Could you review api-server#3?"}
+{"t": "2026-12-11T13:11:00.000Z", "kind": "review", "repo": "example-org/api-server", "number": 3, "channel": "C0FAKECHAN1", "status": "queued", "requester": "Alex"}
+{"t": "2026-12-11T13:12:00.000Z", "kind": "post", "channel": "D0FAKEDM002", "status": "failed", "note": "MCP timeout after 60s", "text": ":robot_face: I'll check again tomorrow morning."}
+{"t": "2026-12-11T13:20:00.000Z", "kind": "review", "repo": "example-org/mobile-app", "number": 12, "channel": "C0FAKECHAN1", "status": "failed", "note": "review tool: no JSON output"}
+{"t": "2026-12-11T13:31:00.000Z", "kind": "answer", "channel": "C0FAKECHAN4", "ts": "1796995560.000000", "status": "skipped", "reason": "question", "user": "U0FAKEUSER3", "requester": "Jordan"}
+{"t": "2026-12-11T13:40:00.000Z", "kind": "action", "channel": "C0FAKECHAN2", "status": "success", "requester": "Owner", "text": "sent 50 credits to Alex"}

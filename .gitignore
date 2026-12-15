@@ -1,0 +1,22 @@
+# dependencies and builds
+/node_modules/
+/dist/
+*.app/
+*.zip
+# an install's own data (never in git) — anchored: test/fixtures has its own synthetic config/ and workspace/
+/config/
+/state/
+/workspace/
+/profile/
+/review/
+.env
+.env.*
+/.claude-home/
+# private pack, owner-only files
+/src/actions/
+/src/legacy/
+/test/private/
+/test/golden/
+/private/
+# macOS
+.DS_Store
