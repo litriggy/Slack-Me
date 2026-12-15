@@ -64,3 +64,7 @@ mac/viewer/build.sh        # 앱(개발 모드: 이 체크아웃에서 봇을 �
 - **원격 작업** — Rex 세션으로 다른 컴퓨터에서 작업(승인 필수, 허용한 호스트만).
 - **다른 LLM 작업 기록 가져오기** — 각 CLI의 작업 세션에서 결정을 모아요(소스마다 켜고 끔).
 - **네이티브 봇** — 봇을 Swift로 다시 써서 Node 없이 앱 하나로.
+
+## 라이선스
+
+MIT (`LICENSE`). `vendor/pr-tour/`에는 각자의 라이선스가 있어요: pr-tour(MIT), highlight.js(BSD-3-Clause).
