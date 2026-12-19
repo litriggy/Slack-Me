@@ -32,8 +32,12 @@ SWIFT_BUILD="$DIST/swift-build"
 BINARIES=(slackme-bot slackme-guard slackme-save)
 SCRATCH="$(mktemp -d)"
 trap 'rm -rf "$SCRATCH"' EXIT
-export SLACKME_TEST_STATE_DIR="$SCRATCH/state"   # the tsx helpers below never touch the live bot's state
-mkdir -p "$SLACKME_TEST_STATE_DIR"
+# An install's data (the team preset's repos, the privacy scan's names): SLACKME_DATA_ROOT, else this checkout's own,
+# else the app's on this Mac.
+INSTALL_DATA="${SLACKME_DATA_ROOT:-}"
+APP_DATA="$HOME/Library/Application Support/SlackMe"
+if [ -z "$INSTALL_DATA" ] && [ ! -f "$REPO/config/slackme.json" ] && [ -f "$APP_DATA/config/slackme.json" ]; then INSTALL_DATA="$APP_DATA"; fi
+INSTALL_DATA="${INSTALL_DATA:-$REPO}"
 # The bot keeps running on this Mac while a release builds: Swift compiles at low priority, 4 jobs at a time.
 SWIFT=(nice -n 10 swift)
 SWIFT_ARGS=(--package-path "$REPO/swift" --scratch-path "$SWIFT_BUILD" -j 4)
@@ -46,12 +50,12 @@ if [ "$(xcode-select -p 2>/dev/null || true)" = "$CLT" ] && [ -d "$CLT/Library/D
   SWIFT_TEST_ARGS=(-Xswiftc -F -Xswiftc "$FW" -Xlinker -F -Xlinker "$FW" -Xlinker -rpath -Xlinker "$FW" -Xlinker -rpath -Xlinker "$CLT/Library/Developer/usr/lib")
 fi
 
-echo "== 1/8 typecheck + tests (TypeScript and Swift)"
-npx tsc --noEmit -p .
-npm test > "$SCRATCH/test.log" 2>&1 || { tail -40 "$SCRATCH/test.log"; echo "tests failed"; exit 1; }
-# A debug build in swift/.build first: the guard tests run the slackme-guard it leaves in swift/.build/debug.
+echo "== 1/8 tests"
+# A debug build in swift/.build first: the guard tests run the slackme-guard it leaves in swift/.build/debug. The tests
+# never see an install's data root, and a program one starts keeps its state in the scratch folder.
 # ${a[@]+"${a[@]}"}: macOS /bin/bash 3.2 aborts on an empty array under set -u.
-{ "${SWIFT[@]}" build --package-path swift -j 4 && "${SWIFT[@]}" test --package-path swift -j 4 ${SWIFT_TEST_ARGS[@]+"${SWIFT_TEST_ARGS[@]}"}; } > "$SCRATCH/swift-test.log" 2>&1 \
+TEST_ENV=(env -u SLACKME_DATA_ROOT -u SLACKME_CODE_ROOT SLACKME_TEST_STATE_DIR="$SCRATCH/state")
+{ "${SWIFT[@]}" build --package-path swift -j 4 && "${TEST_ENV[@]}" "${SWIFT[@]}" test --package-path swift -j 4 ${SWIFT_TEST_ARGS[@]+"${SWIFT_TEST_ARGS[@]}"}; } > "$SCRATCH/swift-test.log" 2>&1 \
   || { grep -E "✘|error:" "$SCRATCH/swift-test.log" | head -20 || true; tail -5 "$SCRATCH/swift-test.log"; echo "swift tests failed"; exit 1; }
 grep -E "Test run with" "$SCRATCH/swift-test.log" | tail -1 || true
 
@@ -107,8 +111,18 @@ done
 mkdir -p "$BOT"
 rsync -a --exclude '.*' vendor/ "$BOT/vendor/"
 rsync -a --exclude '.*' templates/ "$BOT/templates/"
-# Only on request: it bakes this install's repo addresses into the shared app.
-if [ "${TEAM_PRESET:-${TEAM_PRESET_DEFAULT:-0}}" = 1 ]; then node --import tsx release/team-preset.ts > "$BOT/templates/team-preset.json"; fi
+# Only on request: it bakes this install's repo addresses into the shared app (its config's repos, as org GitHub
+# addresses the setup screen prefills).
+if [ "${TEAM_PRESET:-${TEAM_PRESET_DEFAULT:-0}}" = 1 ]; then
+  python3 -I - "$INSTALL_DATA/config/slackme.json" > "$BOT/templates/team-preset.json" <<'PY' || { echo "TEAM_PRESET=1: no usable config in ${INSTALL_DATA/#$HOME/~}"; exit 1; }
+import json, re, sys
+repos = json.load(open(sys.argv[1], encoding="utf-8")).get("repos", [])
+slug = re.compile(r"[A-Za-z0-9._-]+/[A-Za-z0-9._-]+")
+if not all(isinstance(r, dict) and isinstance(r.get("slug"), str) and slug.fullmatch(r["slug"]) for r in repos):
+    sys.exit("config repos: every entry needs a slug owner/name")
+print(json.dumps({"repos": [f"https://github.com/{r['slug']}" for r in repos]}, indent=2, ensure_ascii=False))
+PY
+fi
 
 echo "== 5/8 sign"
 # Outer seal only: the binaries keep the ad-hoc signature strip gave them, the watcher the one its build gave it.
@@ -162,13 +176,10 @@ codesign --verify --deep --strict "$APP" || { echo "running the app changed the 
 
 echo "== 7/8 privacy (the whole folder that ships: app + guide, the Swift binaries included)"
 cp "release/설치 안내.txt" "$STAGE/"
-# Checked against an install's data: SLACKME_DATA_ROOT, else this checkout's own, else the app's on this Mac. Without
-# any, the scan checks shapes and this Mac's user name and home only.
-SCAN_DATA="${SLACKME_DATA_ROOT:-}"
-APP_DATA="$HOME/Library/Application Support/SlackMe"
-if [ -z "$SCAN_DATA" ] && [ ! -f "$REPO/config/slackme.json" ] && [ -f "$APP_DATA/config/slackme.json" ]; then SCAN_DATA="$APP_DATA"; fi
-[ -n "$SCAN_DATA" ] && echo "   with the install's data in ${SCAN_DATA/#$HOME/~}"
-SLACKME_DATA_ROOT="${SCAN_DATA:-$REPO}" "$BIN/slackme-privacy-scan" "$STAGE"
+# Checked against the install's data (INSTALL_DATA). Without any, the scan checks shapes and this Mac's user name and
+# home only.
+[ "$INSTALL_DATA" != "$REPO" ] && echo "   with the install's data in ${INSTALL_DATA/#$HOME/~}"
+SLACKME_DATA_ROOT="$INSTALL_DATA" "$BIN/slackme-privacy-scan" "$STAGE"
 
 echo "== 8/8 zip"
 ZIP="$DIST/SlackMe-$VERSION.zip"
