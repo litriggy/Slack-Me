@@ -2,9 +2,9 @@ import Foundation
 import os
 @_exported import SlackMeKit
 
-/// Where the checkout is (for test/fixtures and the vectors). SLACKME_TEST_REPO_ROOT wins; else found by walking up
-/// from this source file (also when #filePath is prefix-mapped to "./…": then from the working directory) and from the
-/// working directory, looking for swift/Package.swift next to test/fixtures/data-root.
+/// Where the checkout is (for swift/Tests/Fixtures and swift/Tests/Vectors). SLACKME_TEST_REPO_ROOT wins; else found by
+/// walking up from this source file (also when #filePath is prefix-mapped to "./…": then from the working directory) and
+/// from the working directory, looking for swift/Package.swift next to swift/Tests/Fixtures/data-root.
 public enum TestRepo {
   public static let root: String = {
     if let r = ProcessInfo.processInfo.environment["SLACKME_TEST_REPO_ROOT"], !r.isEmpty { return r }
@@ -13,7 +13,7 @@ public enum TestRepo {
     for start in [JSPath.dirname(here), cwd] {
       var dir = start
       while true {
-        if FS.exists(JSPath.join(dir, "swift", "Package.swift")) && FS.exists(JSPath.join(dir, "test", "fixtures", "data-root")) { return dir }
+        if FS.exists(JSPath.join(dir, "swift", "Package.swift")) && FS.exists(JSPath.join(dir, "swift", "Tests", "Fixtures", "data-root")) { return dir }
         let up = JSPath.dirname(dir)
         if up == dir { break }
         dir = up
@@ -22,11 +22,11 @@ public enum TestRepo {
     fatalError("SlackMeTesting: cannot find the checkout (set SLACKME_TEST_REPO_ROOT)")
   }()
 
-  public static var fixtureDataRoot: String { JSPath.join(root, "test", "fixtures", "data-root") }
+  public static var fixtureDataRoot: String { JSPath.join(root, "swift", "Tests", "Fixtures", "data-root") }
 }
 
-/// A scratch copy of test/fixtures/data-root (principal "Alex", fake ids, no .env) with its own state dir, as
-/// `npm test` sets up: SLACKME_DATA_ROOT = the copy, SLACKME_TEST_STATE_DIR = a separate temp dir.
+/// A scratch copy of swift/Tests/Fixtures/data-root (principal "Alex", fake ids, no .env) with its own state dir:
+/// SLACKME_DATA_ROOT = the copy, SLACKME_TEST_STATE_DIR = a separate temp dir.
 public struct TempDataRoot: Sendable {
   public let base: String
   public let paths: Paths
@@ -47,7 +47,7 @@ public struct TempDataRoot: Sendable {
   /// The fixture config, as loadConfig() reads it.
   public func config() throws -> Config { try ConfigLoader.load(file: paths.configFile) }
 
-  /// The environment `npm test` gives (no .env): SLACKME_DATA_ROOT and SLACKME_TEST_STATE_DIR plus `extra`.
+  /// A test bot's environment (no .env): SLACKME_DATA_ROOT and SLACKME_TEST_STATE_DIR plus `extra`.
   public func env(_ extra: [String: String] = [:]) -> BotEnv {
     var v = ["SLACKME_DATA_ROOT": paths.dataRoot, "SLACKME_TEST_STATE_DIR": paths.stateDir, "PATH": "/usr/bin:/bin:/usr/sbin:/sbin"]
     for (k, x) in extra { v[k] = x }

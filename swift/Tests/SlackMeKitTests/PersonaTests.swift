@@ -203,25 +203,4 @@ struct PersonaVectorTests {
     }
     #expect(bad.isEmpty, "\(bad.map(\.description).joined(separator: "\n"))")
   }
-
-  @Test("private: the owner principal with the pack's wording renders every prompt exactly as TS (skipped without the golden files)")
-  func privateVectors() throws {
-    guard let vs = try Vectors.loadPrivate("persona-private") else { return }
-    let packV = try #require(vs.first { $0.fn == "pack" }?.output)
-    func pairs(_ v: JSONValue?) -> [(key: String, text: String)] {
-      (v?.arrayValue ?? []).compactMap { e in e.arrayValue.flatMap { a in a.count == 2 ? (a[0].stringValue ?? "", a[1].stringValue ?? "") : nil } }
-    }
-    let pack = PackDescription(slots: pairs(packV["slots"]), texts: pairs(packV["texts"]), flags: flags(packV["flags"]), flagsNone: flags(packV["flagsNone"]))
-    let bad = Vectors.check(vs) { v in
-      switch v.fn {
-      case "pack": return v.output
-      case "configTokens": return .pairs(cfgTokens(v["cfg"], packTexts: pack.textMap))
-      case "render":
-        let tpl = PromptTemplates.all.first { $0.name == v["template"]?.stringValue }!.text
-        return .string(try Persona.render(tpl, principal: principal(v["principal"]), flags: flags(v["flags"]), configTokens: cfgTokens(v["cfg"], packTexts: pack.textMap), slots: Persona.slots(pack: pack.slotMap)))
-      default: throw BotError("unknown fn \(v.fn)")
-      }
-    }
-    #expect(bad.isEmpty, "\(bad.count) private persona vectors differ")
-  }
 }

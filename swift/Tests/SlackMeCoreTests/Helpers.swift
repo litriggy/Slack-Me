@@ -58,7 +58,7 @@ final class IdSequence: @unchecked Sendable {
   }
 }
 
-/// The fixture persona's rendered prompts (pack-less, as `npm test` sees them).
+/// The fixture persona's rendered prompts (no pack).
 func fixturePrompts(_ root: TempDataRoot, pack: PackDescription = .none) throws -> CorePrompts {
   try CorePrompts(persona: PersonaContext(cfg: try root.config(), env: root.env(), pack: pack))
 }

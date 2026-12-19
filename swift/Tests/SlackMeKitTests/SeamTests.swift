@@ -55,13 +55,6 @@ struct SeamVectorTests {
     }
     #expect(bad.isEmpty, "\(bad.map(\.description).joined(separator: "\n"))")
     #expect(FS.exists(JSPath.join(d.paths.sandboxHome, ".claude")) && FS.exists(JSPath.join(d.paths.sandboxHome, "tmp")), "dirs created like TS")
-    // Private: the pack's strip fragments (skipped without the golden files).
-    if let priv = try Vectors.loadPrivate("childenv-private") {
-      let bad = Vectors.check(priv) { v in
-        d.pairs(ChildEnvs.connector(env: BotEnv(dict(v["env"])), stripEnv: strings(v["stripEnv"]), extra: dict(v["extra"])))
-      }
-      #expect(bad.isEmpty, "\(bad.count) private childenv vectors differ")
-    }
   }
 
   @Test("HookCommand: settings JSON per TS call site, shq, and the shared argv normalisation")

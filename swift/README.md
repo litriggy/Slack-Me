@@ -6,7 +6,7 @@ behaviour where it matters (prompts, fixed Slack texts, state files, config vali
 
 ```
 swift build                     # debug
-swift test                      # swift-testing; needs this checkout's test/fixtures and Tests/Vectors
+swift test                      # swift-testing; needs this checkout's Tests/Fixtures and Tests/Vectors
 swift build -c release -Xswiftc -file-prefix-map -Xswiftc "$PWD=."   # what ships: no build paths in the binaries
 ```
 

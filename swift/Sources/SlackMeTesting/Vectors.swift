@@ -1,6 +1,7 @@
 import SlackMeKit
 
-/// One parity vector: a line {"fn","input","output"} that scripts/export-parity.ts wrote from the TS code.
+/// One vector: a line {"fn","input","output"} of swift/Tests/Vectors (the TypeScript bot's last export, kept by hand
+/// since: see swift/README.md).
 public struct Vector: Sendable {
   public let file: String
   public let line: Int
@@ -22,20 +23,12 @@ public struct VectorMismatch: Sendable, CustomStringConvertible {
   }
 }
 
-/// The vector files: public ones in swift/Tests/Vectors (always present), private ones in test/golden/swift (only in
-/// the owner's checkout: tests that need them skip when they are absent).
+/// The vector files, in swift/Tests/Vectors.
 public enum Vectors {
-  public static var publicDir: String { JSPath.join(TestRepo.root, "swift", "Tests", "Vectors") }
-  public static var privateDir: String { JSPath.join(TestRepo.root, "test", "golden", "swift") }
+  public static var dir: String { JSPath.join(TestRepo.root, "swift", "Tests", "Vectors") }
 
-  /// `<name>.jsonl` from the public vectors.
-  public static func load(_ name: String) throws -> [Vector] { try read(JSPath.join(publicDir, "\(name).jsonl")) }
-
-  /// `<name>.jsonl` from the private vectors, nil when that file is not here.
-  public static func loadPrivate(_ name: String) throws -> [Vector]? {
-    let f = JSPath.join(privateDir, "\(name).jsonl")
-    return FS.exists(f) ? try read(f) : nil
-  }
+  /// `<name>.jsonl`.
+  public static func load(_ name: String) throws -> [Vector] { try read(JSPath.join(dir, "\(name).jsonl")) }
 
   static func read(_ file: String) throws -> [Vector] {
     let text = try FS.readText(file)

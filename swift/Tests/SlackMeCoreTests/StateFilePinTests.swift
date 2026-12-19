@@ -1,6 +1,7 @@
-// Wave 2, item 9 (rollback): the TS bot must read what the Swift bot wrote. These are the state and config files the TS
-// test test/rollback-readability.test.ts reads — produced here by the Swift code itself (invented data, fixed clock and
-// ids) and committed under test/fixtures/swift-state. SLACKME_WRITE_FIXTURES=1 rewrites them; otherwise they must match.
+// The state and config files as the bot writes them, pinned byte for byte under swift/Tests/Fixtures/state-files. The
+// bot reads them back after a restart and the app reads them too (approvals.json and reviews.json for the dashboard and
+// the supervisor's idle check, config.json everywhere), so a change in their bytes is a format change. Invented data, a
+// fixed clock and fixed ids. SLACKME_WRITE_FIXTURES=1 rewrites them after a deliberate change; otherwise they must match.
 import Foundation
 import os
 @testable import SlackMeCore
@@ -9,10 +10,10 @@ import SlackMeReview
 import SlackMeTesting
 import Testing
 
-@Suite("rollback fixtures")
+@Suite("state files, byte for byte")
 @BotActor
-struct RollbackFixtureTests {
-  static let dir = JSPath.join(TestRepo.root, "test", "fixtures", "swift-state")
+struct StateFilePinTests {
+  static let dir = JSPath.join(TestRepo.root, "swift", "Tests", "Fixtures", "state-files")
   static let T = 1_700_000_000_000
 
   /// Writes the fixture (SLACKME_WRITE_FIXTURES=1) or checks it is byte-identical.
@@ -22,10 +23,10 @@ struct RollbackFixtureTests {
       try FS.mkdirp(Self.dir)
       try FS.writeFile(file, produced)
     }
-    #expect(produced == (try? FS.readText(file)), "\(name) is not what Swift writes (SLACKME_WRITE_FIXTURES=1 to rewrite)")
+    #expect(produced == (try? FS.readText(file)), "\(name) is not what the bot writes (SLACKME_WRITE_FIXTURES=1 to rewrite)")
   }
 
-  @Test("approvals.json as the Swift core writes it: pending+bound, done+spent, failed (+ a late reply), executing — with `key`")
+  @Test("approvals.json as the core writes it: pending+bound, done+spent, failed (+ a late reply), executing — with `key`")
   func approvals() async throws {
     let root = try TempDataRoot(copyFixture: false)
     defer { root.remove() }
@@ -55,7 +56,7 @@ struct RollbackFixtureTests {
     try pin("approvals.json", try FS.readText(root.paths.state("approvals.json")))
   }
 
-  @Test("reviews.json as the Swift review store writes it: queued, awaiting approval with a full result, posted, a shadow job")
+  @Test("reviews.json as the review store writes it: queued, awaiting approval with a full result, posted, a shadow job")
   func reviews() throws {
     let root = try TempDataRoot(copyFixture: false)
     defer { root.remove() }
@@ -95,13 +96,13 @@ struct RollbackFixtureTests {
         extra: ["shadow": true]),
     ]
     try store.mutate { list in list.append(contentsOf: jobs.map(\.json)) }
-    #expect(store.jobs() == jobs, "Swift reads its own file back")
+    #expect(store.jobs() == jobs, "the store reads its own file back")
     try pin("reviews.json", try FS.readText(root.paths.state("reviews.json")))
   }
 
-  @Test("config.json as slackme-save writes it with the Swift-only blocks (backends, sessionMemory)")
+  @Test("config.json as slackme-save writes it after a patch that adds blocks (backends, sessionMemory)")
   func config() async throws {
-    let base = try TempDataRoot.makeTempDir("acs-rollback-cfg-")
+    let base = try TempDataRoot.makeTempDir("slackme-pin-cfg-")
     defer { FS.rm(base, recursive: true) }
     let data = JSPath.join(base, "data")
     try FS.mkdirp(JSPath.join(data, "config"))

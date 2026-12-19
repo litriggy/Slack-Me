@@ -4,7 +4,7 @@
 *.zip
 /swift/.build/
 /swift/.swiftpm/
-# an install's own data (never in git) — anchored: test/fixtures has its own synthetic config/ and workspace/
+# an install's own data (never in git) — anchored: swift/Tests/Fixtures/data-root has its own synthetic config/ and workspace/
 /config/
 /state/
 /workspace/
