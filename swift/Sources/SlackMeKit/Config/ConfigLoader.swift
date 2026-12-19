@@ -291,8 +291,12 @@ public enum ConfigLoader {
           out.append(custom(at + ["preflight", .string(p.tool)], "\"\(p.check)\" is an approval tool: a preflight must be read-only"))
         }
       }
-      for (i, t) in s.autoExecute.enumerated() where !s.approvalTools.contains(where: { jsStrictEquals($0, t) }) {
-        out.append(custom(at + ["autoExecute", .number(Double(i))], "\"\(t)\" is not in approvalTools: only an approval tool can run without the ✅"))
+      for (i, t) in s.autoExecute.enumerated() {
+        if !s.approvalTools.contains(where: { jsStrictEquals($0, t) }) {
+          out.append(custom(at + ["autoExecute", .number(Double(i))], "\"\(t)\" is not in approvalTools: only an approval tool can run without the ✅"))
+        } else if s.preflightTool(for: t) == nil {
+          out.append(custom(at + ["autoExecute", .number(Double(i))], "\"\(t)\" has no preflight: a tool runs without the ✅ only after its check passes"))
+        }
       }
       if !s.tools.isEmpty && !s.secretEnv.isEmpty {
         out.append(custom(at + ["secretEnv"], "Invalid secretEnv: a server with tools is started by claude from its MCP config, so it gets no secrets (put the secret tools on a server of their own)"))

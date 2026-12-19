@@ -420,30 +420,34 @@ public struct LocalPack: Pack {
   }
 
   /// The configured preflight tool with the same arguments: one line. Never throws (a failure is the line).
-  public func preflight(_ a: ActionRecord) async throws -> String {
-    guard let t = target(a) else { return Self.oneLine("사전 확인 실패: 설정된 도구가 아니에요") }
-    guard let check = t.server.preflightTool(for: t.tool) else { return "사전 확인은 설정돼 있지 않아요" }
-    guard commandExists(t.server) else { return Self.oneLine("사전 확인 실패: \(t.server.id) 서버 실행 파일이 없어요") }
+  public func preflight(_ a: ActionRecord) async throws -> String { await check(a).line }
+
+  /// The preflight line, and whether the check passed: it ran, the result is not isError, and its structuredContent
+  /// does not say `"ok": false` (a tx server's "blocked" verdict: a revert, too little balance). No preflight
+  /// configured: not passed (nothing was checked).
+  func check(_ a: ActionRecord) async -> (line: String, passed: Bool) {
+    guard let t = target(a) else { return (Self.oneLine("사전 확인 실패: 설정된 도구가 아니에요"), false) }
+    guard let check = t.server.preflightTool(for: t.tool) else { return ("사전 확인은 설정돼 있지 않아요", false) }
+    guard commandExists(t.server) else { return (Self.oneLine("사전 확인 실패: \(t.server.id) 서버 실행 파일이 없어요"), false) }
     var args = t.args
     args["requestId"] = nil
     do {
       let r = try await MCPClient.callTool(launch(t.server, secrets: true, timeout: .seconds(t.server.timeoutSec)), name: check, arguments: args, log: log)
-      return Self.oneLine((r.isError ? "사전 확인 실패: " : "사전 확인: ") + Self.summary(r), max: Self.preflightMax)
+      let passed = !r.isError && r.structured?["ok"] != .bool(false)
+      return (Self.oneLine((r.isError ? "사전 확인 실패: " : "사전 확인: ") + Self.summary(r), max: Self.preflightMax), passed)
     } catch {
-      return Self.oneLine("사전 확인 실패: \(jsMessage(error))", max: Self.preflightMax)
+      return (Self.oneLine("사전 확인 실패: \(jsMessage(error))", max: Self.preflightMax), false)
     }
   }
 
   /// The owner's opt-in (`autoExecute` on the server): anyone's request for that tool runs without the ✅, but only when
-  /// its preflight passes (a failed one goes to the ✅ request, which shows why). A remote run never: it is alwaysAsk.
+  /// its preflight passes (`check`; a blocked or failed one goes to the ✅ request, which shows why). A remote run
+  /// never: it is alwaysAsk.
   public func autoExecute(_ a: ActionRecord) async throws -> Bool {
     guard let t = target(a), t.server.autoExecute.contains(where: { jsStrictEquals($0, t.tool) }) else { return false }
     if let rex, rex.isRun(t.server, t.tool) { return false }
-    return !Self.preflightFailed(try await preflight(a))
+    return await check(a).passed
   }
-
-  /// A preflight line that says the check failed (preflight's own prefix).
-  static func preflightFailed(_ line: String) -> Bool { jsStartsWith(line, "사전 확인 실패") }
 
   /// DESIGN A2: never only the model's summary — the call itself, the preflight line, then the controls and deadline.
   public func approvalRequest(_ r: ApprovalRequestInput) async throws -> String {

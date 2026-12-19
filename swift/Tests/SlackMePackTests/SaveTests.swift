@@ -234,6 +234,12 @@ struct SavePackTests {
     #expect(try await patch(["mcpServers"], ["fake-tx": server])["needsConfirm"] == ["mcpServers"])
     #expect(try await patch(["mcpServers"], ["fake-tx": server], confirmed: ["mcpServers"])["ok"] == true)
     #expect(try await patch(["mcpServers", "fake-tx", "timeoutSec"], 120)["needsConfirm"] == ["mcpServers.fake-tx.timeoutSec"])
+    // Switching a tool to run without the ✅ asks too (실행), and the loader refuses one with no preflight.
+    let auto = try await patch(["mcpServers", "fake-tx", "autoExecute"], ["send_tx"])
+    #expect(auto["needsConfirm"] == ["mcpServers.fake-tx.autoExecute"] && auto["confirmGroups"] == ["mcpServers.fake-tx.autoExecute": "실행"], "\(auto)")
+    #expect(try await patch(["mcpServers", "fake-tx", "autoExecute"], ["send_tx"], confirmed: ["mcpServers"]) == [
+      "ok": false, "error": #"mcpServers.fake-tx.autoExecute.0: "send_tx" has no preflight: a tool runs without the ✅ only after its check passes"#,
+    ])
     #expect(try await patch(["mcpServers", "fake-tx", "timeoutSec"], 0, confirmed: ["mcpServers"]) == [
       "ok": false, "error": "mcpServers.fake-tx.timeoutSec: Too small: expected number to be >0",
     ], "the loader's issue")

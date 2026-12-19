@@ -640,17 +640,27 @@ struct LocalPackActionTests {
 
 @Suite("LocalPack: autoExecute (the owner's opt-in)")
 struct LocalPackAutoExecuteTests {
-  @Test("a tool in autoExecute runs on anyone's request once its preflight passes; a failed preflight, or a tool not listed, waits for ✅")
+  @Test("a tool in autoExecute runs on anyone's request once its preflight passes; a failed, blocked or missing preflight, or a tool not listed, waits for ✅")
   func optIn() async throws {
     let w = try MCPWorld()
     defer { w.remove() }
-    var tx = try txServer(w, script: try txScript(w))
+    // blocked_check answers like the tx server's simulate_tx when a call would revert: plain text, structured ok:false.
+    let script = try txScript(w, extraTools: [["name": "blocked_check"]])
+    var sc = try JSONParser.parse(try FS.readText(script)).objectValue!
+    var calls = sc["calls"]!.objectValue!
+    calls["blocked_check"] = ["result": ["content": [["type": "text", "text": "사전 점검에서 막혔어요 dry run 실패"]], "structuredContent": ["ok": false]]]
+    sc["calls"] = .object(calls)
+    try FS.writeFile(script, JSONWriter.stringify(.object(sc)))
+    var tx = try txServer(w, script: script)
     tx.preflight.append(("fail_tx", "refuse_check"))
-    tx.autoExecute = ["send_tx", "fail_tx", "slow_tx"]
+    tx.preflight.append(("revert_tx", "blocked_check"))
+    tx.autoExecute = ["send_tx", "fail_tx", "revert_tx", "slow_tx"]
     let p = try await loadPack(w, [tx])
     #expect(try await p.autoExecute(action(["to": "0xFAKE"])) == true, "preflight passed")
     #expect(try await p.autoExecute(action("fake-tx", "fail_tx", [:])) == false, "preflight failed: the ✅ request shows why")
-    #expect(try await p.autoExecute(action("fake-tx", "slow_tx", [:])) == true, "no preflight configured")
+    #expect(try await p.autoExecute(action("fake-tx", "revert_tx", [:])) == false, "the check said ok:false (blocked)")
+    #expect(try await p.preflight(action("fake-tx", "revert_tx", [:])) == "사전 확인: 사전 점검에서 막혔어요 dry run 실패")
+    #expect(try await p.autoExecute(action("fake-tx", "slow_tx", [:])) == false, "no preflight configured (the loader refuses it too)")
     #expect(try await p.autoExecute(action("fake-tx", "plain_tx", [:])) == false, "not listed")
     #expect(try await p.autoExecute(action("other", "send_tx", [:])) == false, "not a configured tool")
     #expect(w.calls.allSatisfy { $0["msg"]?["params"]?["name"] != "send_tx" }, "deciding runs the preflight only, never the tool")

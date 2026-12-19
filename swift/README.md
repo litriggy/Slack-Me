@@ -272,9 +272,10 @@ environment for a server the bot starts, without secrets even when .env has them
 {"ok":true,"tools":[{"name":"notes_search","description":"Search the team's invented notes","inputSchema":{"type":"object","properties":{"q":{"type":"string"}},"required":["q"]}},{"name":"notes_get","description":"One note by id","inputSchema":{"type":"object","properties":{"id":{"type":"string"}}}}],"problems":[]}
 ```
 
-`mcpServers.<id>.autoExecute` (config only, never a manifest's; default none; each must be in `approvalTools`): those
-approval tools run on anyone's request without the ✅ (`LocalPack.autoExecute` → `Core.proposal` runNow), but only when
-their preflight line does not say 사전 확인 실패 (then the ✅ request is posted as usual); `alwaysAsk` (rex_run) still wins.
+`mcpServers.<id>.autoExecute` (config only, never a manifest's; default none; each must be in `approvalTools` and have a
+`preflight`): those approval tools run on anyone's request without the ✅ (`LocalPack.autoExecute` → `Core.proposal`
+runNow), but only when their preflight passes — it ran, is not `isError`, and its `structuredContent` does not say
+`"ok": false` (a blocked call); otherwise the ✅ request is posted as usual. `alwaysAsk` (rex_run) still wins.
 The answering prompt's `actions` slot then names them, so the reply says it is being sent rather than waiting for ✅.
 An install or reinstall writes the server verbatim, so it drops the key.
 

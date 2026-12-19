@@ -311,7 +311,8 @@ public struct Config: Sendable {
     /// Approval tool → the read-only tool the bot runs with the same arguments for the approval request.
     public var preflight: [(tool: String, check: String)]
     /// Approval tools the bot runs right away on anyone's request (no ✅), once their preflight passes: the owner's
-    /// opt-in, default none. A failed preflight, or an action the pack marks alwaysAsk, still waits for the ✅.
+    /// opt-in, default none; each needs a preflight. A failed or blocked preflight, or an action the pack marks
+    /// alwaysAsk, still waits for the ✅.
     public var autoExecute: [String]
     public var timeoutSec: Int
 
