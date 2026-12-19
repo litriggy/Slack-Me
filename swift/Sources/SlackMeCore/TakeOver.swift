@@ -1,19 +1,16 @@
-// poll.ts takeOver(): a single instance. Two pollers sharing state/ would double-answer and could race on approvals, so
-// a new bot takes over: it stops the bot state/poll.pid names, then records itself.
+// The takeover: a single instance. Two pollers sharing state/ would double-answer and could race on approvals, so a
+// new bot takes over: it stops the bot state/poll.pid names, then records itself.
 //
-// Wave 2 guard: the bot is stopped only when it is PROVABLY a bot for OUR data root. A copied data root (the
-// side-by-side shadow run) carries the live bot's poll.pid; TS would stop the live bot. Here:
-//   a Swift bot   slackme-bot running `run` (the executable from the kernel, not its name in ps); its data root is its
-//                 --data-root argument, else SLACKME_DATA_ROOT from its environment
-//   a TS bot      node with …src/poll.ts as an argument; its data root is SLACKME_DATA_ROOT from its environment, else
-//                 the code root it runs (config.ts ROOT: the script's folder's parent, resolved against its cwd)
-// Relative paths resolve against the target's working directory; both sides are compared as real paths.
+// The bot is stopped only when it is PROVABLY a bot for OUR data root (a copied data root carries the live bot's
+// poll.pid). A bot is slackme-bot running `run` (the executable from the kernel, not its name in ps); its data root is
+// its --data-root argument, else SLACKME_DATA_ROOT from its environment. Relative paths resolve against its working
+// directory; both sides are compared as real paths.
 //   same root        → stopped (SIGTERM, up to waitMs, then SIGKILL — each signal only while the pid still names the
 //                      process that was inspected)
 //   another root     → left running, logged; we record our pid and start (it serves another data root)
 //   undeterminable   → left running, logged, and we do NOT start (two pollers that might share one state dir is the
 //                      worse failure); the pid file is left as it was
-// A process of another user, or anything that is not a bot, is left alone as before.
+// A process of another user, or anything that is not a bot, is left alone.
 import Darwin
 import Foundation
 import SlackMeKit
@@ -37,12 +34,6 @@ public enum TakeOver {
     }
   }
 
-  /// Which bot a process is.
-  public enum BotKind: String, Sendable, Equatable {
-    case ts = "poll.ts"
-    case swift = "slackme-bot"
-  }
-
   /// A bot's data root as far as it can be proven.
   public enum Root: Sendable, Equatable {
     case known(String)
@@ -52,44 +43,26 @@ public enum TakeOver {
   /// The pid file of a state dir.
   public static func pidFile(stateDir: String) -> String { JSPath.join(stateDir, "poll.pid") }
 
-  /// `Number(text.trim())` when it is a usable pid (a positive integer); TS skips 0 and everything `ps` refuses.
+  /// The file's pid when it is a usable one: a positive integer (0, negatives, fractions and junk are not).
   public static func parsePid(_ text: String) -> Int32? {
     let n = jsNumber(jsTrim(text))
     guard n.isFinite, n == n.rounded(.towardZero), n > 0, n <= Double(Int32.max) else { return nil }
     return Int32(n)
   }
 
-  /// `…/src/poll.ts` as one argument (./src/poll.ts and absolute paths too).
-  static let pollScript = JSRegex("(^|/)src/poll\\.ts$")
-
-  /// Which bot `p` is and which data root it serves; nil when it is not a bot (left alone without a word).
-  public static func identify(_ p: ProcessSnapshot) -> (kind: BotKind, root: Root)? {
+  /// The data root the bot `p` provably serves; nil when it is not a bot (left alone without a word).
+  public static func identify(_ p: ProcessSnapshot) -> Root? {
     guard let exe = p.executable, let argv = p.argv else {
       // argv not readable: only the kernel's short name is left
-      switch p.comm {
-      case "node": return (.ts, .unknown("명령줄을 읽을 수 없음"))
-      case "slackme-bot": return (.swift, .unknown("명령줄을 읽을 수 없음"))
-      default: return nil
-      }
+      return p.comm == "slackme-bot" ? .unknown("명령줄을 읽을 수 없음") : nil
     }
-    switch JSPath.basename(exe) {
-    case "slackme-bot":
-      guard let launch = try? LaunchArgs.parse(Array(argv.dropFirst())) else { return (.swift, .unknown("--data-root를 읽을 수 없음")) }
-      guard launch.command == "run" else { return nil }  // ask, doctor, …: a one-off command, not a poller
-      if let r = launch.dataRoot { return (.swift, resolve(r, cwd: p.cwd)) }
-      guard let env = p.env else { return (.swift, .unknown("환경 변수를 읽을 수 없음")) }
-      guard let r = env["SLACKME_DATA_ROOT"], !r.isEmpty else { return (.swift, .unknown("데이터 폴더가 지정되지 않음")) }
-      return (.swift, resolve(r, cwd: p.cwd))
-    case "node":
-      guard let script = argv.dropFirst().first(where: { pollScript.test($0) }) else { return nil }
-      guard let env = p.env else { return (.ts, .unknown("환경 변수를 읽을 수 없음")) }
-      if let r = env["SLACKME_DATA_ROOT"], !r.isEmpty { return (.ts, resolve(r, cwd: p.cwd)) }
-      // config.ts ROOT = <the module's folder>/.. — the folder above src/, as node resolved the script (real path)
-      guard case let .known(file) = resolve(script, cwd: p.cwd) else { return (.ts, .unknown("작업 폴더를 읽을 수 없음")) }
-      return (.ts, .known(JSPath.dirname(JSPath.dirname(canonicalPath(file)))))
-    default:
-      return nil
-    }
+    guard JSPath.basename(exe) == "slackme-bot" else { return nil }
+    guard let launch = try? LaunchArgs.parse(Array(argv.dropFirst())) else { return .unknown("--data-root를 읽을 수 없음") }
+    guard launch.command == "run" else { return nil }  // ask, doctor, …: a one-off command, not a poller
+    if let r = launch.dataRoot { return resolve(r, cwd: p.cwd) }
+    guard let env = p.env else { return .unknown("환경 변수를 읽을 수 없음") }
+    guard let r = env["SLACKME_DATA_ROOT"], !r.isEmpty else { return .unknown("데이터 폴더가 지정되지 않음") }
+    return resolve(r, cwd: p.cwd)
   }
 
   /// A path as the target resolves it (relative → against its cwd).
@@ -115,18 +88,18 @@ public enum TakeOver {
         if snap.uid != selfUid {
           // Not ours to stop (and macOS would not let us read or signal it); it cannot be a bot we started.
           if identify(snap) != nil { log.write("boot", "poll.pid의 pid \(old)는 다른 사용자의 프로세스라 그대로 둠") }
-        } else if let bot = identify(snap) {
-          switch bot.root {
+        } else if let root = identify(snap) {
+          switch root {
           case let .known(theirs) where sameRoot(theirs, dataRoot):
             outcome.stopped = await stop(snap, inspect: inspect, waitMs: waitMs)
-            if outcome.stopped { log.write("boot", "이전 \(bot.kind.rawValue)(\(old))를 종료하고 이어받음") }
+            if outcome.stopped { log.write("boot", "이전 slackme-bot(\(old))를 종료하고 이어받음") }
           case let .known(theirs):
             let why = "다른 데이터 폴더(\(theirs))의 봇"
-            log.write("boot", "poll.pid의 \(bot.kind.rawValue)(\(old))는 \(why)이라 그대로 둠")
+            log.write("boot", "poll.pid의 slackme-bot(\(old))는 \(why)이라 그대로 둠")
             outcome.leftAlone = why
           case let .unknown(reason):
             let why = "어느 데이터 폴더의 봇인지 알 수 없음 (\(reason))"
-            log.write("boot", "poll.pid의 \(bot.kind.rawValue)(\(old))는 \(why) — 그대로 두고 시작하지 않음")
+            log.write("boot", "poll.pid의 slackme-bot(\(old))는 \(why) — 그대로 두고 시작하지 않음")
             outcome.leftAlone = why
             outcome.refuseToStart = true
             return outcome

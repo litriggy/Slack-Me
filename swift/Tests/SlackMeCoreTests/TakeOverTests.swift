@@ -1,9 +1,8 @@
 // TakeOver with dummy processes this test spawns itself in temp dirs (never the owner's bot or app). The look-alikes are
-// compiled with cc (Xcode CLT) and named `node` / `slackme-bot`: macOS shows another process's environment only for
-// non-platform binaries, so a /bin/sh look-alike could never prove its data root. Covered (wave 2 guard): a TS bot for
-// our data root by cwd and by SLACKME_DATA_ROOT; a TS bot for another root; a Swift bot by --data-root and by env, for
-// ours and another root; an unreadable environment (refuse to start); a stubborn bot (SIGKILL); a pid reused between
-// the look and the signal; another user's process; non-bots and bad pid files.
+// compiled with cc (Xcode CLT) and named `slackme-bot`: macOS shows another process's environment only for non-platform
+// binaries, so a /bin/sh look-alike could never prove its data root. Covered: a bot by --data-root and by env, for ours
+// and another root; an unreadable environment (refuse to start); a stubborn bot (SIGKILL); a pid reused between the
+// look and the signal; another user's process; non-bots (a shell, a node running src/poll.ts) and bad pid files.
 import Darwin
 import Foundation
 import os
@@ -45,7 +44,7 @@ private func finished(_ p: RunningProcess) async -> ProcessResult {
   return await p.wait()
 }
 
-/// A scratch world: a data root (also the TS look-alike's code root: src/poll.ts under it), another root, a bin dir.
+/// A scratch world: a data root, another root, a bin dir.
 private struct World {
   let root: TempDataRoot
   let other: String
@@ -54,10 +53,7 @@ private struct World {
     root = try TempDataRoot(copyFixture: false)
     other = JSPath.join(root.base, "other root")
     bin = JSPath.join(root.base, "bin")
-    try FS.mkdirp(JSPath.join(root.paths.dataRoot, "src"))
-    try FS.mkdirp(JSPath.join(other, "src"))
-    try FS.writeFile(JSPath.join(root.paths.dataRoot, "src", "poll.ts"), "")
-    try FS.writeFile(JSPath.join(other, "src", "poll.ts"), "")
+    try FS.mkdirp(other)
   }
   var data: String { root.paths.dataRoot }
   var pidFile: String { TakeOver.pidFile(stateDir: root.paths.stateDir) }
@@ -75,38 +71,31 @@ struct TakeOverTests {
   @Test("identify: which bot a process is and the data root it provably serves")
   func identify() {
     func id(_ s: ProcessSnapshot) -> String? {
-      guard let r = TakeOver.identify(s) else { return nil }
-      switch r.root {
-      case let .known(p): return "\(r.kind.rawValue) \(p)"
-      case .unknown: return "\(r.kind.rawValue) ?"
+      switch TakeOver.identify(s) {
+      case let .known(p): return p
+      case .unknown: return "?"
+      case nil: return nil
       }
     }
-    // TS: SLACKME_DATA_ROOT from its env (relative → its cwd), else the code root its script is in
-    #expect(id(snap(exe: "/n/bin/node", argv: ["node", "--import", "tsx", "src/poll.ts"])) == "poll.ts /code")
-    #expect(id(snap(exe: "/n/bin/node", argv: ["node", "--import", "tsx", "./src/poll.ts"])) == "poll.ts /code")
-    #expect(id(snap(exe: "/n/bin/node", argv: ["node", "/x/y/src/poll.ts"], cwd: nil)) == "poll.ts /x/y", "absolute: no cwd needed")
-    #expect(id(snap(exe: "/n/bin/node", argv: ["node", "src/poll.ts"], env: ["SLACKME_DATA_ROOT": "/d r"])) == "poll.ts /d r")
-    #expect(id(snap(exe: "/n/bin/node", argv: ["node", "src/poll.ts"], env: ["SLACKME_DATA_ROOT": "rel"])) == "poll.ts /code/rel")
-    #expect(id(snap(exe: "/n/bin/node", argv: ["node", "src/poll.ts"], env: ["SLACKME_DATA_ROOT": ""])) == "poll.ts /code", "empty = unset (TS truthiness)")
-    #expect(id(snap(exe: "/n/bin/node", argv: ["node", "src/poll.ts"], env: nil)) == "poll.ts ?", "env not readable: unknown, never the cwd")
-    #expect(id(snap(exe: "/n/bin/node", argv: ["node", "src/poll.ts"], cwd: nil)) == "poll.ts ?", "relative script without a cwd")
-    #expect(id(snap(exe: "/n/bin/node", argv: ["node", "src/poll.ts.bak"])) == nil)
-    #expect(id(snap(exe: "/n/bin/node", argv: ["node", "-e", "x", "--", "notsrc/poll.ts"])) == nil)
-    #expect(id(snap(exe: "/usr/bin/vim", argv: ["vim", "src/poll.ts"])) == nil, "not node: never a TS bot")
-    #expect(id(snap(exe: "/bin/bash", argv: ["/bin/sh", "-c", "read x", "src/poll.ts"])) == nil)
-    // Swift: --data-root (relative → its cwd) wins over SLACKME_DATA_ROOT; only `run` (or no command) is a poller
-    #expect(id(snap(exe: "/A.app/Contents/MacOS/slackme-bot", argv: ["slackme-bot", "run", "--data-root", "/d"])) == "slackme-bot /d")
-    #expect(id(snap(exe: "/b/slackme-bot", argv: ["slackme-bot", "--data-root=rel", "run"], env: ["SLACKME_DATA_ROOT": "/e"])) == "slackme-bot /code/rel")
-    #expect(id(snap(exe: "/b/slackme-bot", argv: ["slackme-bot"], env: ["SLACKME_DATA_ROOT": "/e"])) == "slackme-bot /e")
-    #expect(id(snap(exe: "/b/slackme-bot", argv: ["slackme-bot", "run"])) == "slackme-bot ?", "no root named")
-    #expect(id(snap(exe: "/b/slackme-bot", argv: ["slackme-bot", "run"], env: nil)) == "slackme-bot ?")
-    #expect(id(snap(exe: "/b/slackme-bot", argv: ["slackme-bot", "run", "--data-root"])) == "slackme-bot ?")
+    // --data-root (relative → its cwd) wins over SLACKME_DATA_ROOT; only `run` (or no command) is a poller
+    #expect(id(snap(exe: "/A.app/Contents/MacOS/slackme-bot", argv: ["slackme-bot", "run", "--data-root", "/d"])) == "/d")
+    #expect(id(snap(exe: "/b/slackme-bot", argv: ["slackme-bot", "--data-root=rel", "run"], env: ["SLACKME_DATA_ROOT": "/e"])) == "/code/rel")
+    #expect(id(snap(exe: "/b/slackme-bot", argv: ["slackme-bot"], env: ["SLACKME_DATA_ROOT": "/e"])) == "/e")
+    #expect(id(snap(exe: "/b/slackme-bot", argv: ["slackme-bot", "run"], env: ["SLACKME_DATA_ROOT": "rel"])) == "/code/rel")
+    #expect(id(snap(exe: "/b/slackme-bot", argv: ["slackme-bot", "run"])) == "?", "no root named")
+    #expect(id(snap(exe: "/b/slackme-bot", argv: ["slackme-bot", "run"], env: ["SLACKME_DATA_ROOT": ""])) == "?", "empty = unset")
+    #expect(id(snap(exe: "/b/slackme-bot", argv: ["slackme-bot", "run"], env: nil)) == "?", "env not readable: unknown, never the cwd")
+    #expect(id(snap(exe: "/b/slackme-bot", argv: ["slackme-bot", "run", "--data-root", "rel"], cwd: nil)) == "?", "relative root without a cwd")
+    #expect(id(snap(exe: "/b/slackme-bot", argv: ["slackme-bot", "run", "--data-root"])) == "?")
     #expect(id(snap(exe: "/b/slackme-bot", argv: ["slackme-bot", "ask", "x"], env: ["SLACKME_DATA_ROOT": "/e"])) == nil)
     #expect(id(snap(exe: "/b/slackme-bot-old", argv: ["slackme-bot-old", "run", "--data-root", "/d"])) == nil)
     #expect(id(snap(exe: "/b/slackme-guard", argv: ["slackme-guard", "send", "--data-root", "/d"])) == nil)
+    // Nothing else is a bot: not node (the TypeScript bot is gone), not a program that merely names one
+    #expect(id(snap(exe: "/n/bin/node", argv: ["node", "--import", "tsx", "src/poll.ts"], env: ["SLACKME_DATA_ROOT": "/d"])) == nil)
+    #expect(id(snap(exe: "/bin/bash", argv: ["/bin/sh", "-c", "read x", "slackme-bot"])) == nil)
     // argv not readable: the kernel's short name only
-    #expect(id(snap(exe: nil, argv: nil, comm: "node")) == "poll.ts ?")
-    #expect(id(snap(exe: nil, argv: nil, comm: "slackme-bot")) == "slackme-bot ?")
+    #expect(id(snap(exe: nil, argv: nil, comm: "node")) == nil)
+    #expect(id(snap(exe: nil, argv: nil, comm: "slackme-bot")) == "?")
     #expect(id(snap(exe: nil, argv: nil, comm: "zsh")) == nil)
     #expect(TakeOver.parsePid(" 4242\n") == 4242)
     for bad in ["", "abc", "0", "-1", "-4242", "12.5", "1e99", "4242x"] { #expect(TakeOver.parsePid(bad) == nil, "\(bad)") }
@@ -131,79 +120,40 @@ struct TakeOverTests {
     #expect(ProcessSnapshot.parseProcArgs([1, 0]) == nil)
   }
 
-  @Test("switch-over: a TS bot for our data root (by its cwd) is stopped with SIGTERM; the pid file becomes ours")
-  func tsByCwd() async throws {
-    let w = try World()
-    defer { w.remove() }
-    let node = try await Dummy.compile("node", in: w.bin)
-    let p = try await Dummy.spawn(node, ["--import", "tsx", "src/poll.ts"], env: ["PATH": "/usr/bin:/bin", "HOME": w.root.base], cwd: w.data)
-    #expect(ProcessSnapshot.read(p.pid)?.env?["HOME"] == w.root.base, "the dummy's environment is readable")
-    try FS.writeFile(w.pidFile, "\(p.pid)\n")
-    let logs = LogLines()
-    let out = try await TakeOver.run(pidFile: w.pidFile, dataRoot: w.data, log: logs.log)
-    let r = await finished(p)
-    #expect(out == TakeOver.Outcome(previous: p.pid, stopped: true))
-    #expect(r.signal == SIGTERM)
-    #expect(try FS.readText(w.pidFile) == String(getpid()))
-    #expect(logs.lines == ["[boot] 이전 poll.ts(\(p.pid))를 종료하고 이어받음"])
-  }
-
-  @Test("switch-over: a TS bot whose SLACKME_DATA_ROOT is ours is stopped, wherever it runs from")
-  func tsByEnv() async throws {
-    let w = try World()
-    defer { w.remove() }
-    let node = try await Dummy.compile("node", in: w.bin)
-    let p = try await Dummy.spawn(node, ["--import", "tsx", "src/poll.ts"], env: ["PATH": "/usr/bin:/bin", "SLACKME_DATA_ROOT": w.data], cwd: w.other)
-    try FS.writeFile(w.pidFile, "\(p.pid)")
-    let out = try await TakeOver.run(pidFile: w.pidFile, dataRoot: w.data, log: LogLines().log)
-    let r = await finished(p)
-    #expect(out.stopped && r.signal == SIGTERM)
-  }
-
-  @Test("a copied poll.pid: the TS bot of another data root keeps running; we record our pid and start")
-  func tsOtherRoot() async throws {
-    let w = try World()
-    defer { w.remove() }
-    let node = try await Dummy.compile("node", in: w.bin)
-    let p = try await Dummy.spawn(node, ["--import", "tsx", "src/poll.ts"], env: ["PATH": "/usr/bin:/bin"], cwd: w.other)
-    try FS.writeFile(w.pidFile, "\(p.pid)")
-    let logs = LogLines()
-    let out = try await TakeOver.run(pidFile: w.pidFile, dataRoot: w.data, waitMs: 300, log: logs.log)
-    try? await Task.sleep(for: .milliseconds(100))
-    #expect(alive(p.pid), "another data root's bot is never signalled")
-    #expect(out.previous == p.pid && !out.stopped && !out.refuseToStart && out.leftAlone != nil)
-    #expect(try FS.readText(w.pidFile) == String(getpid()))
-    let other = canonicalPath(w.other)
-    #expect(logs.lines == ["[boot] poll.pid의 poll.ts(\(p.pid))는 다른 데이터 폴더(\(other))의 봇이라 그대로 둠"])
-    _ = await finished(p)
-  }
-
-  @Test("a Swift bot: --data-root ours → stopped; another root → left running")
-  func swiftByArg() async throws {
+  @Test("--data-root ours → stopped with SIGTERM, the pid file becomes ours; another root (a copied poll.pid) → left running, we start")
+  func byArg() async throws {
     let w = try World()
     defer { w.remove() }
     let bot = try await Dummy.compile("slackme-bot", in: JSPath.join(w.bin, "App Name.app", "Contents", "MacOS"))
-    let mine = try await Dummy.spawn(bot, ["run", "--data-root", w.data], env: ["PATH": "/usr/bin:/bin"], cwd: "/")
+    let mine = try await Dummy.spawn(bot, ["run", "--data-root", w.data], env: ["PATH": "/usr/bin:/bin", "HOME": w.root.base], cwd: "/")
     let theirs = try await Dummy.spawn(bot, ["run", "--data-root", w.other], env: ["PATH": "/usr/bin:/bin"], cwd: "/")
+    #expect(ProcessSnapshot.read(mine.pid)?.env?["HOME"] == w.root.base, "the dummy's environment is readable")
     try FS.writeFile(w.pidFile, "\(theirs.pid)")
-    let left = try await TakeOver.run(pidFile: w.pidFile, dataRoot: w.data, waitMs: 300, log: LogLines().log)
-    #expect(!left.stopped && left.leftAlone != nil && !left.refuseToStart)
-    try FS.writeFile(w.pidFile, "\(mine.pid)")
+    let leftLogs = LogLines()
+    let left = try await TakeOver.run(pidFile: w.pidFile, dataRoot: w.data, waitMs: 300, log: leftLogs.log)
+    try? await Task.sleep(for: .milliseconds(100))
+    #expect(alive(theirs.pid), "another data root's bot is never signalled")
+    #expect(left.previous == theirs.pid && !left.stopped && left.leftAlone != nil && !left.refuseToStart)
+    #expect(try FS.readText(w.pidFile) == String(getpid()))
+    #expect(leftLogs.lines == ["[boot] poll.pid의 slackme-bot(\(theirs.pid))는 다른 데이터 폴더(\(w.other))의 봇이라 그대로 둠"])
+    try FS.writeFile(w.pidFile, "\(mine.pid)\n")
     let logs = LogLines()
     let out = try await TakeOver.run(pidFile: w.pidFile, dataRoot: w.data, log: logs.log)
     let r = await finished(mine)
-    #expect(out.stopped && r.signal == SIGTERM)
+    #expect(out == TakeOver.Outcome(previous: mine.pid, stopped: true))
+    #expect(r.signal == SIGTERM)
+    #expect(try FS.readText(w.pidFile) == String(getpid()))
     #expect(logs.lines == ["[boot] 이전 slackme-bot(\(mine.pid))를 종료하고 이어받음"])
     #expect(alive(theirs.pid))
     _ = await finished(theirs)
   }
 
-  @Test("a Swift bot named by SLACKME_DATA_ROOT (no --data-root) is stopped")
-  func swiftByEnv() async throws {
+  @Test("a bot named by SLACKME_DATA_ROOT (no --data-root) is stopped, wherever it runs from")
+  func byEnv() async throws {
     let w = try World()
     defer { w.remove() }
     let bot = try await Dummy.compile("slackme-bot", in: w.bin)
-    let p = try await Dummy.spawn(bot, ["run"], env: ["PATH": "/usr/bin:/bin", "SLACKME_DATA_ROOT": w.data], cwd: "/")
+    let p = try await Dummy.spawn(bot, ["run"], env: ["PATH": "/usr/bin:/bin", "SLACKME_DATA_ROOT": w.data], cwd: w.other)
     try FS.writeFile(w.pidFile, "\(p.pid)")
     let out = try await TakeOver.run(pidFile: w.pidFile, dataRoot: w.data, log: LogLines().log)
     let r = await finished(p)
@@ -214,8 +164,8 @@ struct TakeOverTests {
   func unknownRoot() async throws {
     let w = try World()
     defer { w.remove() }
-    let node = try await Dummy.compile("node", in: w.bin)
-    let p = try await Dummy.spawn(node, ["--import", "tsx", "src/poll.ts"], env: [:], cwd: w.data)
+    let bot = try await Dummy.compile("slackme-bot", in: w.bin)
+    let p = try await Dummy.spawn(bot, ["run"], env: [:], cwd: w.data)
     #expect(ProcessSnapshot.read(p.pid)?.env == nil, "started with no environment at all: nothing to read")
     try FS.writeFile(w.pidFile, "\(p.pid)")
     let logs = LogLines()
@@ -224,7 +174,7 @@ struct TakeOverTests {
     #expect(alive(p.pid))
     #expect(out.refuseToStart && !out.stopped)
     #expect(try FS.readText(w.pidFile) == "\(p.pid)", "the pid file is left as it was")
-    #expect(logs.lines == ["[boot] poll.pid의 poll.ts(\(p.pid))는 어느 데이터 폴더의 봇인지 알 수 없음 (환경 변수를 읽을 수 없음) — 그대로 두고 시작하지 않음"])
+    #expect(logs.lines == ["[boot] poll.pid의 slackme-bot(\(p.pid))는 어느 데이터 폴더의 봇인지 알 수 없음 (환경 변수를 읽을 수 없음) — 그대로 두고 시작하지 않음"])
     _ = await finished(p)
   }
 
@@ -232,8 +182,8 @@ struct TakeOverTests {
   func mainRefuses() async throws {
     let w = try World()
     defer { w.remove() }
-    let node = try await Dummy.compile("node", in: w.bin)
-    let p = try await Dummy.spawn(node, ["--import", "tsx", "src/poll.ts"], env: [:], cwd: w.data)
+    let bot = try await Dummy.compile("slackme-bot", in: w.bin)
+    let p = try await Dummy.spawn(bot, ["run"], env: [:], cwd: w.data)
     try FS.writeFile(w.pidFile, "\(p.pid)")
     let built = OSAllocatedUnfairLock(initialState: 0)
     let logs = LogLines()
@@ -254,7 +204,7 @@ struct TakeOverTests {
   func zombie() async throws {
     let w = try World()
     defer { w.remove() }
-    for name in ["node", "slackme-bot"] {
+    for name in ["slackme-bot"] {
       // A program named like a bot that exits at once, started by a shell that then becomes `sleep` and never waits: the
       // program stays a zombie (only its kernel entry is left; argv and env are gone) for as long as `sleep` runs.
       let exe = JSPath.join(w.bin, name)
@@ -293,8 +243,8 @@ struct TakeOverTests {
   func stubborn() async throws {
     let w = try World()
     defer { w.remove() }
-    let node = try await Dummy.compile("node", in: w.bin, stubborn: true)
-    let p = try await Dummy.spawn(node, ["--import", "tsx", "src/poll.ts"], env: ["PATH": "/usr/bin:/bin"], cwd: w.data)
+    let bot = try await Dummy.compile("slackme-bot", in: w.bin, stubborn: true)
+    let p = try await Dummy.spawn(bot, ["run", "--data-root", w.data], env: ["PATH": "/usr/bin:/bin"], cwd: "/")
     for await (fd, line) in p.lines where fd == 1 && line == "ready" { break }
     try FS.writeFile(w.pidFile, "\(p.pid)")
     let started = Date()
@@ -308,8 +258,8 @@ struct TakeOverTests {
   func reusedPid() async throws {
     let w = try World()
     defer { w.remove() }
-    let node = try await Dummy.compile("node", in: w.bin)
-    let p = try await Dummy.spawn(node, ["--import", "tsx", "src/poll.ts"], env: ["PATH": "/usr/bin:/bin"], cwd: w.data)
+    let bot = try await Dummy.compile("slackme-bot", in: w.bin)
+    let p = try await Dummy.spawn(bot, ["run", "--data-root", w.data], env: ["PATH": "/usr/bin:/bin"], cwd: "/")
     try FS.writeFile(w.pidFile, "\(p.pid)")
     let calls = OSAllocatedUnfairLock(initialState: 0)
     // First look: the bot. Every later look: a different process under the same pid (another start time).
@@ -327,8 +277,8 @@ struct TakeOverTests {
   func leavesOthersAlone() async throws {
     let w = try World()
     defer { w.remove() }
-    let node = try await Dummy.compile("node", in: w.bin)
-    let p = try await Dummy.spawn(node, ["--import", "tsx", "src/poll.ts"], env: ["PATH": "/usr/bin:/bin"], cwd: w.data)
+    let bot = try await Dummy.compile("slackme-bot", in: w.bin)
+    let p = try await Dummy.spawn(bot, ["run", "--data-root", w.data], env: ["PATH": "/usr/bin:/bin"], cwd: "/")
     try FS.writeFile(w.pidFile, "\(p.pid)")
     let logs = LogLines()
     let foreign = try await TakeOver.run(pidFile: w.pidFile, dataRoot: w.data, waitMs: 300, log: logs.log) { pid in
@@ -338,12 +288,16 @@ struct TakeOverTests {
     #expect(logs.lines == ["[boot] poll.pid의 pid \(p.pid)는 다른 사용자의 프로세스라 그대로 둠"])
     _ = await finished(p)
 
-    for (exe, args) in [("/bin/sh", ["-c", "read x", "src/other.ts"]), ("/bin/sh", ["-c", "read x", "src/poll.ts"])] {
-      let other = try ProcessRunner.start(ProcessSpec(exe, args, environment: ["PATH": "/bin:/usr/bin"], cwd: w.data, registry: nil))
+    // A shell that names the bot, and a node running src/poll.ts for our data root (the TypeScript bot, now gone): never
+    // a bot, never signalled.
+    let node = try await Dummy.compile("node", in: w.bin)
+    for (exe, args) in [("/bin/sh", ["-c", "read x", "slackme-bot"]), (node, ["--import", "tsx", "src/poll.ts"])] {
+      let other = try await Dummy.spawn(exe, args, env: ["PATH": "/bin:/usr/bin", "SLACKME_DATA_ROOT": w.data], cwd: w.data)
       try? await Task.sleep(for: .milliseconds(150))
       try FS.writeFile(w.pidFile, "\(other.pid)")
-      let out = try await TakeOver.run(pidFile: w.pidFile, dataRoot: w.data, waitMs: 300, log: LogLines().log)
-      #expect(out == TakeOver.Outcome(previous: other.pid, stopped: false), "\(args): a shell is never a bot")
+      let logs = LogLines()
+      let out = try await TakeOver.run(pidFile: w.pidFile, dataRoot: w.data, waitMs: 300, log: logs.log)
+      #expect(out == TakeOver.Outcome(previous: other.pid, stopped: false) && logs.lines.isEmpty, "\(args): never a bot")
       try? await Task.sleep(for: .milliseconds(100))
       #expect(alive(other.pid))
       _ = await finished(other)
