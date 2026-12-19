@@ -184,13 +184,13 @@ public struct BotAssembly: Sendable {
       text: roleRouter(cfg: cfg, paths: paths, env: env, pack: pack))
   }
 
-  /// E's command parts (review-dry, site-build, site-publish): A's engine, pages and text engine, F's describe, the
-  /// hook check (stage B, `--doc`, site-publish run behind it here too).
+  /// E's command parts (review-dry, site-build): A's engine, pages and text engine, F's describe; stage B runs behind
+  /// the hook check here too.
   public func reviewCommandParts(cfg: Config, paths: Paths, env: BotEnv, pack: PackDescription) -> ReviewCommandParts {
     let check = Self.hookCheck(gate: hookGate(cfg: cfg, paths: paths, env: env), boot: nil)
     let router = roleRouter(cfg: cfg, paths: paths, env: env, pack: pack, hookCheck: check)
     return ReviewCommandParts(
-      engine: router, pages: Render.Pages(paths: paths, config: cfg, env: env, pack: pack), text: router, pack: pack, hookCheck: check)
+      engine: router, pages: Render.Pages(paths: paths, config: cfg, env: env, pack: pack), text: router, pack: pack)
   }
 }
 

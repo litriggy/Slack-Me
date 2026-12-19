@@ -317,7 +317,7 @@ struct ReviewStubVectorTests {
 
   // MARK: postGithubReview
 
-  @Test("review.ts postGithubReview / deletePendingReview: gh argv and the review body on stdin, per case")
+  @Test("review.ts postGithubReview: gh argv and the review body on stdin, per case")
   func github() async throws {
     let vectors = try Vectors.load("review-github")
     let setup = try #require(try Vectors.load("review-stubs").first { $0.fn == "setup" })
@@ -328,20 +328,15 @@ struct ReviewStubVectorTests {
       let ctx = try w.ctx(c)
       let poster = GitHubPoster(ctx: ctx, cachedLogin: "fake-owner-login")
       let out: JSONValue
-      if v.fn == "deletePendingReview" {
-        try await poster.deletePending(repo: v["repo"]?.stringValue ?? "", number: v["number"]?.intValue ?? 0, id: v["id"]?.numberValue ?? 0)
-        out = .null
-      } else {
-        let result = v["result"].flatMap { $0.isNull ? nil : ReviewResult(json: $0) }
-        let job = ReviewJob(id: "x", repo: "example-org/example-repo", number: 7, requester: "u", channel: "c", threadTs: "", createdAt: 0, status: .posting, result: result)
-        do {
-          out = try await poster.post(job, docUrl: v["docUrl"]?.stringValue, pending: v["pending"]?.boolValue ?? false).json
-        } catch {
-          out = ["error": .string(jsMessage(error))]
-        }
+      let result = v["result"].flatMap { $0.isNull ? nil : ReviewResult(json: $0) }
+      let job = ReviewJob(id: "x", repo: "example-org/example-repo", number: 7, requester: "u", channel: "c", threadTs: "", createdAt: 0, status: .posting, result: result)
+      do {
+        out = try await poster.post(job, docUrl: v["docUrl"]?.stringValue).json
+      } catch {
+        out = ["error": .string(jsMessage(error))]
       }
       let gh: JSONValue = .array(c.recorded("gh", world: w).map { ["argv": .array($0.argv.map { .string($0) }), "stdin": .optional($0.stdin)] })
-      let actual: JSONValue = v.fn == "deletePendingReview" ? ["gh": gh] : ["gh": gh, "out": out]
+      let actual: JSONValue = ["gh": gh, "out": out]
       if let d = diff("\(v.location) \(v["name"]?.stringValue ?? v.fn)", actual, v.output) { bad.append(d) }
     }
     #expect(bad.isEmpty, report(bad))

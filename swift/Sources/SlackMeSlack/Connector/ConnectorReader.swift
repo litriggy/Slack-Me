@@ -29,11 +29,6 @@ public struct ConnectorReader: SlackReader {
     return ([searchHead] + specs + ["Then output ONLY \(messagesShape) with every result from all searches.", verbatim]).joined(separator: "\n")
   }
 
-  public static func searchOwnerPrompt(channels: [String], owner: String, after: String) -> String {
-    let specs = channels.map { "- query \"from:<@\(owner)> in:<#\($0)> after:\(after)\" with channel_types \"public_channel,private_channel\"" }
-    return ([searchHead] + specs + ["Then output ONLY \(messagesShape) with every result.", verbatim]).joined(separator: "\n")
-  }
-
   public static func readMessagePrompt(channel: String, ts: String) -> String {
     let sec = jsNumber(jsSplit(ts, ".")[0])
     return [
@@ -105,20 +100,6 @@ public struct ConnectorReader: SlackReader {
       out.append(SlackMessage(channel: ch, ts: m.ts, threadTs: threadTs, user: m.user, userName: m.userName, text: MCPParse.unquote(m.text), permalink: m.permalink))
     }
     return out.jsSorted(by: Self.byTs)
-  }
-
-  /// The owner's own messages in the allowlisted channels since a date (backfill for owner memory).
-  public func searchOwner(channels: [String], owner: String, after: String) async throws -> [SlackMessage] {
-    let raw = try await runMcp(Self.searchOwnerPrompt(channels: channels, owner: owner, after: after), tools: ["slack_search_public_and_private"])
-    let parsed = try MCPParse.messages(try MCPParse.extractJson(raw))
-    return parsed.compactMap { m in
-      guard let ch = Permalink.channel(fromLink: m.permalink), channels.contains(where: { jsStrictEquals($0, ch) }),
-        jsStrictEquals(m.user, owner), Self.inLink(m)
-      else { return nil }
-      return SlackMessage(
-        channel: ch, ts: m.ts, threadTs: Permalink.threadTs(fromLink: m.permalink, ts: m.ts), user: m.user, userName: m.userName,
-        text: MCPParse.unquote(m.text), permalink: m.permalink)
-    }
   }
 
   /// The exact top-level message at `ts` in a channel or DM (no search, so no index lag).

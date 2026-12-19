@@ -7,7 +7,7 @@
 //   ReviewKnowledge    review-knowledge.ts (knowledge/reviews.md, SEAMS L2)
 //   ReviewStore        state/reviews.json
 //   ReviewPipeline     review.ts enqueue, job dirs, stage prompts/requests (runs: A's ReviewEngine, L3), runReview
-//   GitHubPoster       review.ts postGithubReview / deletePendingReview (gh, connector env)
+//   GitHubPoster       review.ts postGithubReview (gh, connector env)
 //   SitePublisher      site-publish.ts (claude --bg/stop/rm, the site guard hooks, SiteExpectation; pages: ReviewPages)
 //   ReviewWorker       review-worker.ts: the @BotActor ReviewService
 //

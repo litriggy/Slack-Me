@@ -68,19 +68,6 @@ struct SecWebAPITests {
     #expect(got.map(\.ts) == got.map(\.ts).sorted(), "handed to the loop oldest first")
   }
 
-  // M5
-  @Test("searchOwner reads newest first too, at most 5 pages, and hands the owner's messages back oldest first")
-  func ownerNewestFirst() async throws {
-    let stub = SecStub(channelHistory("C0FAKECHAN1", count: 700, user: OWNER))
-    defer { stub.done() }
-    let got = try await WebAPIReader(api: stub.api()).searchOwner(channels: ["C0FAKECHAN1"], owner: OWNER, after: "2026-01-14")
-    let searches = stub.seen.filter { $0.method == "search.messages" }
-    #expect(searches.count == 5 && searches.allSatisfy { $0.field("sort_dir") == "desc" })
-    #expect(searches.first?.field("query") == "from:<@\(OWNER)> in:<#C0FAKECHAN1> after:2026-01-14")
-    #expect(got.count == 500 && got.first?.ts == "1700000201.000100" && got.last?.ts == "1700000700.000100")
-    #expect(got.map(\.ts) == got.map(\.ts).sorted())
-  }
-
   // M6
   @Test("the transport verifies the token's owner itself: another user, or no answer, fails boot")
   func transportVerifies() async throws {

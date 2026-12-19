@@ -28,9 +28,9 @@ public struct OwnerTurn: Sendable, Equatable {
 /// One line of state/claude-sessions.queue: a POINTER to a transcript, never content. Field names are exactly what the
 /// global Claude Code hook writes today with
 ///   jq -c '{session_id, transcript_path, cwd, hook_event_name, reason, trigger, at: (now|floor)}'
-/// (all seven keys, JSON null for what the event lacks: SessionEnd has `reason`, PreCompact has `trigger`), and what
-/// chat-decisions.ts seedQueue writes: {transcript_path, cwd, hook_event_name: "Seed", at}. The TS reader uses an
-/// entry only when transcript_path and cwd are both non-empty (latest entry per transcript wins).
+/// (all seven keys, JSON null for what the event lacks: SessionEnd has `reason`, PreCompact has `trigger`); a queue may
+/// still hold the "Seed" lines older versions wrote: {transcript_path, cwd, hook_event_name: "Seed", at}. An entry is
+/// used only when transcript_path and cwd are both non-empty (latest entry per transcript wins).
 public struct SessionPointer: Sendable, Equatable {
   /// "session_id" (absent in seed lines).
   public var sessionId: String?

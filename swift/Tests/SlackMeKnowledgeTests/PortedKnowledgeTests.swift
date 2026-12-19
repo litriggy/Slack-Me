@@ -164,34 +164,4 @@ struct ChatDecisionsPortedTests {
       ])
   }
 
-  // TS: chat-decisions.test.ts "seedQueue: queues only allowlisted sessions written since the cutoff"
-  @Test("seedQueue: queues only allowlisted sessions written since the cutoff") @BotActor
-  func seedQueue() throws {
-    let now = Double(jsDateNow())
-    let w = try KnowledgeFixture.World(nowMs: Int(now)) { cfg in
-      cfg.knowledge.chatDecisions = .init(projects: ["/w/example-repo"], intervalMin: 30, model: "sonnet")
-    }
-    defer { w.remove() }
-    let root = try TempDataRoot.makeTempDir("slackme-proj-")
-    defer { FS.rm(root, recursive: true) }
-    func mk(_ dir: String, _ name: String, _ cwd: String, _ ageMs: Double) throws -> String {
-      let f = JSPath.join(root, dir, name)
-      try KnowledgeFixture.writeJSONL(
-        f, [KnowledgeFixture.line(["type": "mode"]), KnowledgeFixture.line(["type": "user", "cwd": .string(cwd), "message": ["content": "hi"]])])
-      KnowledgeFixture.setMtime(f, now - ageMs)
-      return f
-    }
-    // The cutoff is the bulk extraction: the decisions file's last write (here 5 days ago).
-    let decisions = JSPath.join(w.knowledge, "owner-chat-decisions.md")
-    try FS.mkdirp(w.knowledge)
-    try FS.writeFile(decisions, "- (2026-01-01 · work-example-repo) 기존 → 유지\n")
-    KnowledgeFixture.setMtime(decisions, now - 5 * 86_400_000)
-    let work = try mk("-w-example-repo", "a.jsonl", "/w/example-repo", 1000)
-    _ = try mk("-w-zzfakeside", "b.jsonl", "/w/zzfakeside-rn", 1000)
-    _ = try mk("-w-example-repo", "old.jsonl", "/w/example-repo", 10 * 86_400_000)
-    let n = try w.service().chat.seedQueue(projectsDir: root)
-    #expect(n == 1)
-    let q = try FS.readText(w.paths.claudeSessionsQueue)
-    #expect(q.contains(work) && !q.contains("zzfakeside") && !q.contains("old.jsonl"))
-  }
 }

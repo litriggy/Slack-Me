@@ -1,4 +1,4 @@
-// Agent C: cli.ts sync-repos / ask / probe — what they print and what they ask the engines for.
+// Agent C: cli.ts ask / probe — what they print and what they ask the engines for.
 import Foundation
 @testable import SlackMeCore
 import SlackMeTesting
@@ -14,17 +14,6 @@ private func parts(_ llm: FakeLLM, pack: any Pack = FakePack(), knowledge: FakeK
 @Suite("core commands")
 @BotActor
 struct CommandsTests {
-  @Test("sync-repos: one line per repo (name, slug@branch, sha, date), forced")
-  func syncRepos() async throws {
-    let root = try TempDataRoot()
-    defer { root.remove() }
-    let p = await CoreCommands.syncRepos(cfg: try root.config(), repos: FakeRepos())
-    #expect(p == CoreCommands.Printed(stdout: "example-repo\texample-org/example-repo@main\t1a2b3c4\t2026-01-14\n"))
-    let failing = FakeRepos()
-    failing.failWith = BotError("spawn gh ENOENT")
-    #expect(await CoreCommands.syncRepos(cfg: try root.config(), repos: failing) == CoreCommands.Printed(stderr: "spawn gh ENOENT\n", code: 1))
-  }
-
   @Test("ask: the answer model run as cli.ts does it (default owner name, no pack tools), then reply, action, review, errors and cost")
   func ask() async throws {
     let root = try TempDataRoot()

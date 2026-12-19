@@ -2,19 +2,6 @@ import Foundation
 import SlackMeKit
 
 extension Render.Tour {
-  /// cli.ts `tours`: the latest review of every PR that has a result (reviews.json is oldest first).
-  public static func latestPerPR(_ jobs: [ReviewJob]) -> [ReviewJob] {
-    var seen = Set<JSKey>()
-    var out: [ReviewJob] = []
-    for j in jobs.reversed() where j.result != nil {
-      let key = JSKey("\(j.repo)#\(j.number)")
-      if seen.contains(key) { continue }
-      seen.insert(key)
-      out.append(j)
-    }
-    return out
-  }
-
   /// review-tour.ts tourFile's name: `<repo name>-<number>-<head sha7>.html`.
   public static func fileName(repo: String, number: Int, head: String) -> String {
     JSPath.basename("\(jsSplit(repo, "/").last ?? "")-\(number)-\(jsSlice(head, 0, 7)).html")

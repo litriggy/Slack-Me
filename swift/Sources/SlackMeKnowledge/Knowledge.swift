@@ -6,7 +6,7 @@
 //   ChatDecisions     chat-decisions.ts: the owner's decisions from his Claude Code sessions (owner-chat-decisions.md)
 //   SessionMemory     plan §11.C–G, Swift only: one work record per allowlisted Claude Code session (owner-sessions/)
 //   BotKnowledge      the @BotActor KnowledgeService the poll loop calls
-//   KnowledgeCommands the bodies of `slackme-bot history | digest | chat-decisions-* | owner-backfill | session-memory`
+//   KnowledgeCommands the bodies of `slackme-bot digest | session-memory | hub | docs`
 // Not here: Render/ (site and tour HTML behind Kit's ReviewPages) is agent A's; knowledge/reviews.md is agent E's.
 // Codex/agy session importers are deferred (plan §11.A). Every root ($HOME, ~/.claude/projects) is a parameter: nothing
 // in this module reads the real home on its own.

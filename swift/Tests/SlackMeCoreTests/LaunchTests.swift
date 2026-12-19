@@ -35,12 +35,12 @@ struct LaunchTests {
       #expect(LaunchArgs.refusal(try LaunchArgs.parse([c, "--data-root", "/d"]), processEnv: none, codeRoot: "/code") == nil)
     }
     #expect(LaunchArgs.refusal(try LaunchArgs.parse([]), processEnv: none, codeRoot: "/code") != nil, "no command = run")
-    for c in ["doctor", "sync-repos", "history", "help"] {
+    for c in ["doctor", "digest", "site-build", "help"] {
       #expect(LaunchArgs.refusal(try LaunchArgs.parse([c]), processEnv: none, codeRoot: "/code") == nil)
     }
     // R's note: from an app bundle, every command needs a named data root (the bundle is no place for config or state).
     let bundled = "/Applications/Some App.app/Contents/Resources/bot"
-    for c in ["doctor", "sync-repos", "history", "run"] {
+    for c in ["doctor", "digest", "site-build", "run"] {
       let p = try LaunchArgs.parse([c])
       let why = try #require(LaunchArgs.refusal(p, processEnv: none, codeRoot: bundled), "\(c)")
       #expect(why.hasPrefix("slackme-bot \(c): 데이터 폴더를 정해 주세요") && why.contains("(\(bundled))"))

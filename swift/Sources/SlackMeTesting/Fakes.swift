@@ -138,11 +138,6 @@ public final class FakeSlack: SlackReader, SlackPoster, Sendable {
     try check("search")
     return state.withLock { s in s.messages.filter { channels.contains($0.channel) || (dms && $0.channel.hasPrefix("D")) } }
   }
-  public func searchOwner(channels: [String], owner: String, after: String) async throws -> [SlackMessage] {
-    await pause("searchOwner")
-    try check("searchOwner")
-    return state.withLock { s in s.messages.filter { channels.contains($0.channel) && $0.user == owner } }
-  }
   public func readMessage(channel: String, ts: String) async throws -> SlackMessage? {
     await pause("readMessage")
     try check("readMessage")

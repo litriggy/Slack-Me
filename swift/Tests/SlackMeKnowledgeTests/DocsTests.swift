@@ -505,9 +505,10 @@ struct DocsCLITests {
     let status = out.all.last ?? ""
     #expect(status.contains("docs=2 · pending=1 · done=1 · rejected=0 · failed=0 (retry 0)") && status.contains("enabled=true"), "\(status)")
     #expect(!out.all.joined().contains("본문"), "never the text")
-    // The CLI's digest uses the real location check: this temp folder is refused.
-    #expect(await run(["run"]) == 1)
-    #expect(err.all.last == "지식 폴더 위치를 쓸 수 없어요: 경로에 링크가 있거나 실제 폴더 이름과 달라요 · 실제 위치를 골라 주세요")
-    #expect(await run([]) == 1 && err.all.last == "사용법: docs status | run | list")
+    // The service's digest uses the real location check: this temp folder is refused.
+    let r = await k.docs.run(secrets: [], force: true)
+    #expect(r.outcome == .location && r.location == "경로에 링크가 있거나 실제 폴더 이름과 달라요 · 실제 위치를 골라 주세요")
+    #expect(await run([]) == 1 && err.all.last == "사용법: docs status | list")
+    #expect(await run(["run"]) == 1 && err.all.last == "사용법: docs status | list", "the loop runs the digest")
   }
 }

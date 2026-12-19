@@ -155,15 +155,4 @@ struct RenderWriteTourTests {
     #expect(html.contains("<title>팀 리뷰</title>") && html.contains("GitHub 게시 대기 (Alex 확인 전)") && html.contains("마지막 갱신 2026-01-02"))
   }
 
-  @Test("tours: the latest review of every PR that has a result, newest first (cli.ts tours)")
-  func latestPerPR() {
-    let r = result(head: "h", baseSha: nil, findings: [])
-    func job(_ id: String, _ repo: String, _ n: Int, _ withResult: Bool) -> ReviewJob {
-      var j = ReviewJob(json: ["id": .string(id), "repo": .string(repo), "number": .number(Double(n))])
-      j.result = withResult ? r : nil
-      return j
-    }
-    let jobs = [job("1", "o/a", 1, true), job("2", "o/b", 2, true), job("3", "o/a", 1, true), job("4", "o/c", 3, false), job("5", "o/b", 2, false)]
-    #expect(Render.Tour.latestPerPR(jobs).map(\.id) == ["3", "2"])
-  }
 }

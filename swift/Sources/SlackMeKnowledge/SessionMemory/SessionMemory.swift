@@ -190,7 +190,7 @@ public struct SessionMemoryState: Sendable, Equatable {
   }
 }
 
-/// What one pass did (for the CLI and the tests).
+/// What one pass did.
 public struct SessionPassResult: Sendable, Equatable {
   public enum Outcome: String, Sendable { case disabled, noProjects, notDue, busy, ran }
   public var outcome: Outcome

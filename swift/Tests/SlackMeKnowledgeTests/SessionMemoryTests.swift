@@ -685,26 +685,23 @@ struct SessionCommandTests {
     o = Out()
     #expect(await KnowledgeCommands.sessionMemory(k, args: ["seed"], secrets: [], out: o.out, err: o.err) == 0)
     #expect(o.stdout == "최근 180일의 업무 세션 1개를 다음 회차부터 기록해요")
-    o = Out()
     KnowledgeFixture.setMtime(s.transcript, Double(T0 - 3_600_000))  // idle for an hour
-    #expect(await KnowledgeCommands.sessionMemory(k, args: ["run"], secrets: [], out: o.out, err: o.err) == 0)
-    #expect(o.stdout == "요약 1회 · 기록 1개 갱신")
+    let r = await k.sessions.run(secrets: [], force: true)
+    #expect(r.outcome == .ran && r.chunks == 1 && r.written.count == 1 && r.problems.isEmpty)
     o = Out()
     #expect(await KnowledgeCommands.sessionMemory(k, args: ["dry"], secrets: [], out: o.out, err: o.err) == 1)
     #expect(o.stderr == KnowledgeCommands.sessionMemoryUsage)
     #expect(await KnowledgeCommands.sessionMemory(k, args: [], secrets: [], out: o.out, err: o.err) == 1)
   }
 
-  @Test("session-memory run when off; chat-decisions-dry usage") @BotActor
+  @Test("a pass when off; the CLI has no run (the loop runs the passes)") @BotActor
   func offAndUsage() async throws {
     let s = try SMWorld { $0.sessionMemory.enabled = false }
     defer { s.remove() }
     let k = BotKnowledge(ctx: s.w.ctx, text: s.w.llm, projectsDir: s.projects)
+    #expect(await k.sessions.run(secrets: [], force: true).outcome == .disabled)
     let o = Out()
     #expect(await KnowledgeCommands.sessionMemory(k, args: ["run"], secrets: [], out: o.out, err: o.err) == 1)
-    #expect(o.stderr == "작업 기록이 꺼져 있어요 (config sessionMemory.enabled)")
-    let o2 = Out()
-    #expect(await KnowledgeCommands.chatDecisionsDry(k, args: ["only-one"], out: o2.out, err: o2.err) == 1)
-    #expect(o2.stderr == "사용법: chat-decisions-dry <transcript.jsonl> <session cwd> [lastTurns]")
+    #expect(o.stderr == KnowledgeCommands.sessionMemoryUsage)
   }
 }

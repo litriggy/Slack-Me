@@ -16,7 +16,7 @@
 import Foundation
 import SlackMeKit
 
-/// What one pass did (the CLI and the tests).
+/// What one pass did.
 public struct HubPassResult: Sendable, Equatable {
   public enum Outcome: String, Sendable { case disabled, notDue, busy, refused, ran }
   public var outcome: Outcome

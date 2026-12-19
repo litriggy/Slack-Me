@@ -81,7 +81,6 @@ struct ConnectorVectorTests {
         let ok: JSONValue
         switch v.fn {
         case "searchChannels": ok = Self.messages(try await reader.search(channels: strings("channels"), after: str("after"), dms: args["dms"] == .bool(true)))
-        case "searchOwnerMessages": ok = Self.messages(try await reader.searchOwner(channels: strings("channels"), owner: str("owner"), after: str("after")))
         case "readMessage":
           ok = try await reader.readMessage(channel: str("channel"), ts: str("ts")).map { Self.messages([$0]).arrayValue![0] } ?? .null
         case "readThread": ok = Self.messages(try await reader.readThread(channel: str("channel"), threadTs: str("threadTs")))

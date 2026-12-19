@@ -1,10 +1,9 @@
-// cli.ts: the core's local commands (sync-repos, ask, probe). Each returns what it prints, so it is testable; the
+// cli.ts: the core's local commands (ask, probe, canary). Each returns what it prints, so it is testable; the
 // slackme-bot target writes it out. The relay commands (relay-plan, respond, bind, decide, digest-input) are not ported
 // (plan §10.6).
 import SlackMeKit
 
 public enum CoreCommands {
-  /// What a command printed and its exit code.
   /// `slackme-bot canary` (review S3): one line per gate, PASS with the claude version it passed on or FAIL with why;
   /// exit 1 when any gate failed.
   public static func canary(_ checks: [GateCheck], webapi: Bool) -> Printed {
@@ -13,6 +12,7 @@ public enum CoreCommands {
     return Printed(stdout: lines.joined(separator: "\n") + "\n", code: checks.allSatisfy(\.passed) ? 0 : 1)
   }
 
+  /// What a command printed and its exit code.
   public struct Printed: Sendable, Equatable {
     public var stdout = ""
     public var stderr = ""
@@ -26,19 +26,6 @@ public enum CoreCommands {
     mutating func log(_ line: String) { stdout += line + "\n" }
     /// console.error(line).
     mutating func error(_ line: String) { stderr += line + "\n" }
-  }
-
-  /// `sync-repos`: clone/fast-forward every repo now (forced), one line per repo.
-  @BotActor
-  public static func syncRepos(cfg: Config, repos: any RepoSyncing) async -> Printed {
-    var p = Printed()
-    do {
-      for h in try await repos.sync(cfg.repos, maxAgeSec: 0, force: true) { p.log("\(h.name)\t\(h.slug)@\(h.branch)\t\(h.sha)\t\(h.date)") }
-    } catch {
-      p.error(jsMessage(error))
-      p.code = 1
-    }
-    return p
   }
 
   /// `ask <질문>`: answer one question exactly as the bot would (prints, posts nothing). As cli.ts: the owner name is

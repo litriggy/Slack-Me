@@ -51,8 +51,6 @@ public protocol SlackReader: Sendable {
   /// New messages (thread replies included) since `after` (YYYY-MM-DD) in `channels`, plus 1:1 DMs to the owner
   /// when `dms`.
   func search(channels: [String], after: String, dms: Bool) async throws -> [SlackMessage]
-  /// The owner's own messages in `channels` since `after` (owner memory backfill).
-  func searchOwner(channels: [String], owner: String, after: String) async throws -> [SlackMessage]
   func readMessage(channel: String, ts: String) async throws -> SlackMessage?
   func readThread(channel: String, threadTs: String) async throws -> [SlackMessage]
   func readRecent(dm: String, limit: Int) async throws -> [SlackMessage]

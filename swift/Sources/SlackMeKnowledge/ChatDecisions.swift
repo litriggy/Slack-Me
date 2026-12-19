@@ -143,16 +143,6 @@ public enum ChatDecisionText {
   public static func prompt(existing: String, project: String, excerpts: String) -> String {
     "<existing>\n\(Knowledge.slice(jsSplit(existing, "\n"), -80).joined(separator: "\n"))\n</existing>\n<excerpts project=\"\(project)\">\n\(excerpts)\n</excerpts>"
   }
-
-  /// `arr.slice(-x)` for a JS number x (NaN → 0, fractions truncated): previewTranscript's `.slice(-lastTurns)`.
-  public static func lastTurns<T>(_ a: [T], _ x: Double) -> [T] {
-    let rel = -x
-    if rel.isNaN || rel == 0 { return a }
-    if rel == -.infinity { return a }
-    if rel == .infinity { return [] }
-    let r = Int(rel.rounded(.towardZero))
-    return Knowledge.slice(a, r)
-  }
 }
 
 /// chat-decisions.ts with state.
@@ -180,15 +170,6 @@ public final class ChatDecisions {
   func since() throws -> Double {
     if let s = store.read()["since"], !s.isNull { return jsToNumber(s) }
     return FS.exists(decisionsFile) ? try FS.stat(decisionsFile).mtimeMs : Double(ctx.clock.nowMs())
-  }
-
-  /// `s.since ??= since`.
-  func keepSince(_ since: Double) throws {
-    try store.update { v in
-      var o = v.objectValue ?? JSObject()
-      if o["since"] == nil || o["since"]!.isNull { o["since"] = .number(since) }
-      v = .object(o)
-    }
   }
 
   /// queuedTranscripts: transcript → cwd from the queue, the latest cwd winning and the first position kept (a JS Map);
@@ -223,46 +204,6 @@ public final class ChatDecisions {
       if !cwd.isEmpty { break }
     }
     return cwd
-  }
-
-  /// seedQueue: the one-time catch-up — queues the allowlisted transcripts written since the bulk extraction (sessions
-  /// that ended before the hook existed). `projectsDir` defaults to <home>/.claude/projects (the injected home).
-  public func seedQueue(projectsDir: String? = nil) throws -> Int {
-    let dir = projectsDir ?? ctx.claudeProjectsDir
-    let roots = projects
-    let since = try since()
-    try keepSince(since)
-    var n = 0
-    for name in FS.exists(dir) ? try Knowledge.readdir(dir) : [] {
-      let full = JSPath.join(dir, name)
-      if !(try FS.stat(full).isDirectory) { continue }
-      for f in try Knowledge.readdir(full) where jsEndsWith(f, ".jsonl") {
-        let file = JSPath.join(full, f)
-        if try FS.stat(file).mtimeMs < since { continue }
-        let cwd = try Self.headCwd(file)
-        if cwd.isEmpty || project(cwd, roots) == nil { continue }
-        let at = (Double(ctx.clock.nowMs()) / 1000).rounded(.down)
-        let line: JSONValue = ["transcript_path": .string(file), "cwd": .string(cwd), "hook_event_name": "Seed", "at": .number(at)]
-        try FS.mkdirp(ctx.paths.stateDir, mode: 0o700)
-        try FS.appendFile(queueFile, JSONWriter.stringify(line) + "\n", mode: 0o600)
-        n += 1
-      }
-    }
-    return n
-  }
-
-  /// previewTranscript (`chat-decisions-dry`): what would be added from one session, writing nothing.
-  public func preview(file: String, cwd: String, lastTurns: Double = 40) async throws -> (project: String?, turns: Int, lines: [String]) {
-    let c = ctx.cfg.knowledge.chatDecisions
-    guard let project = project(cwd, c?.projects ?? []) else { return (nil, 0, []) }
-    let turns = ChatDecisionText.lastTurns(try ChatDecisionText.ownerTurns(try Knowledge.readNewLines(file, offset: 0).lines).turns, lastTurns)
-    let existing = FS.exists(decisionsFile) ? try FS.readText(decisionsFile) : ""
-    let excerpts = ChatDecisionText.excerpts(turns, nowMs: ctx.clock.nowMs(), timeZone: ctx.timeZone)
-    let r = try await text.run(
-      TextRequest(
-        prompt: ChatDecisionText.prompt(existing: existing, project: project, excerpts: excerpts),
-        system: try ctx.persona.render(PromptTemplates.extract), model: c?.model ?? "sonnet", timeoutSec: 300))
-    return (project, turns.count, ChatDecisionText.acceptLines(r.text, existing: existing, secrets: [], terms: ctx.privateTerms()))
   }
 
   /// maybeExtractChatDecisions: called from the poll loop; runs at most every intervalMin and never overlaps itself.

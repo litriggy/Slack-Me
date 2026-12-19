@@ -362,38 +362,6 @@ struct ChatVectorTests {
     expectNoMismatch(bad, "readNewLines")
   }
 
-  @Test("seedQueue over {home}/.claude/projects (chat-decisions.ts)") @BotActor
-  func seedQueue() throws {
-    for v in try Vectors.load("knowledge-chat") where v.fn == "seedQueue" {
-      let w = try world { $0.knowledge.chatDecisions = .init(projects: strings(v["roots"]), intervalMin: 30, model: "sonnet") }
-      defer { w.remove() }
-      let ph = Placeholders(w)
-      let projects = JSPath.join(w.home, ".claude", "projects")
-      let stateFile = JSPath.join(w.state, "chat-decisions.json")
-      if let s = v["since"], !s.isNull {
-        try FS.writeFile(stateFile, JSONWriter.stringify(["offsets": .object(JSObject()), "lastRunAt": 0, "since": s], indent: 2))
-      }
-      func secs(_ ageMs: Double) -> Double { ((Double(FIXED_NOW) - ageMs) / 1000).rounded(.down) * 1000 }
-      if let age = v["decisionsAgeMs"]?.numberValue {
-        let d = JSPath.join(w.knowledge, "owner-chat-decisions.md")
-        try FS.mkdirp(w.knowledge)
-        try FS.writeFile(d, "- (2026-01-01 · work-example-repo) 기존 → 유지\n")
-        KnowledgeFixture.setMtime(d, secs(age))
-      }
-      for f in v["files"]?.arrayValue ?? [] {
-        let p = JSPath.join(projects, jsToString(f["dir"]), jsToString(f["name"]))
-        try KnowledgeFixture.writeJSONL(p, strings(f["lines"]).map(ph.put))
-        KnowledgeFixture.setMtime(p, secs(jsToNumber(f["ageMs"])))
-      }
-      for d in strings(v["extraDirs"]) { try FS.mkdirp(JSPath.join(projects, d)) }
-      try FS.mkdirp(projects)
-      try FS.writeFile(JSPath.join(projects, "stray-file.txt"), "x")
-      let n = try w.service().chat.seedQueue(projectsDir: projects)
-      let out = ph.strip(["n": .number(Double(n)), "queue": textOrNull(w.paths.claudeSessionsQueue), "state": textOrNull(stateFile)] as JSONValue)
-      #expect(Vectors.same(out, v.output), "\(v.location)\n expected \(JSONWriter.stringify(v.output))\n actual   \(JSONWriter.stringify(out))")
-    }
-  }
-
   @Test("maybeExtractChatDecisions runs: prompts, owner-chat-decisions.md, state, queue (chat-decisions.ts)") @BotActor
   func extract() async throws {
     var w = try world()
@@ -460,23 +428,4 @@ struct ChatVectorTests {
     }
   }
 
-  @Test("previewTranscript (chat-decisions-dry) (chat-decisions.ts)") @BotActor
-  func preview() async throws {
-    for v in try Vectors.load("knowledge-chat") where v.fn == "preview" {
-      let w = try world(strings(v["terms"])) { $0.knowledge.chatDecisions = .init(projects: ["~/work/example-repo"], intervalMin: 30, model: "sonnet") }
-      defer { w.remove() }
-      let ph = Placeholders(w)
-      let f = JSPath.join(w.paths.dataRoot, "parity-chat", "preview.jsonl")
-      try KnowledgeFixture.writeJSONL(f, strings(v["lines"]).map(ph.put))
-      if let d = v["decisions"]?.stringValue {
-        try FS.mkdirp(w.knowledge)
-        try FS.writeFile(JSPath.join(w.knowledge, "owner-chat-decisions.md"), d)
-      }
-      let reply = jsToString(v["reply"])
-      w.llm.onText { _ in ModelOutput(text: reply) }
-      let r = try await w.service().chat.preview(file: f, cwd: ph.put(jsToString(v["cwd"])), lastTurns: jsToNumber(v["lastTurns"]))
-      let out = ph.strip(["result": ["project": .optional(r.project), "turns": .number(Double(r.turns)), "lines": .strings(r.lines)], "calls": calls(w)] as JSONValue)
-      #expect(Vectors.same(out, v.output), "\(v.location)\n expected \(jsSlice(JSONWriter.stringify(v.output), 0, 1200))\n actual   \(jsSlice(JSONWriter.stringify(out), 0, 1200))")
-    }
-  }
 }

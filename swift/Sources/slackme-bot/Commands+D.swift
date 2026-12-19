@@ -6,14 +6,6 @@ import SlackMeKit
 import SlackMeKnowledge
 
 let commandsD: [BotCommand] = [
-  BotCommand(name: "history", usage: "export repo history into knowledge/") { c in
-    await withKnowledge(c) { k, _ in
-      // cli.ts: syncRepos(cfg.repos, cfg.repoMaxAgeSec) first (git/gh with the connector env minus the pack's strip list).
-      let repos = RepoSyncer(paths: c.paths, childEnv: ChildEnvs.connector(env: c.env, stripEnv: k.ctx.pack.stripEnv))
-      return await KnowledgeCommands.history(
-        k, sync: { _ = try await repos.sync(k.ctx.cfg.repos, maxAgeSec: k.ctx.cfg.repoMaxAgeSec) }, out: printOut, err: printErr)
-    }
-  },
   BotCommand(name: "digest", usage: "digest the knowledge channels once") { c in
     await withKnowledge(c) { k, _ in
       // slackio.ts over the Web API with the owner's user token (conversations.history/replies, users.info, permalinks).
@@ -25,29 +17,12 @@ let commandsD: [BotCommand] = [
       return await KnowledgeCommands.digest(k, reader: reader, out: printOut, err: printErr)
     }
   },
-  BotCommand(name: "chat-decisions-dry", usage: "<transcript.jsonl> <session cwd> [lastTurns]: decisions one session would add") { c in
-    await withKnowledge(c) { k, _ in await KnowledgeCommands.chatDecisionsDry(k, args: c.args, out: printOut, err: printErr) }
-  },
-  BotCommand(name: "chat-decisions-seed", usage: "queue past work sessions for chat decisions") { c in
-    await withKnowledge(c) { k, _ in KnowledgeCommands.chatDecisionsSeed(k, out: printOut, err: printErr) }
-  },
-  BotCommand(name: "owner-backfill", usage: "[days]: learn from the owner's recent channel messages") { c in
-    await withKnowledge(c) { k, _ in
-      // The configured transport's reader (cli.ts: mcpfetch searchOwnerMessages, i.e. the connector by default).
-      let reader: any SlackReader
-      do { reader = try await assembly.transport(cfg: k.ctx.cfg, paths: c.paths, env: c.env, pack: k.ctx.pack).reader } catch {
-        printErr("owner-backfill: \(jsMessage(error))")
-        return 1
-      }
-      return await KnowledgeCommands.ownerBackfill(k, reader: reader, args: c.args, out: printOut, err: printErr)
-    }
-  },
-  BotCommand(name: "session-memory", usage: "status | run | dry <transcript> <cwd> [--excerpt] | seed") { c in
+  BotCommand(name: "session-memory", usage: "status | dry <transcript> <cwd> [--excerpt] | seed") { c in
     await withKnowledge(c) { k, secrets in await KnowledgeCommands.sessionMemory(k, args: c.args, secrets: secrets, out: printOut, err: printErr) }
   },
   // private/knowledge-hub: H's folder pass and D's document digest (their bodies live in KnowledgeCommands+Hub/+Docs).
   BotCommand(name: "hub", usage: KnowledgeCommands.hubUsageLine) { c in
-    await withKnowledge(c) { k, secrets in await KnowledgeCommands.hub(k, args: c.args, secrets: secrets, out: printOut, err: printErr) }
+    await withKnowledge(c) { k, _ in KnowledgeCommands.hub(k, args: c.args, out: printOut, err: printErr) }
   },
   BotCommand(name: "docs", usage: KnowledgeCommands.docsUsageLine) { c in
     await withKnowledge(c) { k, secrets in await KnowledgeCommands.docs(k, args: c.args, secrets: secrets, out: printOut, err: printErr) }

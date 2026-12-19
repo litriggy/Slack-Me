@@ -632,37 +632,36 @@ struct HubCommandTests {
     var stderr: String { lock.withLock { e.joined(separator: "\n") } }
   }
 
-  @Test("hub status | run, the usage; through BotKnowledge the real location check refuses a temp folder") @BotActor
+  @Test("hub status around a pass, the usage (run is gone); through BotKnowledge the real location check refuses a temp folder") @BotActor
   func cli() async throws {
     let h = try HubWorld(missing: ["~/work/example_repo"])
     defer { h.remove() }
     try h.seed()
     var o = Out()
-    #expect(await KnowledgeCommands.hub(h.hub(), args: ["status"], secrets: [], out: o.out, err: o.err) == 0)
+    #expect(KnowledgeCommands.hub(h.hub(), args: ["status"], out: o.out, err: o.err) == 0)
     #expect(jsStartsWith(o.stdout, "enabled=true · dir=\(h.hubDir) · 위치=ok · collect=memory,dualBrain,plans,notes,recaps\nlastRunAt=- · projects=0 · files=0\n"))
+    let r = await h.hub().run(secrets: [HSECRET], force: true)
+    #expect(r.outcome == .ran && r.projects.count == 1 && r.written.count == 11 && r.removed.isEmpty && r.answerWritten.count == 9 && r.answerRemoved.isEmpty)
+    #expect(r.skipped == ["known-secret": 1, "not-project": 1, "private-term": 4, "token-pattern": 1])
     o = Out()
-    #expect(await KnowledgeCommands.hub(h.hub(), args: ["run"], secrets: [HSECRET], out: o.out, err: o.err) == 0)
-    #expect(o.stdout == "프로젝트 1개 · 파일 11개 갱신 · 0개 정리 · 답변용 사본 9개 갱신 · 0개 정리 · 건너뜀 known-secret 1, not-project 1, private-term 4, token-pattern 1")
-    o = Out()
-    #expect(await KnowledgeCommands.hub(h.hub(), args: ["status"], secrets: [], out: o.out, err: o.err) == 0)
+    #expect(KnowledgeCommands.hub(h.hub(), args: ["status"], out: o.out, err: o.err) == 0)
     #expect(o.stdout.contains("\nlastRunAt=2026-01-15T03:04:05.678Z · projects=1 · files=11\n- work-example-repo: 결정 3 · 작업 기록 1 · 자료 1 · 메모 1 · dual-brain 1 · 계획 2 · 노트 2 · 직접 넣은 자료 0 · 최근 활동 2026-01-15\n"))
     #expect(o.stdout.contains("\nanswer=\(h.answer) · files=9 · 자료 1 · 메모 1 · 계획 2 · 이어가기 3\n"))
     #expect(o.stdout.contains("skipped=known-secret 1, not-project 1, private-term 4, token-pattern 1") && !o.stdout.contains("CANARY"))
     o = Out()
-    #expect(await KnowledgeCommands.hub(h.hub(), args: [], secrets: [], out: o.out, err: o.err) == 1)
+    #expect(KnowledgeCommands.hub(h.hub(), args: [], out: o.out, err: o.err) == 1)
     #expect(o.stderr == KnowledgeCommands.hubUsage)
-    let k = BotKnowledge(ctx: h.w.ctx, text: h.w.llm, projectsDir: h.projectsDir)
     o = Out()
-    #expect(await KnowledgeCommands.hub(k, args: ["run"], secrets: [], out: o.out, err: o.err) == 1)
-    #expect(jsStartsWith(o.stderr, "폴더 위치를 쓸 수 없어요: "))
+    #expect(KnowledgeCommands.hub(h.hub(), args: ["run"], out: o.out, err: o.err) == 1 && o.stderr == "사용법: hub status")
+    let k = BotKnowledge(ctx: h.w.ctx, text: h.w.llm, projectsDir: h.projectsDir)
+    let refused = await k.hub.run(secrets: [], force: true)
+    #expect(refused.outcome == .refused && refused.location != nil)
     #expect(!FS.exists(h.answer), "refused: the answer copy went with it")
     o = Out()
-    #expect(await KnowledgeCommands.hub(k, args: ["status"], secrets: [], out: o.out, err: o.err) == 0)
+    #expect(KnowledgeCommands.hub(k, args: ["status"], out: o.out, err: o.err) == 0)
     #expect(o.stdout.contains(" · 위치=refuse ("))
     var off = h.w.ctx
     off.cfg.hub.enabled = false
-    o = Out()
-    #expect(await KnowledgeCommands.hub(KnowledgeHub(ctx: off, projectsDir: h.projectsDir), args: ["run"], secrets: [], out: o.out, err: o.err) == 1)
-    #expect(o.stderr == "지식 폴더가 꺼져 있어요 (config hub.enabled)")
+    #expect(await KnowledgeHub(ctx: off, projectsDir: h.projectsDir).run(secrets: [], force: true).outcome == .disabled)
   }
 }

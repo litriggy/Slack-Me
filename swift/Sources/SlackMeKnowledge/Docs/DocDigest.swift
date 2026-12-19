@@ -29,7 +29,7 @@ import Foundation
 import SlackMeKit
 import SlackMeLLM
 
-/// What one pass did (for the CLI and the tests).
+/// What one pass did.
 public struct DocPassResult: Sendable, Equatable {
   public enum Outcome: String, Sendable { case disabled, idle, location, busy, ran }
   public var outcome: Outcome

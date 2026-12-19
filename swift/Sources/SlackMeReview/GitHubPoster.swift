@@ -1,13 +1,13 @@
 import SlackMeKit
 
-// review.ts postGithubReview / deletePendingReview / ghLogin: the GitHub review from the gh account (the owner).
+// review.ts postGithubReview / ghLogin: the GitHub review from the gh account (the owner).
 // `gh` runs under the connector env (ReviewExec). The review body sent on stdin is byte-identical to TS (vectors).
 
 /// What a GitHub post did (review.ts postGithubReview's result).
 public struct GitHubPostResult: Sendable, Equatable {
   public var url: String?
   public var id: Double?
-  /// "APPROVE" | "COMMENT" | "PENDING"
+  /// "APPROVE" | "COMMENT"
   public var event: String?
   public var skipped: String?
   public var movedToBody: Bool?
@@ -63,20 +63,19 @@ public final class GitHubPoster {
     return l
   }
 
-  /// The review JSON on gh's stdin: {commit_id, body, comments, event?} (no event: a PENDING review).
-  public static func reviewInput(commitId: String, body: String, comments: [ReviewComment], event: ReviewEvent?) -> String {
+  /// The review JSON on gh's stdin: {commit_id, body, comments, event}.
+  public static func reviewInput(commitId: String, body: String, comments: [ReviewComment], event: ReviewEvent) -> String {
     var o = JSObject()
     o["commit_id"] = .string(commitId)
     o["body"] = .string(body)
     o["comments"] = .array(comments.map(\.json))
-    if let event { o["event"] = .string(event.rawValue) }
+    o["event"] = .string(event.rawValue)
     return JSONWriter.stringify(.object(o))
   }
 
   /// postGithubReview: re-checks the PR first (still open, same head commit — an approval must never cover commits
-  /// nobody reviewed — not turned into a draft). `pending` creates a PENDING review only the owner can see (anchor
-  /// tests), returning its id for deletion.
-  public func post(_ job: ReviewJob, docUrl: String? = nil, pending: Bool = false) async throws -> GitHubPostResult {
+  /// nobody reviewed — not turned into a draft).
+  public func post(_ job: ReviewJob, docUrl: String? = nil) async throws -> GitHubPostResult {
     guard let r = job.result else { return GitHubPostResult(skipped: "리뷰 결과가 없어요.") }
     let cur = try JSONParser.parse(try await exec.must(
       "gh", ["pr", "view", String(job.number), "--repo", job.repo, "--json", "state,headRefOid,isDraft"], timeoutMs: 60_000))
@@ -87,7 +86,7 @@ public final class GitHubPoster {
     let plan = ReviewAnalysis.githubReviewPlan(r, docUrl: docUrl)
     guard case let .review(event, body, comments) = plan else { return GitHubPostResult(skipped: plan.skipReason) }
     if event == .APPROVE && jsTruthy(cur["isDraft"]) { return GitHubPostResult(skipped: "draft PR이라 승인하지 않았어요.") }
-    if event == .APPROVE && !pending {
+    if event == .APPROVE {
       // The owner may have approved this exact commit himself already: never add a duplicate approval.
       let me = (try? await login()) ?? ""
       let mine = try await exec.exec(
@@ -106,7 +105,7 @@ public final class GitHubPoster {
     let send = { (comments: [ReviewComment], body: String) async throws -> ExecOut in
       try await self.exec.exec(
         "gh", ["api", "-X", "POST", "repos/\(job.repo)/pulls/\(job.number)/reviews", "--input", "-"],
-        input: GitHubPoster.reviewInput(commitId: r.pr.headSha, body: body, comments: comments, event: pending ? nil : event), timeoutMs: 120_000)
+        input: GitHubPoster.reviewInput(commitId: r.pr.headSha, body: body, comments: comments, event: event), timeoutMs: 120_000)
     }
     var res = try await send(comments, body)
     var movedToBody = false
@@ -121,12 +120,7 @@ public final class GitHubPoster {
     if res.code != 0 { throw BotError("GitHub 리뷰 게시 실패: \(jsSlice(res.stdout + res.stderr, 0, 300))") }
     let out = try JSONParser.parse(res.stdout)
     return GitHubPostResult(
-      url: out["html_url"].present.map(jsToString), id: out["id"]?.numberValue, event: pending ? "PENDING" : event.rawValue,
+      url: out["html_url"].present.map(jsToString), id: out["id"]?.numberValue, event: event.rawValue,
       movedToBody: movedToBody)
-  }
-
-  /// deletePendingReview
-  public func deletePending(repo: String, number: Int, id: Double) async throws {
-    _ = try await exec.must("gh", ["api", "-X", "DELETE", "repos/\(repo)/pulls/\(number)/reviews/\(jsNumberToString(id))"], timeoutMs: 60_000)
   }
 }

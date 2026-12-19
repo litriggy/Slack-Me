@@ -1,6 +1,6 @@
 // Slack Web API reader (plan §4 (b), written fresh): the same queries and permalink checks as the connector, so Core
 // sees the same SlackMessage shapes whichever transport runs:
-//   search / searchOwner  search.messages (search:read) with mcpfetch.ts's queries (in:<#C…>, to:me, from:<@U…>);
+//   search                search.messages (search:read) with mcpfetch.ts's queries (in:<#C…>, to:me);
 //                         channel only from the permalink, ts must match its permalink, thread_ts from the permalink
 //                         (not conversations.history: it misses replies under old parents). Matches are read newest
 //                         first (as TS's connector search asked), at most 5 pages of 100, and handed back oldest
@@ -128,18 +128,6 @@ public struct WebAPIReader: SlackReader {
     for q in queries {
       for m in try await searchMatches(q) {
         guard let msg = await checked(m, allow: { ch in channels.contains { jsStrictEquals($0, ch) } || (dms && SendPolicy.isDM(ch)) }) else { continue }
-        if seen.insert(JSKey("\(msg.channel):\(msg.ts)")).inserted { out.append(msg) }
-      }
-    }
-    return out.jsSorted(by: Self.byTs)
-  }
-
-  public func searchOwner(channels: [String], owner: String, after: String) async throws -> [SlackMessage] {
-    var out: [SlackMessage] = []
-    var seen = Set<JSKey>()
-    for c in channels {
-      for m in try await searchMatches("from:<@\(owner)> in:<#\(c)> after:\(after)") {
-        guard let msg = await checked(m, allow: { ch in channels.contains { jsStrictEquals($0, ch) } }), jsStrictEquals(msg.user, owner) else { continue }
         if seen.insert(JSKey("\(msg.channel):\(msg.ts)")).inserted { out.append(msg) }
       }
     }

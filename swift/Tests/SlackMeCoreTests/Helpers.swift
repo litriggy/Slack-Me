@@ -10,17 +10,12 @@ final class FakeRepos: RepoSyncing, @unchecked Sendable {
   private let lock = NSLock()
   private var n = 0
   let heads: [RepoHead]
-  var failWith: (any Error)?
   init(heads: [RepoHead] = [RepoHead(name: "example-repo", slug: "example-org/example-repo", branch: "main", sha: "1a2b3c4", date: "2026-01-14")]) {
     self.heads = heads
   }
   var calls: Int { lock.withLock { n } }
   func sync(_ specs: [Config.Repo], maxAgeSec: Int, force: Bool) async throws -> [RepoHead] {
-    let e: (any Error)? = lock.withLock {
-      n += 1
-      return failWith
-    }
-    if let e { throw e }
+    lock.withLock { n += 1 }
     return heads
   }
 }

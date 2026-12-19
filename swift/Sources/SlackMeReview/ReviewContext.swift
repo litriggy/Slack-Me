@@ -22,7 +22,7 @@ public struct ReviewContext: Sendable {
   public var newId: @Sendable () -> String
   public var posted: PostedLog
   public var activity: ActivityLog
-  /// Wave 2 (review H2): may a hook-dependent run (the Docs writer, the site publisher) start now, and with which claude
+  /// Wave 2 (review H2): may a hook-dependent run (the site publisher) start now, and with which claude
   /// file — the hook gate's canary and the boot self-check (the composition root's hookCheck). Default: no check.
   public var hookCheck: @Sendable () async -> HookClearance
 

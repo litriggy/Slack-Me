@@ -1,4 +1,4 @@
-// Agent C's subcommands (the core): run (the poll loop, the default), ask, sync-repos, probe; canary (wave 2, S3).
+// Agent C's subcommands (the core): run (the poll loop, the default), ask, probe; canary (wave 2, S3).
 // run, ask, probe and canary start only with an explicitly named data root (main.swift / LaunchArgs).
 import Foundation
 import SlackMeCore
@@ -16,9 +16,6 @@ let commandsC: [BotCommand] = [
   },
   BotCommand(name: "ask", usage: #"ask "질문" — answer one question as the bot would (prints, posts nothing)"#) { ctx in
     await runAsk(ctx, makeBotParts)
-  },
-  BotCommand(name: "sync-repos", usage: "clone or fast-forward the configured repos") { ctx in
-    await runSyncRepos(ctx)
   },
   BotCommand(name: "probe", usage: "the leak probe (what can the sandboxed answer run see?)") { ctx in
     await runProbe(ctx, makeBotParts)
@@ -59,15 +56,6 @@ private func runProbe(_ ctx: CommandContext, _ make: BotPartsFactory) async -> I
   } catch {
     return emit(CoreCommands.Printed(stderr: jsMessage(error) + "\n", code: 1))
   }
-}
-
-@BotActor
-private func runSyncRepos(_ ctx: CommandContext) async -> Int32 {
-  guard let cfg = loadConfig(ctx) else { return 1 }
-  // git/gh get the connector env, minus the pack's stripEnv fragments too.
-  let strip = (await assembly.packDescribe(ctx.paths)).stripEnv
-  let repos = RepoSyncer(paths: ctx.paths, childEnv: ChildEnvs.connector(env: ctx.env, stripEnv: strip))
-  return emit(await CoreCommands.syncRepos(cfg: cfg, repos: repos))
 }
 
 private func loadConfig(_ ctx: CommandContext) -> Config? {
