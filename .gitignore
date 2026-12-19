@@ -15,5 +15,7 @@
 /.claude-home/
 # owner-only files
 /private/
+# Claude Code's per-folder settings and worktrees
+.claude/
 # macOS
 .DS_Store

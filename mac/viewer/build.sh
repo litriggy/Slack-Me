@@ -12,6 +12,9 @@
 #   WATCHER_NAME=<name>       the watcher app, <name>.app (SlackMeWatcherName); default SlackMeWatcher
 #   CONFIG_NAME, LOG_NAME     the bot's config/<name> and state/<name> (SlackMeConfigName, SlackMeLogName);
 #                             default slackme.json, slackme.log
+#   APP_VERSION=<yyyy.mm.dd>  CFBundleShortVersionString and CFBundleVersion; default today. release/build.sh passes its
+#                             VERSION, so the app says which release it is. (The watcher keeps a fixed Info.plist:
+#                             mac/build.sh.)
 #   SELFTEST=1                a test build: compiled with -D SLACKME_SELFTEST, so it has --selftest, the test modes
 #                             (--snapshot, --tools-e2e, …), the SLACKME_TEST_* overrides and the USR1/USR2/INFO hooks
 #                             (App.swift lists them). Without it, as for an app that ships, none of them is compiled in.
@@ -26,6 +29,7 @@ REPO_ROOT="${SLACKME_REPO_ROOT-$(cd ../.. && pwd)}"
 WATCHER_NAME="${WATCHER_NAME:-SlackMeWatcher}"
 CONFIG_NAME="${CONFIG_NAME:-slackme.json}"
 LOG_NAME="${LOG_NAME:-slackme.log}"
+APP_VERSION="${APP_VERSION:-$(date +%Y.%m.%d)}"
 xml() { local s="${1//&/&amp;}"; s="${s//</&lt;}"; printf '%s' "${s//>/&gt;}"; }
 EXTRA="  <key>SlackMeWatcherName</key><string>$(xml "$WATCHER_NAME")</string>
   <key>SlackMeConfigName</key><string>$(xml "$CONFIG_NAME")</string>
@@ -42,8 +46,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleDisplayName</key><string>$(xml "$DISPLAY_NAME")</string>
   <key>CFBundleExecutable</key><string>$(xml "$APP_NAME")</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>1.0</string>
-  <key>CFBundleVersion</key><string>2</string>
+  <key>CFBundleShortVersionString</key><string>$(xml "$APP_VERSION")</string>
+  <key>CFBundleVersion</key><string>$(xml "$APP_VERSION")</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSUIElement</key><true/>

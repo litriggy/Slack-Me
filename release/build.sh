@@ -76,10 +76,10 @@ rm -rf "$STAGE" && mkdir -p "$STAGE"
 BUNDLE_ID="${BUNDLE_ID:-app.slackme}"
 # SLACKME_REPO_ROOT empty: a shipped app must not carry this checkout's path (it runs its own bundled code).
 # SELFTEST unset: what ships is built without its test code.
-CLEAN_BUILD_ENV=(env -u APP_NAME -u DISPLAY_NAME -u WATCHER_NAME -u CONFIG_NAME -u LOG_NAME -u WATCHER_BUNDLE_ID -u SELFTEST)
+CLEAN_BUILD_ENV=(env -u APP_NAME -u DISPLAY_NAME -u WATCHER_NAME -u CONFIG_NAME -u LOG_NAME -u APP_VERSION -u WATCHER_BUNDLE_ID -u SELFTEST)
 # An optional private/release.env (never published) may set TEAM_PRESET_DEFAULT for this install's builds.
 [ -f "$REPO/private/release.env" ] && . "$REPO/private/release.env"
-"${CLEAN_BUILD_ENV[@]}" APP_OUT="$APP" BUNDLE_ID="$BUNDLE_ID" SLACKME_REPO_ROOT= mac/viewer/build.sh > "$SCRATCH/app.log" 2>&1 || { tail -30 "$SCRATCH/app.log"; exit 1; }
+"${CLEAN_BUILD_ENV[@]}" APP_OUT="$APP" BUNDLE_ID="$BUNDLE_ID" APP_VERSION="$VERSION" SLACKME_REPO_ROOT= mac/viewer/build.sh > "$SCRATCH/app.log" 2>&1 || { tail -30 "$SCRATCH/app.log"; exit 1; }
 "${CLEAN_BUILD_ENV[@]}" APP_OUT="$HELPER" WATCHER_BUNDLE_ID="$BUNDLE_ID.watcher" mac/build.sh > "$SCRATCH/watcher.log" 2>&1 || { tail -30 "$SCRATCH/watcher.log"; exit 1; }
 # What ships carries no test code (#if SLACKME_SELFTEST): no test mode's name in the app, no self-test in the watcher.
 for s in --selftest --snapshot --tools-e2e viewer-capture; do

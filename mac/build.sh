@@ -1,6 +1,7 @@
 #!/bin/bash
 # Builds the watcher app (mac/SlackMeWatcher.app by default; a shared SlackMe carries one in Contents/Helpers).
-# Rebuilding an existing one resets its Full Disk Access (see below). All optional:
+# Rebuilding an existing one resets its Full Disk Access (see below). Its Info.plist is fixed on purpose (version 1.0,
+# macOS 11.0): the signature covers it, so any change there would reset that access too. All optional:
 #   APP_OUT=<path/X.app>      where to build (relative to mac/); default <WATCHER_NAME>.app
 #   WATCHER_NAME=<name>       executable and CFBundleName; default SlackMeWatcher
 #   WATCHER_BUNDLE_ID=<id>    default app.slackme.watcher. Each install's watcher needs its own, so privacy grants never mix.
