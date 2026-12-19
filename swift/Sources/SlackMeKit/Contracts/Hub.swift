@@ -274,9 +274,4 @@ public enum HubText {
     "팀 지식 폴더 — 이 프로젝트: \(JSPath.join(root, label, HubLayout.index)) (결정·작업 기록·설계 문서·회의록 요약·이어가기 메모). "
       + "설계나 결정, 이전 작업 맥락이 필요하면 먼저 읽어 보세요. 팀 전체와 다른 프로젝트: \(JSPath.join(root, HubLayout.index))"
   }
-
-  /// U: the AGENTS.md line offered when the folder is on. Relative to the answering run's workspace: it names the
-  /// bot-owned copy (HubLayout.answerRoot), never the owner's folder (PLAN §10).
-  public static let agentsLine =
-    "- `knowledge/hub/INDEX.md` — 프로젝트별 지식 (봇이 정리한 것): 결정·설계 문서·회의록 요약·이어가기 메모. 프로젝트마다 `knowledge/hub/<프로젝트>/INDEX.md`"
 }

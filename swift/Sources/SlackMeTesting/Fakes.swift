@@ -204,7 +204,7 @@ public final class FakePack: Pack, Sendable {
 
   public init(principalName: String = "Alex", info: PackDescription? = nil, unavailable: String? = nil) {
     self.principalName = principalName
-    self.info = info ?? PackDescription(names: ["fake-pack"], texts: [("fakeText", "from the fake pack")], actionTypes: ["fake_ping"])
+    self.info = info ?? PackDescription(texts: [("fakeText", "from the fake pack")], actionTypes: ["fake_ping"])
     state.withLock { $0.unavailable = unavailable }
   }
 

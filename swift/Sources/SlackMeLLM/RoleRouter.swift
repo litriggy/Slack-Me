@@ -34,7 +34,7 @@ public struct RoleRouter: AnswerEngine, QuickEngine, TextEngine, ReviewEngine {
   public let env: BotEnv
   /// The pack's read-only MCP servers for answering runs (describe's `mcp`).
   public let mcp: MCPBundle
-  /// The general backends this build has, by id (only claude: RoleEligibility.implementedBackends).
+  /// The general backends this build has, by id (only claude; codex and agy are detected by `doctor` only).
   public let backends: [BackendID: any LLMBackend]
   /// The review stage runner (ReviewStages); nil refuses every stage.
   public let stages: (any ReviewEngine)?

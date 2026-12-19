@@ -56,10 +56,6 @@ public enum RoleEligibility {
   /// The backend that runs a role in this build: `allowed(role)` has exactly one.
   public static func backend(for role: ModelRole) -> BackendID { allowed(role)[0] }
 
-  /// Backends this build has an LLMBackend implementation for (codex/agy as general backends: interface and
-  /// `doctor` detection only; agy's review-stage-A call is the legacy path, not a general backend).
-  public static let implementedBackends: [BackendID] = [.claude]
-
   /// What a backend must guarantee to take a role (default deny: RoleRouter refuses the role when any is missing).
   /// Text/quick roles need a tool-less run with the prompt off the command line (plan §3). Stage A and stage B put
   /// their prompt on argv today (agyArgs `-p <prompt>`, codeReviewArgs `-p /code-review …`), so they do not require

@@ -66,7 +66,7 @@ struct PollLoopTests {
     #expect(guarded.loop.shadow)
     #expect(guarded.logs.contains("[boot] 가드 점검 실패: send 가드: 종료 코드 0 (기대 2)"))
 
-    let badConfig = try await Bot(pack: FakePack(info: PackDescription(names: ["fake-pack"], actionTypes: ["fake_ping"], configError: "fake: 설정이 이상해요")))
+    let badConfig = try await Bot(pack: FakePack(info: PackDescription(actionTypes: ["fake_ping"], configError: "fake: 설정이 이상해요")))
     defer { badConfig.root.remove() }
     #expect(badConfig.loop.shadow && badConfig.logs.contains("[boot] 팩 설정 오류: fake: 설정이 이상해요"))
 

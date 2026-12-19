@@ -41,9 +41,6 @@ extension Save {
       }
       text = jsEndsWith(s, "\n") ? s : s + "\n"
     }
-    for p in info.readOnlyPaths where !same(get(before, p), get(after, p)) {
-      return ["ok": false, "error": .string("바꿀 수 없는 값: \(p.joined(separator: "."))")]
-    }
     let secrets = Egress.knownSecrets(env: ctx.env, secretFileEnvs: info.secretFileEnvs, home: ctx.home)
     if let secret = Egress.problem(text, secrets: secrets, privateTerms: []) {
       return ["ok": false, "error": .string("설정에 비밀값으로 보이는 문자열 (\(secret)) · 비밀은 .env에")]

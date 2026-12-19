@@ -69,8 +69,6 @@ public enum Trigger {
   /// 1:1 DM conversation ids start with D (search results carry no channel_type, only the id).
   public static func isDmChannel(_ id: String, type: String? = nil) -> Bool { SlackIds.isDmChannel(id, type: type) }
 
-  /// The old marker only (text alone). The loop guard is PostedLog.isOwnPost, which also knows unmarked posts.
-  public static func isBotReply(_ text: String) -> Bool { PostedLog.hasLegacyMarker(text) }
 
   public static func looksLikeQuestion(_ text: String) -> Bool {
     let stripped = jsTrim(tags.replace(text, with: " "))

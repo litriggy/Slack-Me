@@ -140,10 +140,10 @@ struct CoreTests {
   func loopGuardRendering() throws {
     let (posted, root) = try emptyPosted()
     defer { root.remove() }
-    #expect(Trigger.isBotReply("> :robot_face: *[자동응답]*\n> :lock: 승인 요청 <@\(OWNER)>"), "blockquoted")
-    #expect(Trigger.isBotReply("🤖 *[자동응답]* 안녕"), "emoji rendered")
-    #expect(Trigger.isBotReply(":robot_face: x"))
-    #expect(!Trigger.isBotReply("링크도 공유해줘봐"))
+    #expect(PostedLog.hasLegacyMarker("> :robot_face: *[자동응답]*\n> :lock: 승인 요청 <@\(OWNER)>"), "blockquoted")
+    #expect(PostedLog.hasLegacyMarker("🤖 *[자동응답]* 안녕"), "emoji rendered")
+    #expect(PostedLog.hasLegacyMarker(":robot_face: x"))
+    #expect(!PostedLog.hasLegacyMarker("링크도 공유해줘봐"))
     // the bot's own approval prompt (owner account, @mentions the owner) must never trigger
     let prompt = "> :robot_face: *[자동응답]*\n> :lock: *실행 승인 요청* `#a1b2c3d4`\n> <@\(OWNER)|Alex> 이 메시지에 :white_check_mark: 를 달면 실행"
     #expect(Trigger.triggerReason(msg(user: OWNER, text: prompt, ts: "5.5", threadTs: "1.1"), P, posted: posted) == nil)

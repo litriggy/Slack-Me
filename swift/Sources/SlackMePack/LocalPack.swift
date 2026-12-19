@@ -158,13 +158,12 @@ public struct LocalPack: Pack {
       for n in s.secretEnv where !secretNames.contains(n) { secretNames.append(n) }
     }
     return PackDescription(
-      names: [], slots: RexPack.merged(RexPack.merged(w.slots, wording.problem == nil ? rex?.slots ?? [] : []), autoSlots(servers)), texts: w.texts, flags: flags, flagsNone: none,
-      readOnlyPaths: [],
+      slots: RexPack.merged(RexPack.merged(w.slots, wording.problem == nil ? rex?.slots ?? [] : []), autoSlots(servers)), texts: w.texts, flags: flags, flagsNone: none,
       riskyPaths: [RiskyPaths(group: "실행", paths: ["mcpServers"])],
       // A secret env name is stripped from every other child (connector, git/gh, review), and what its file holds is a
       // known secret (the egress checks refuse it).
       stripEnv: secretNames, secretFileEnvs: secretNames, actionTypes: approvals ? [actionType] : [],
-      mcp: mcp.isEmpty ? .empty : MCPBundle(servers: mcp, allowedTools: allowed, deniedTools: denied), controls: nil, cli: [], configError: wording.problem)
+      mcp: mcp.isEmpty ? .empty : MCPBundle(servers: mcp, allowedTools: allowed, deniedTools: denied), configError: wording.problem)
   }
 
   /// The answering prompt's line for tools that run without the ✅ (none configured: nothing, so the prompt is as before).

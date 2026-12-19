@@ -37,8 +37,6 @@ enum TranscriptFields {
   static let sessionId = "sessionId"
   static let gitBranch = "gitBranch"
   static let prUrl = "prUrl"
-  static let prNumber = "prNumber"
-  static let prRepository = "prRepository"
   static let aiTitleText = "aiTitle"
   // Content blocks.
   static let text = "text"

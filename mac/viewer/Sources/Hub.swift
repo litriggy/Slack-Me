@@ -1,6 +1,6 @@
 // 지식 폴더 (private/knowledge-hub/PLAN.md §3.4), the app's side. The app is built apart from the bot's Swift package, so
 // the folder's rules are mirrored here from SlackMeKit (Contracts/Hub.swift: HubLayout.root/check/badScalar/resolved,
-// HubProjects, HubText.agentsLine, HubDefaults) and pinned by the Kit's own vectors (--selftest). PLAN §10: the folder is
+// HubProjects, HubDefaults) and pinned by the Kit's own vectors (--selftest). PLAN §10: the folder is
 // the owner's, for Claude Code; Slack answers read only the bot's vetted copy knowledge/hub/, which the AGENTS.md line
 // names (relative, the same on every install). The save tool stays the judge: what
 // the mirror says is shown early, what the save tool answers (error, warnings) is shown after. Also here: what the bot's
@@ -140,8 +140,8 @@ enum Hub {
     "iCloud·Dropbox 같은 클라우드 폴더는 쓸 수 있지만 회사 자료가 클라우드에도 올라가요",
   ]
 
-  /// HubText.agentsLine, word for word: the bot-owned copy Slack answers read (relative to the workspace), never the
-  /// owner's folder (PLAN §10).
+  /// The AGENTS.md line offered when the folder is on (this copy is the only one): it names the bot-owned copy Slack
+  /// answers read (HubLayout.answerRoot, relative to the workspace), never the owner's folder (PLAN §10).
   static let agentsLine =
     "- `knowledge/hub/INDEX.md` — 프로젝트별 지식 (봇이 정리한 것): 결정·설계 문서·회의록 요약·이어가기 메모. 프로젝트마다 `knowledge/hub/<프로젝트>/INDEX.md`"
 
@@ -446,7 +446,7 @@ func hubSelftest(_ check: (String, Bool) -> Void) {
     WorkProjects.label(root: "/opt/x", home: "/Users/x") == "..-..-opt-x" && WorkProjects.label(root: "/Users/x", home: "/Users/x") == "x")
 
   let line = Hub.agentsLine
-  check("AGENTS.md hub line: HubText.agentsLine word for word (relative: the bot's copy, never the owner's folder)",
+  check("AGENTS.md hub line: relative (the bot's copy), never the owner's folder",
     line == "- `knowledge/hub/INDEX.md` — 프로젝트별 지식 (봇이 정리한 것): 결정·설계 문서·회의록 요약·이어가기 메모. 프로젝트마다 `knowledge/hub/<프로젝트>/INDEX.md`")
   let tpl = "# 안내\n\n- `knowledge/decisions.md` — 팀 결정.\n- `knowledge/owner-sessions.md` — 작업 기록.\n\n끝.\n"
   let added = Hub.pointerAdded(to: tpl)

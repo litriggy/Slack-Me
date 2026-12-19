@@ -149,10 +149,8 @@ public struct MCPBundle: Sendable, Equatable {
   public static let empty = MCPBundle()
 }
 
-/// What the pack declares (the old pack host's `describe` reply; LocalPack.describe), fixed per process.
+/// What the pack declares (LocalPack.describe), fixed per process.
 public struct PackDescription: Sendable, Equatable {
-  /// Pack names, in load order.
-  public var names: [String]
   /// {{>slot}} wording, in order.
   public var slots: [(key: String, text: String)]
   /// Fixed texts (packText keys: refusalPersonal, refusalOffTopic, reviewRepoLabel, decisionsTitle…).
@@ -161,7 +159,6 @@ public struct PackDescription: Sendable, Equatable {
   public var flags: PersonaFlags
   /// flags(null): every flag the pack's slots use, all false.
   public var flagsNone: PersonaFlags
-  public var readOnlyPaths: [[String]]
   public var riskyPaths: [RiskyPaths]
   /// Env vars connector runs must not inherit.
   public var stripEnv: [String]
@@ -170,32 +167,23 @@ public struct PackDescription: Sendable, Equatable {
   public var actionTypes: [String]
   /// Read-only MCP servers for answering runs.
   public var mcp: MCPBundle
-  /// nil: ApprovalControls.default.
-  public var controls: ApprovalControls?
-  /// The old pack host's `slackme-bot pack <cmd>` commands (LocalPack has none: always empty).
-  public var cli: [(command: String, usage: String)]
   /// The pack's own files are wrong (LocalPack: config/wording.json): the bot runs in shadow and says this.
   public var configError: String?
 
   public init(
-    names: [String] = [], slots: [(key: String, text: String)] = [], texts: [(key: String, text: String)] = [],
-    flags: PersonaFlags = [:], flagsNone: PersonaFlags = [:], readOnlyPaths: [[String]] = [], riskyPaths: [RiskyPaths] = [],
-    stripEnv: [String] = [], secretFileEnvs: [String] = [], actionTypes: [String] = [], mcp: MCPBundle = .empty,
-    controls: ApprovalControls? = nil, cli: [(command: String, usage: String)] = [], configError: String? = nil
+    slots: [(key: String, text: String)] = [], texts: [(key: String, text: String)] = [], flags: PersonaFlags = [:],
+    flagsNone: PersonaFlags = [:], riskyPaths: [RiskyPaths] = [], stripEnv: [String] = [], secretFileEnvs: [String] = [],
+    actionTypes: [String] = [], mcp: MCPBundle = .empty, configError: String? = nil
   ) {
-    self.names = names
     self.slots = slots
     self.texts = texts
     self.flags = flags
     self.flagsNone = flagsNone
-    self.readOnlyPaths = readOnlyPaths
     self.riskyPaths = riskyPaths
     self.stripEnv = stripEnv
     self.secretFileEnvs = secretFileEnvs
     self.actionTypes = actionTypes
     self.mcp = mcp
-    self.controls = controls
-    self.cli = cli
     self.configError = configError
   }
 
@@ -206,14 +194,13 @@ public struct PackDescription: Sendable, Equatable {
   public var textMap: [String: String] { Dictionary(texts.map { ($0.key, $0.text) }, uniquingKeysWith: { _, b in b }) }
   /// `packText(key, fallback)`.
   public func text(_ key: String, _ fallback: String) -> String { textMap[key] ?? fallback }
-  /// The approval controls in force.
-  public var approvalControls: ApprovalControls { controls ?? .default }
+  /// The approval controls: ✅ / ❌ and 30 minutes (no pack sets its own).
+  public var approvalControls: ApprovalControls { .default }
 
   public static func == (a: PackDescription, b: PackDescription) -> Bool {
-    a.names == b.names && a.slots.elementsEqual(b.slots, by: ==) && a.texts.elementsEqual(b.texts, by: ==) && a.flags == b.flags
-      && a.flagsNone == b.flagsNone && a.readOnlyPaths == b.readOnlyPaths && a.riskyPaths == b.riskyPaths
-      && a.stripEnv == b.stripEnv && a.secretFileEnvs == b.secretFileEnvs && a.actionTypes == b.actionTypes && a.mcp == b.mcp
-      && a.controls == b.controls && a.cli.elementsEqual(b.cli, by: ==) && a.configError == b.configError
+    a.slots.elementsEqual(b.slots, by: ==) && a.texts.elementsEqual(b.texts, by: ==) && a.flags == b.flags
+      && a.flagsNone == b.flagsNone && a.riskyPaths == b.riskyPaths && a.stripEnv == b.stripEnv
+      && a.secretFileEnvs == b.secretFileEnvs && a.actionTypes == b.actionTypes && a.mcp == b.mcp && a.configError == b.configError
   }
 }
 

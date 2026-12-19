@@ -219,7 +219,6 @@ struct ConfigTests {
       #expect(RoleEligibility.allowed(role) == [RoleEligibility.backend(for: role)], "one backend runs \(role)")
     }
     for role in [ModelRole.answer, .reviewB, .reviewVerify] { #expect(RoleEligibility.permitted(role) == [.claude]) }
-    #expect(RoleEligibility.implementedBackends == [.claude])
     #expect(Config.BackendID.allCases == [.claude, .codex, .agy])
   }
 

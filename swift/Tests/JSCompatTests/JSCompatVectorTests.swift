@@ -56,7 +56,6 @@ struct JSCompatVectorTests {
         switch v.fn {
         case "trim": return ["trim": .string(jsTrim(s)), "trimStart": .string(jsTrimStart(s)), "trimEnd": .string(jsTrimEnd(s))]
         case "slice": return .string(jsSlice(s, v["start"]!.intValue!, v["end"]?.intValue))
-        case "substring": return .string(jsSubstring(s, v["start"]!.intValue!, v["end"]?.intValue))
         case "length": return .number(Double(jsLength(s)))
         case "case": return ["lower": .string(jsToLowerCase(s)), "upper": .string(jsToUpperCase(s))]
         case "nfc": return .string(jsNormalizeNFC(s))

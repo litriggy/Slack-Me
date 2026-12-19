@@ -26,15 +26,6 @@ public func jsSlice(_ s: String, _ start: Int, _ end: Int? = nil) -> String {
   return from < to ? jsString(utf16: u[from..<to]) : ""
 }
 
-/// `s.substring(start, end)`: negatives are 0, the two ends are swapped when reversed.
-public func jsSubstring(_ s: String, _ start: Int, _ end: Int? = nil) -> String {
-  let u = Array(s.utf16)
-  var a = min(max(start, 0), u.count)
-  var b = min(max(end ?? u.count, 0), u.count)
-  if a > b { swap(&a, &b) }
-  return jsString(utf16: u[a..<b])
-}
-
 /// `s.charCodeAt(i)`; nil for NaN (out of range).
 public func jsCharCodeAt(_ s: String, _ i: Int) -> UInt16? {
   let u = Array(s.utf16)

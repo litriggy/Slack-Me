@@ -179,8 +179,8 @@ struct LocalPackDescribeTests {
     #expect(m.mcp.allowedTools == ["mcp__fake-ops__ops_status"] && m.mcp.deniedTools == ["mcp__fake-ops__ops_restart"], "a read server's approval tool is denied to claude")
     #expect(d.stripEnv == ["FAKE_KEY_FILE", "FAKE_GOV_KEY_FILE"] && d.secretFileEnvs == d.stripEnv)
     #expect(d.actionTypes == ["mcp_call"] && d.flags == ["actions": true] && d.flagsNone == ["actions": false])
-    #expect(d.riskyPaths == [RiskyPaths(group: "실행", paths: ["mcpServers"])] && d.readOnlyPaths.isEmpty)
-    #expect(d.names.isEmpty && d.cli.isEmpty && d.controls == nil && d.configError == nil && d.slots.isEmpty && d.texts.isEmpty)
+    #expect(d.riskyPaths == [RiskyPaths(group: "실행", paths: ["mcpServers"])])
+    #expect(d.configError == nil && d.slots.isEmpty && d.texts.isEmpty)
     #expect(d.approvalControls == ApprovalControls.default)
 
     let readOnly = LocalPack.describe(servers: Array(servers.prefix(2)), wording: .absent, home: "/Users/fake", env: BotEnv([:]))
