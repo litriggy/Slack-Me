@@ -179,13 +179,18 @@ struct InfrastructureTests {
     #expect(Permalink.build(teamUrl: "https://x.slack.com/", channel: "C0FAKE1", ts: "1700000000.000100", threadTs: "1699999999.000200") == link)
   }
 
-  @Test("paths: data root from SLACKME_DATA_ROOT (absolute), state dir from SLACKME_TEST_STATE_DIR")
+  @Test("paths: data root from SLACKME_DATA_ROOT (absolute); a test build moves the state dir with SLACKME_TEST_STATE_DIR")
   func paths() throws {
     let root = try TempDataRoot()
     defer { root.remove() }
     let p = Paths.resolve(env: ["SLACKME_DATA_ROOT": root.paths.dataRoot, "SLACKME_CODE_ROOT": "/code"], executablePath: "/x/slackme-bot", cwd: "/")
     #expect(p.codeRoot == "/code" && p.dataRoot == root.paths.dataRoot && p.stateDir == JSPath.join(root.paths.dataRoot, "state"))
     #expect(p.configFile == JSPath.join(root.paths.dataRoot, "config", "slackme.json"))
+    // Debug (test) builds only: release/build.sh refuses release binaries that carry a SLACKME_TEST_ name.
+    #expect(Paths.testStateVariable == "SLACKME_TEST_STATE_DIR")
+    let moved = ["SLACKME_DATA_ROOT": root.paths.dataRoot, "SLACKME_CODE_ROOT": "/code", "SLACKME_TEST_STATE_DIR": "/t/state"]
+    #expect(Paths.resolve(env: moved, executablePath: "/x/slackme-bot", cwd: "/").stateDir == "/t/state")
+    #expect(Paths.testStateDir(["SLACKME_TEST_STATE_DIR": ""]) == nil, "empty = unset")
     #expect(Paths.derivedCodeRoot(executablePath: "/Users/x/slackme/swift/.build/release/slackme-bot") == "/Users/x/slackme")
     #expect(Paths.derivedCodeRoot(executablePath: "/Applications/SlackMe.app/Contents/MacOS/slackme-bot") == "/Applications/SlackMe.app/Contents/Resources/bot")
     #expect(expandHome("~/a/../b", home: "/Users/h") == "/Users/h/b" && expandHome("/abs") == "/abs")

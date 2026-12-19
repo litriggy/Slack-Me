@@ -115,7 +115,7 @@ extension Save {
       return refuse("설정 검사 실패: \(jsSlice(jsMessage(error), 0, 160))")
     }
     if let pack = ctx.pack {
-      let scratch = JSPath.join(ctx.tmpDir, "acs-init-\(ctx.pid)-\(ctx.clock.nowMs()).json")
+      let scratch = JSPath.join(ctx.tmpDir, "slackme-init-\(ctx.pid)-\(ctx.clock.nowMs()).json")
       try FS.writeFile(scratch, text, mode: 0o600)
       defer { FS.rm(scratch) }
       if let problem = try await pack.describe(configFile: scratch).problem {

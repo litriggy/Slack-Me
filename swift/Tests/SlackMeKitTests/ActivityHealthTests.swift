@@ -80,7 +80,7 @@ struct HealthTests {
   // health: private, atomic, no tmp left behind; poll cadence defaults match poll.ts
   @Test("health: private, atomic, no tmp left behind; poll cadence defaults match poll.ts") @BotActor
   func privateAtomic() throws {
-    let dir = try TempDataRoot.makeTempDir("acs-health-")
+    let dir = try TempDataRoot.makeTempDir("slackme-health-")
     defer { FS.rm(dir, recursive: true) }
     let (_, read) = mk(FakeClock(1000), dir: dir)
     #expect(try FS.stat(JSPath.join(dir, "health.json")).mode == 0o600)
@@ -94,7 +94,7 @@ struct HealthTests {
   // health: a failed tick stores the class only, never the message
   @Test("health: a failed tick stores the class only, never the message") @BotActor
   func failedTick() throws {
-    let dir = try TempDataRoot.makeTempDir("acs-health-")
+    let dir = try TempDataRoot.makeTempDir("slackme-health-")
     defer { FS.rm(dir, recursive: true) }
     let clock = FakeClock(10_000)
     let (w, read) = mk(clock, dir: dir)
@@ -121,7 +121,7 @@ struct HealthTests {
   // health: busyWith nests inside a tick and restores after success and after a throw
   @Test("health: busyWith nests inside a tick and restores after success and after a throw") @BotActor
   func busyWith() async throws {
-    let dir = try TempDataRoot.makeTempDir("acs-health-")
+    let dir = try TempDataRoot.makeTempDir("slackme-health-")
     defer { FS.rm(dir, recursive: true) }
     let clock = FakeClock(50_000)
     let (w, read) = mk(clock, dir: dir)
@@ -149,7 +149,7 @@ struct HealthTests {
 
   @Test("health: an answer beside a tick shows while it runs; when it ends the tick shows, never an idle bot") @BotActor
   func busyBesideTick() async throws {
-    let dir = try TempDataRoot.makeTempDir("acs-health-")
+    let dir = try TempDataRoot.makeTempDir("slackme-health-")
     defer { FS.rm(dir, recursive: true) }
     let clock = FakeClock(50_000)
     let (w, read) = mk(clock, dir: dir)
@@ -170,7 +170,7 @@ struct HealthTests {
   // health: failure ring is capped at 1000
   @Test("health: failure ring is capped at 1000") @BotActor
   func ringCap() throws {
-    let dir = try TempDataRoot.makeTempDir("acs-health-")
+    let dir = try TempDataRoot.makeTempDir("slackme-health-")
     defer { FS.rm(dir, recursive: true) }
     let clock = FakeClock(0)
     let (w, read) = mk(clock, dir: dir)
@@ -188,7 +188,7 @@ struct HealthTests {
   // health: a restart keeps failure history and the last watcher signal, trimmed to 31 days
   @Test("health: a restart keeps failure history and the last watcher signal, trimmed to 31 days") @BotActor
   func restart() throws {
-    let dir = try TempDataRoot.makeTempDir("acs-health-")
+    let dir = try TempDataRoot.makeTempDir("slackme-health-")
     defer { FS.rm(dir, recursive: true) }
     let day = 86_400_000
     let clock = FakeClock(100 * day)

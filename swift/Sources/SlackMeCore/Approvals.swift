@@ -181,7 +181,7 @@ public struct Approvals: Sendable {
   }
 
   /// Wave 2 (review M3): an execute cut off mid-run — its outcome unknown — is finished as failed (never re-run) and
-  /// marked `unknownSince` until a late reply settles it (`late`). A field TS ignores.
+  /// marked `unknownSince`, so the dashboard names it for a day.
   public func finishUnknown(_ id: String, result: String, at: Int) throws {
     try mutate(id) { a in
       a["status"] = "failed"
@@ -190,12 +190,11 @@ public struct Approvals: Sendable {
     }
   }
 
-  /// The approvals whose execute outcome is still unknown (marked since `since`, no late reply), oldest first.
+  /// The approvals whose execute outcome became unknown since `since`, oldest first.
   public func unknownOutcomes(since: Int) -> [Approval] {
     records(store.read()).filter { r in
       guard case let .number(at)? = r["unknownSince"] else { return false }
-      return at >= Double(since) && r["late"] == nil
+      return at >= Double(since)
     }.map(Approval.init(json:))
   }
-
 }

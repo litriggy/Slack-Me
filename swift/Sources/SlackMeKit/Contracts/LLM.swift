@@ -290,7 +290,6 @@ public struct ReviewStageRequest: Sendable, Equatable {
   public var prompt: String
   public var system: String
   public var model: String
-  public var effort: Effort?
   public var timeout: Duration
   /// The job dir (in/ + pr/); the run's cwd and read scope.
   public var jobDir: String
@@ -301,14 +300,13 @@ public struct ReviewStageRequest: Sendable, Equatable {
   /// The run's working directory: adversarial <job>/in, codeReview <job>/pr, verify <job>; nil = jobDir.
   public var cwd: String?
   public init(
-    stage: ReviewStage, prompt: String, system: String = "", model: String, effort: Effort? = nil, timeout: Duration, jobDir: String,
+    stage: ReviewStage, prompt: String, system: String = "", model: String, timeout: Duration, jobDir: String,
     extraDirs: [String] = [], schema: JSONValue? = nil, hooks: [HookSpec] = [], cwd: String? = nil
   ) {
     self.stage = stage
     self.prompt = prompt
     self.system = system
     self.model = model
-    self.effort = effort
     self.timeout = timeout
     self.jobDir = jobDir
     self.extraDirs = extraDirs

@@ -107,6 +107,8 @@ for b in "${BINARIES[@]}"; do
   for p in "$REPO" "$(pwd -P)" "$SWIFT_SRC" "$SWIFT_BUILD"; do
     if grep -qaF "$p" "$MACOS/$b"; then echo "$b still names a build path ($p)"; exit 1; fi
   done
+  # Test overrides are a debug build's (Package.swift SLACKME_TEST_STATE): the release binaries carry none.
+  if grep -qaF SLACKME_TEST_ "$MACOS/$b"; then echo "$b carries a test override (SLACKME_TEST_…)"; exit 1; fi
 done
 mkdir -p "$BOT"
 rsync -a --exclude '.*' vendor/ "$BOT/vendor/"

@@ -34,14 +34,13 @@ public enum GuardCLI {
     return Invocation(sub: argv.first ?? "", dataRoot: root, args: rest)
   }
 
-  /// Where the guard reads config/outbox/state: --data-root (made absolute), state = SLACKME_TEST_STATE_DIR (tests, as
-  /// TS's STATE_DIR) or <root>/state; without --data-root the bot's own resolution (SLACKME_DATA_ROOT, code root).
+  /// Where the guard reads config/outbox/state: --data-root (made absolute), state = <root>/state (a debug build's
+  /// Paths.testStateDir may move it); without --data-root the bot's own resolution (SLACKME_DATA_ROOT, code root).
   public static func paths(_ inv: Invocation, env: [String: String], executablePath: String, cwd: String) -> Paths {
     guard let root = inv.dataRoot, !root.isEmpty else { return Paths.resolve(env: env, executablePath: executablePath, cwd: cwd) }
     let data = JSPath.resolve([root], cwd: cwd)
     let code = Paths.derivedCodeRoot(executablePath: JSPath.resolve([executablePath], cwd: cwd)) ?? cwd
-    let state = env["SLACKME_TEST_STATE_DIR"].flatMap { $0.isEmpty ? nil : $0 }
-    return Paths(codeRoot: code, dataRoot: data, stateDir: state)
+    return Paths(codeRoot: code, dataRoot: data, stateDir: Paths.testStateDir(env))
   }
 
   /// One hook run. `session-event` and `site-result` always exit 0 and print nothing; every guard fails closed; `verify`

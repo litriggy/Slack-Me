@@ -17,7 +17,8 @@ let package = Package(
     // Exact JavaScript behaviour (JSON, strings, regex, numbers, dates, dotenv, sha256).
     .target(name: "JSCompat"),
     // Paths, config, state files, logging, processes, persona/prompts, fixed texts, egress, records, contracts.
-    .target(name: "SlackMeKit", dependencies: ["JSCompat"]),
+    // SLACKME_TEST_STATE: only a debug (test) build reads SLACKME_TEST_STATE_DIR (Paths.testStateVariable).
+    .target(name: "SlackMeKit", dependencies: ["JSCompat"], swiftSettings: [.define("SLACKME_TEST_STATE", .when(configuration: .debug))]),
     // Send/Docs/Site/ReviewBash policies and the hook command. Never depends on the pack.
     .target(name: "SlackMeGuards", dependencies: ["SlackMeKit"]),
     // The four model CLIs, detection, role routing, MCP translation, child environments.

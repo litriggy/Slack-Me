@@ -62,10 +62,10 @@ public struct ConnectorSetup: Sendable {
   }
 
   /// The run's environment (connector-env.ts connectorEnv(extra)). When the hook reads another data root (the
-  /// canary's scratch root), a test state dir must not redirect its state away from that root.
+  /// canary's scratch root), a test build's state dir must not redirect its state away from that root.
   public func childEnv(extra: [String: String] = [:]) -> [String: String] {
     var e = ChildEnvs.connector(env: env, stripEnv: stripEnv, extra: extra)
-    if !jsStrictEquals(hookDataRoot, paths.dataRoot) { e["SLACKME_TEST_STATE_DIR"] = nil }
+    if let v = Paths.testStateVariable, !jsStrictEquals(hookDataRoot, paths.dataRoot) { e[v] = nil }
     // claude 2.1.35x connects claude.ai connectors in the background in -p mode, so the Slack tools were sometimes not
     // there on the first turn and a read failed ("MCP 호출 실패"). This makes the run wait for them (as onboard does).
     e["MCP_CONNECTION_NONBLOCKING"] = "false"

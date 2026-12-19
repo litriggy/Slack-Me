@@ -7,7 +7,7 @@ import Foundation
 ///             X.app/Contents/MacOS/x → X.app/Contents/Resources/bot); else the working directory.
 ///   dataRoot  this install's data: config/, .env, workspace/, state/, review/, profile/, .claude-home/.
 ///             SLACKME_DATA_ROOT (made absolute), else the code root (a checkout run in place).
-///   stateDir  SLACKME_TEST_STATE_DIR (tests only) || <dataRoot>/state.
+///   stateDir  <dataRoot>/state; in a debug (test) build SLACKME_TEST_STATE_DIR can move it (testStateVariable).
 public struct Paths: Sendable, Equatable {
   public var codeRoot: String
   public var dataRoot: String
@@ -39,8 +39,22 @@ public struct Paths: Sendable, Equatable {
       code = derivedCodeRoot(executablePath: JSPath.resolve([executablePath], cwd: cwd)) ?? cwd
     }
     let data = (env["SLACKME_DATA_ROOT"].flatMap { $0.isEmpty ? nil : $0 }).map { JSPath.resolve([$0], cwd: cwd) } ?? code
-    let state = env["SLACKME_TEST_STATE_DIR"].flatMap { $0.isEmpty ? nil : $0 }
-    return Paths(codeRoot: code, dataRoot: data, stateDir: state)
+    return Paths(codeRoot: code, dataRoot: data, stateDir: testStateDir(env))
+  }
+
+  /// The variable a debug (test) build reads to keep its state outside the data root, so a test's binaries never touch
+  /// an install's state. A release build has none: it never reads it and does not even carry the name.
+  public static let testStateVariable: String? = {
+    #if SLACKME_TEST_STATE
+    "SLACKME_TEST_STATE_DIR"
+    #else
+    nil
+    #endif
+  }()
+
+  /// The state folder testStateVariable names, if set and not empty.
+  public static func testStateDir(_ env: [String: String]) -> String? {
+    testStateVariable.flatMap { env[$0] }.flatMap { $0.isEmpty ? nil : $0 }
   }
 
   /// The code root an executable implies, if any.

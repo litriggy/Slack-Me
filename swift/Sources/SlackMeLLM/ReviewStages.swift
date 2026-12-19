@@ -10,7 +10,7 @@ import SlackMeKit
 ///                env, cwd <job>/pr, no stdin, limit = timeout.
 ///   verify       ClaudeCLI.executable with ReviewArgs.verify (`request.system` as --append-system-prompt), the prompt
 ///                on STDIN, the sandbox env, cwd <job>, limit = timeout. No hooks.
-/// cwd = `request.cwd ?? request.jobDir`. `request.effort` is not used (no stage argv has --effort).
+/// cwd = `request.cwd ?? request.jobDir`.
 ///
 /// What comes back (E parses it, review.ts style). A finished child NEVER throws here — not on a non-zero exit, a time
 /// limit, `is_error` or output that is not JSON: `raw` is always the child (review.ts exec's `{code: code ?? -1,
