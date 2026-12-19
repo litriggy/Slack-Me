@@ -50,6 +50,9 @@ let package = Package(
     // Test support only (never shipped: release/build.sh copies the three binaries above by name): the stub claude and
     // gh of the end-to-end tests and a stub MCP server, so no test needs Node.
     .executableTarget(name: "slackme-test-stub", dependencies: ["SlackMeKit"]),
+    // Release tooling, never shipped either: the privacy scan of a release folder (release/build.sh) and of what a push
+    // publishes (release/pre-push.sh).
+    .executableTarget(name: "slackme-privacy-scan", dependencies: ["SlackMeKit"]),
 
     // One test target per library; each wave-1 agent owns its own.
     .testTarget(name: "JSCompatTests", dependencies: ["JSCompat", "SlackMeTesting"]),

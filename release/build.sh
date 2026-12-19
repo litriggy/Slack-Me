@@ -12,9 +12,9 @@
 #
 # Nothing of this install's data goes in. The app gets the three Swift binaries (slackme-bot, slackme-guard,
 # slackme-save) in Contents/MacOS, without debug symbols, and an allowlist in Contents/Resources/bot (templates/,
-# vendor/). release/privacy-scan.ts fails the build if the owner's name, Slack ids, private hosts, private terms or
-# secret values show up anywhere in the app, binaries included; it knows them from an install's data (SLACKME_DATA_ROOT,
-# else this checkout's, else the app's on this Mac). The live app and bot are not touched: the release build
+# vendor/). slackme-privacy-scan (release tooling from the same Swift build, never shipped) fails the build if the
+# owner's name, Slack ids, private hosts, private terms or secret values show up anywhere in the app, binaries included;
+# it knows them from an install's data (SLACKME_DATA_ROOT, else this checkout's, else the app's on this Mac). The live app and bot are not touched: the release build
 # has its own folder (never swift/.build/release, whose binaries a dev install may be running; the tests build debug in
 # swift/.build).
 set -euo pipefail
@@ -167,12 +167,8 @@ cp "release/설치 안내.txt" "$STAGE/"
 SCAN_DATA="${SLACKME_DATA_ROOT:-}"
 APP_DATA="$HOME/Library/Application Support/SlackMe"
 if [ -z "$SCAN_DATA" ] && [ ! -f "$REPO/config/slackme.json" ] && [ -f "$APP_DATA/config/slackme.json" ]; then SCAN_DATA="$APP_DATA"; fi
-if [ -n "$SCAN_DATA" ]; then
-  echo "   with the install's data in ${SCAN_DATA/#$HOME/~}"
-  SLACKME_DATA_ROOT="$SCAN_DATA" node --import tsx release/privacy-scan.ts "$STAGE"
-else
-  node --import tsx release/privacy-scan.ts "$STAGE"
-fi
+[ -n "$SCAN_DATA" ] && echo "   with the install's data in ${SCAN_DATA/#$HOME/~}"
+SLACKME_DATA_ROOT="${SCAN_DATA:-$REPO}" "$BIN/slackme-privacy-scan" "$STAGE"
 
 echo "== 8/8 zip"
 ZIP="$DIST/SlackMe-$VERSION.zip"

@@ -1,8 +1,9 @@
 #!/bin/bash
 # The privacy gate before anything is pushed from this checkout (the repository is public). It scans exactly what a push
 # publishes — the pushed tree, every older file version the pushed commits carry, every path name they use, and the new
-# commit messages — with release/privacy-scan.ts --public, fed with an install's data (config, .env, state, knowledge)
-# and the organisation denylist kept with it. Commit authors and committers must be GitHub no-reply identities.
+# commit messages — with slackme-privacy-scan --public (swift/Sources/slackme-privacy-scan, built here from this
+# checkout, in swift/.build/privacy-scan), fed with an install's data (config, .env, state, knowledge) and the
+# organisation denylist kept with it. Commit authors and committers must be GitHub no-reply identities.
 #
 #   data:     SLACKME_DATA_ROOT, else the app's (~/Library/Application Support/SlackMe)
 #   denylist: SLACKME_ORG_DENYLIST, else <data>/private/org-denylist.txt (a term per line; re: or rei: for a regex)
@@ -13,7 +14,7 @@
 # By hand, in the checkout:
 #   echo "refs/heads/main $(git rev-parse HEAD) refs/heads/main $(git rev-parse origin/main)" | release/pre-push.sh
 #
-# Fails closed: a missing piece (the install's config or .env, the denylist, node, node_modules) blocks the push.
+# Fails closed: a missing piece (the install's config or .env, the denylist, a scan that does not build) blocks the push.
 set -euo pipefail
 REPO="$(git rev-parse --show-toplevel)"
 DATA="${SLACKME_DATA_ROOT:-$HOME/Library/Application Support/SlackMe}"
@@ -22,9 +23,11 @@ block() { echo "pre-push: $* — push blocked" >&2; exit 1; }
 [ -f "$DATA/config/slackme.json" ] || block "$DATA has no config/slackme.json"
 [ -f "$DATA/.env" ] || block "$DATA has no .env"
 [ -f "$DENY" ] || block "no organisation denylist at $DENY"
-if ! command -v node > /dev/null 2>&1 && [ -s "$HOME/.nvm/nvm.sh" ]; then . "$HOME/.nvm/nvm.sh" > /dev/null 2>&1 || true; fi
-command -v node > /dev/null 2>&1 || block "node not found"
-[ -f "$REPO/node_modules/tsx/package.json" ] || block "run npm ci in $REPO first"
+# Its own build folder: the tests' builds (other compiler flags) and a dev install's swift/.build/release stay as they are.
+SCAN_BUILD=(swift build --package-path "$REPO/swift" --scratch-path "$REPO/swift/.build/privacy-scan" --product slackme-privacy-scan)
+"${SCAN_BUILD[@]}" > /dev/null 2>&1 || block "slackme-privacy-scan does not build (${SCAN_BUILD[*]})"
+SCAN="$("${SCAN_BUILD[@]}" --show-bin-path)/slackme-privacy-scan"
+[ -x "$SCAN" ] || block "no slackme-privacy-scan at $SCAN"
 # The repository being pushed to (git passes its URL; by hand: origin) is not private, though the install lists it.
 URL="${2:-$(git -C "$REPO" remote get-url origin)}"
 ZERO=0000000000000000000000000000000000000000
@@ -71,8 +74,7 @@ while read -r lref lsha rref rsha; do
     done
   done < <(git -C "$REPO" log --format='%an|%ae|%cn|%ce' "${range[@]}" | sort -u)
   echo "pre-push: $lref → $rref (${lsha:0:7}): $(grep -c . "$TMP/objects-$n.txt" | tr -d ' ') new objects, $h older file versions, $(grep -c . "$T/PUSHED-PATHS.txt" | tr -d ' ') paths"
-  if ! (cd "$REPO" && SLACKME_DATA_ROOT="$DATA" SLACKME_ORG_DENYLIST="$DENY" SLACKME_PUBLIC_REPO="$URL" \
-    node --import tsx release/privacy-scan.ts --public "$T"); then
+  if ! SLACKME_DATA_ROOT="$DATA" SLACKME_ORG_DENYLIST="$DENY" SLACKME_PUBLIC_REPO="$URL" "$SCAN" --public "$T"; then
     status=1
   fi
 done

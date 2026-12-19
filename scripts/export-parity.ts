@@ -764,7 +764,7 @@ async function messageVectors(v: ParityContext): Promise<void> {
 async function egressVectors(v: ParityContext): Promise<void> {
   const A = await import("../src/answer.ts");
   const G = await import("../src/review-guard.ts");
-  // Token-shaped test strings carry FAKE so the public privacy scan (release/privacy-scan.ts) exempts them.
+  // Token-shaped test strings carry FAKE so the public privacy scan (slackme-privacy-scan) exempts them.
   const tok = ["xoxb", "1234567890", "FAKEabcdef"].join("-");
   const redacts: [string, string[]][] = [[`토큰 ${tok} 끝`, []], ["xapp-1-AAAAAAAAAAAA", []], ["key 0xdeadbeefdeadbeefdeadbeef here deadbeefdeadbeefdeadbeef", ["0xdeadbeefdeadbeefdeadbeef"]], ["short secret", ["secret"]], ["xoxp-short", []]];
   for (const [s, secrets] of redacts) v.add("egress", "redact", { s, secrets }, A.redact(s, secrets));
