@@ -118,8 +118,6 @@ struct ToolsSettingsView: View {
       Text("도구 패키지를 여기에 끌어다 놓아요").font(TS.body).foregroundStyle(canAdd ? p.fg : p.mutedFg)
       HStack(spacing: 8) {
         TextButton(text: "파일 고르기…", icon: "folder.badge.plus") { pick() }.disabled(!canAdd).opacity(canAdd ? 1 : 0.4)
-        TextButton(text: "고급: 명령으로 추가", icon: "terminal") { t.openCommand() }
-          .help("패키지 없이 이 맥의 MCP 서버(stdio)를 실행 파일과 인수로 추가해요")
       }
       Text(".slackmetool 폴더나 그 .zip · 추가하기 전에 실행할 명령과 도구를 보여 줘요 · 인터넷에서 받은 프로그램은 허용해야 실행해요")
         .font(TS.caption).foregroundStyle(p.mutedFg).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
@@ -239,7 +237,7 @@ struct ToolIcon: View {
 
 // MARK: - The sheet
 
-/// 추가 / 편집 (and 고급), driven by ToolsModel.flow.
+/// 추가 / 편집, driven by ToolsModel.flow.
 struct ToolSheet: View {
   @Environment(\.palette) var p
   @ObservedObject var t: ToolsModel
@@ -251,7 +249,7 @@ struct ToolSheet: View {
     VStack(alignment: .leading, spacing: 0) {
       header(f).padding(.horizontal, 24).padding(.top, 22).padding(.bottom, 16)
       Hairline()
-      if let f, [.form, .installing, .saving].contains(f.step), f.mode != .command, !snapshot {
+      if let f, [.form, .installing, .saving].contains(f.step), !snapshot {
         ScrollView { content(f).padding(24) }.frame(height: 520)
       } else if let f {
         content(f).padding(24)
@@ -265,18 +263,15 @@ struct ToolSheet: View {
 
   func header(_ f: ToolFlow?) -> some View {
     let pkg = f?.package
-    let command = f?.mode == .command
     return HStack(alignment: .top, spacing: 12) {
       ToolIcon(image: pkg.flatMap { ToolIcons.image(ToolRules.iconFile($0.icon, package: $0.path, source: f?.source ?? "")) }, size: 40)
       VStack(alignment: .leading, spacing: 3) {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-          Text(command ? "명령으로 추가" : pkg?.name ?? "도구 패키지").font(.system(size: 16, weight: .semibold)).foregroundStyle(p.fg).lineLimit(1)
+          Text(pkg?.name ?? "도구 패키지").font(.system(size: 16, weight: .semibold)).foregroundStyle(p.fg).lineLimit(1)
           if let v = pkg?.version, !v.isEmpty { Text(v).font(TS.caption.monospacedDigit()).foregroundStyle(p.faint) }
           if let id = pkg?.id { Text(id).font(.system(size: 11, design: .monospaced)).foregroundStyle(p.faint) }
         }
-        if command {
-          Text("패키지 없이 이 맥의 MCP 서버(stdio)를 실행 파일로 추가해요").font(TS.caption).foregroundStyle(p.mutedFg)
-        } else if let d = pkg?.description, !d.isEmpty {
+        if let d = pkg?.description, !d.isEmpty {
           Text(d).font(TS.caption).foregroundStyle(p.mutedFg).fixedSize(horizontal: false, vertical: true)
         } else if pkg == nil, let src = f?.source {
           Text((src as NSString).lastPathComponent).font(TS.caption).foregroundStyle(p.mutedFg).lineLimit(1).truncationMode(.middle)
@@ -293,7 +288,6 @@ struct ToolSheet: View {
 
   @ViewBuilder func content(_ f: ToolFlow) -> some View {
     switch f.step {
-    case .command: ToolCommandForm(t: t, f: f)
     case .inspecting:
       HStack(spacing: 8) {
         Spinner()
@@ -337,12 +331,8 @@ struct ToolSheet: View {
         PrimaryButton(text: "닫기") { t.close() }
       } else {
         TextButton(text: "취소") { t.close() }.disabled(busy).opacity(busy ? 0.4 : 1)
-        if f?.mode == .command {
-          PrimaryButton(text: busy ? "저장하는 중…" : "추가", disabled: busy) { t.addCommand() }
-        } else {
-          let label = busy ? (f?.step == .installing ? "설치하는 중…" : "저장하는 중…") : f?.replacing == true ? "저장" : "추가"
-          PrimaryButton(text: label, disabled: f?.installOp == nil || busy) { t.install() }
-        }
+        let label = busy ? (f?.step == .installing ? "설치하는 중…" : "저장하는 중…") : f?.replacing == true ? "저장" : "추가"
+        PrimaryButton(text: label, disabled: f?.installOp == nil || busy) { t.install() }
       }
     }
   }
@@ -597,67 +587,10 @@ struct ToolForm: View {
   }
 }
 
-/// 고급: a plain stdio server by its command — no package, so no tool list: the owner names the tools.
-struct ToolCommandForm: View {
-  @Environment(\.palette) var p
-  @ObservedObject var t: ToolsModel
-  let f: ToolFlow
-
-  func bind(_ kp: WritableKeyPath<ToolFlow, String>) -> Binding<String> {
-    Binding(get: { t.flow?[keyPath: kp] ?? "" }, set: { v in t.setCommand { $0[keyPath: kp] = v } })
-  }
-
-  func field<C: View>(_ label: String, _ help: String? = nil, @ViewBuilder _ c: () -> C) -> some View {
-    VStack(alignment: .leading, spacing: 5) {
-      Text(label).font(TS.captionMedium).foregroundStyle(p.mutedFg)
-      c()
-      if let help { Text(help).font(TS.caption).foregroundStyle(p.faint).fixedSize(horizontal: false, vertical: true) }
-    }
-  }
-
-  var body: some View {
-    VStack(alignment: .leading, spacing: 14) {
-      field("실행 파일", "/나 ~/로 시작하는 전체 경로") {
-        HStack(spacing: 8) {
-          SetupField(text: bind(\.cmdPath), placeholder: "/opt/homebrew/bin/fake-mcp", mono: true)
-          OutlineButton(text: "고르기…", icon: "doc.badge.plus") { pick() }
-        }
-      }
-      field("ID", "설정의 mcpServers 이름 · 영문 소문자·숫자·- (도구는 mcp__ID__이름으로 불려요)") {
-        SetupField(text: bind(\.cmdId), placeholder: "fake-mcp", mono: true).frame(width: 260)
-      }
-      field("인수", "한 줄에 하나") { SetupLines(text: bind(\.cmdArgs), placeholder: "--port\n7000") }
-      field("답변 중에 쓸 도구", "읽기만 하는 도구 · Claude가 답을 쓰는 동안 바로 불러요") {
-        SetupField(text: bind(\.cmdRead), placeholder: "search, read_page", mono: true)
-      }
-      field("✅ 후 실행할 도구", "내가 ✅로 승인한 뒤에만 봇이 실행해요") { SetupField(text: bind(\.cmdApproval), placeholder: "create_issue", mono: true) }
-      HStack(alignment: .firstTextBaseline, spacing: 6) {
-        Image(systemName: "info.circle").font(.system(size: 11))
-        Text("목록 확인 없음 · 도구 이름을 직접 넣어요: 틀리면 봇이 그 도구를 찾지 못해요 · 키가 필요한 서버는 도구 패키지로 추가해 주세요")
-          .font(TS.caption).fixedSize(horizontal: false, vertical: true)
-      }
-      .foregroundStyle(p.mutedFg)
-    }
-    .disabled(f.step != .command)
-  }
-
-  func pick() {
-    NSApp.activate(ignoringOtherApps: true)
-    let panel = NSOpenPanel()
-    panel.canChooseFiles = true
-    panel.canChooseDirectories = false
-    panel.allowsMultipleSelection = false
-    panel.prompt = "고르기"
-    panel.message = "MCP 서버 실행 파일"
-    guard panel.runModal() == .OK, let url = panel.url else { return }
-    t.setCommand { $0.cmdPath = url.path }
-  }
-}
-
 #if SLACKME_SELFTEST
 // MARK: - Offscreen
 
-/// `SlackMe --tools-snapshot <out.png> [--tools-view section|sheet] [--tools-step review|problems|probed|probed-read|edit|failed|inspecting|command|installing]
+/// `SlackMe --tools-snapshot <out.png> [--tools-view section|sheet] [--tools-step review|problems|probed|probed-read|edit|failed|inspecting|installing]
 /// [--appearance dark]`: the section (in the dashboard, its list from SLACKME_TEST_TOOLS_LIST and its config from
 /// SLACKME_TEST_CONFIG) or the sheet at a step with FAKE data, drawn through a window that is never shown (so text fields
 /// draw as they do live). Nothing runs or is saved.
@@ -845,13 +778,6 @@ func toolsSnapshotFlow(_ step: String) -> ToolFlow {
   case "failed":
     f.step = .failed
     f.errors = ["slackme-tool.json의 command가 패키지 밖을 가리켜요 (FAKE)", "bin/fake-chain이 실행 파일이 아니에요 (FAKE)"]
-    return f
-  case "command":
-    f = ToolFlow(mode: .command, source: "")
-    f.cmdPath = "/opt/FAKE/bin/fake-mcp"
-    f.cmdId = "fake-mcp"
-    f.cmdArgs = "--port\n7000"
-    f.cmdRead = "search, read_page"
     return f
   case "problems":
     f.load(pkg, problems: ["bin/fake-chain: 실행 파일이 아니에요 (FAKE)", "secrets: 읽기 도구(tools.read)가 있는 패키지는 비밀값을 받을 수 없어요 (FAKE)"], current: nil, saved: [])

@@ -32,7 +32,7 @@
 //                                  render the first-run setup page (Setup.swift) offscreen for the current data root;
 //                                  a state runs this install's slackme-bot `onboard` first (a scratch build with a stub);
 //                                  the steps are listed at setupSnapshot
-//   SlackMe --tools-snapshot <out.png> [--tools-view section|sheet] [--tools-step review|probed|edit|failed|command|…]
+//   SlackMe --tools-snapshot <out.png> [--tools-view section|sheet] [--tools-step review|probed|edit|failed|…]
 //                                  render 설정 › 도구 or its add sheet (ToolsViews.swift) offscreen with FAKE data
 //   SlackMe --tools-e2e <package> [--set k=v]… [--approval a,b] [--edit-set k=v]  (keys as ENV=v lines on stdin;
 //                                  SLACKME_DATA_ROOT under the temp folder) drive 설정 › 도구 through this install's bot

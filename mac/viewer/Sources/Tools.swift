@@ -13,8 +13,8 @@
 // After install the app shows its own confirm (the command, each tool's mode, under 실행), saves `mcpServers.<id>` = the
 // install's server verbatim through 설정's save (SettingsModel.saveFields → the save tool), then each key through
 // app-save {"kind":"secret"} (a key never goes on a command line), then restarts the bot when idle — once, after both.
-// A fresh install the owner does not save is removed again. 빼기: the config entry out first, then the files. 고급: a
-// plain stdio server by its command (no package, so no tool list: the owner names the tools).
+// A fresh install the owner does not save is removed again. 빼기: the config entry out first, then the files. A server
+// that is not a package goes in through 설정 원본 (JSON) (mcpServers.<id>).
 // Hooks elsewhere are one line each: the section (Settings.swift), its page, SettingsModel.tools, the selftest
 // (Stats.swift), --tools-snapshot (App.swift). The views are in ToolsViews.swift.
 
@@ -729,32 +729,6 @@ enum ToolRules {
     return s.count < 4 ? text : text.replacingOccurrences(of: s, with: "•••")
   }
 
-  /// 고급: a plain stdio server by its command. The config's own rules: an id ^[a-z0-9][a-z0-9-]{0,31}$ not taken, a
-  /// command that is an absolute path or ~/… (and runs), tool names it takes, each in one list, at least one. Returns the
-  /// server (args and lists left out while empty) or why not.
-  static func commandServer(
-    id rawId: String, command rawCommand: String, args rawArgs: String, read rawRead: String, approval rawApproval: String, taken: Set<String>,
-    home: String, isExecutable: (String) -> Bool
-  ) -> (server: [String: Any]?, error: String?) {
-    let id = rawId.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard isId(id) else { return (nil, "ID는 영문 소문자·숫자·-로 넣어 주세요 (32자까지)") }
-    guard !taken.contains(id) else { return (nil, "이미 있는 ID예요 · 다른 ID를 넣어 주세요") }
-    let command = rawCommand.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard (command.hasPrefix("/") || command.hasPrefix("~/")), command != "/", command != "~/" else { return (nil, "실행 파일은 /나 ~/로 시작하는 전체 경로로 넣어 주세요") }
-    guard isExecutable(expand(command, home: home)) else { return (nil, "그 경로에 실행 파일이 없어요") }
-    let args = rawArgs.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-    func names(_ t: String) -> [String] { uniq(t.split(whereSeparator: { $0 == "," || $0.isWhitespace }).map(String.init)) }
-    let read = names(rawRead), approval = names(rawApproval)
-    if let bad = (read + approval).first(where: { !isToolName($0) }) { return (nil, "도구 이름이 맞지 않아요: \(clean(bad))") }
-    if let both = read.first(where: approval.contains) { return (nil, "한 도구는 한 곳에만 넣어 주세요: \(both)") }
-    if read.isEmpty && approval.isEmpty { return (nil, "쓸 도구 이름을 하나 이상 넣어 주세요") }
-    var server: [String: Any] = ["command": command]
-    if !args.isEmpty { server["args"] = args }
-    if !read.isEmpty { server["tools"] = read }
-    if !approval.isEmpty { server["approvalTools"] = approval }
-    return (server, nil)
-  }
-
   /// A package's icon file: the manifest's (inside the package; an absolute one only there), else its icon.png.
   static func iconFile(_ icon: String?, package: String, source: String) -> String? {
     let base = package.isEmpty ? source : package
@@ -810,17 +784,6 @@ enum ToolRules {
     else { return "guide.md" }
     return g
   }
-
-  /// 고급's ID from the command's file name (lower case, letters, digits and -).
-  static func suggestId(_ command: String) -> String {
-    let base = ((command as NSString).lastPathComponent as NSString).deletingPathExtension.lowercased()
-    var out = ""
-    for c in base.unicodeScalars {
-      if (c >= "a" && c <= "z") || (c >= "0" && c <= "9") { out.unicodeScalars.append(c) } else if !out.isEmpty && !out.hasSuffix("-") { out += "-" }
-    }
-    while out.hasSuffix("-") { out.removeLast() }
-    return String(out.prefix(32))
-  }
 }
 
 // MARK: - The sheet's state (pure)
@@ -829,10 +792,8 @@ struct ToolFlow: Identifiable {
   enum Mode: Equatable {
     case add
     case edit(String)
-    /// 고급: 명령으로 추가.
-    case command
   }
-  enum Step: Equatable { case command, inspecting, failed, form, installing, saving }
+  enum Step: Equatable { case inspecting, failed, form, installing, saving }
   enum Probe: Equatable {
     case idle, running, done
     case failed([String])
@@ -869,17 +830,11 @@ struct ToolFlow: Identifiable {
   var unrecovered: Set<String> = []
   /// What the config has under this id.
   var current: ConfigServer?
-  // 고급
-  var cmdId = ""
-  var cmdPath = ""
-  var cmdArgs = ""
-  var cmdRead = ""
-  var cmdApproval = ""
 
   init(mode: Mode, source: String) {
     self.mode = mode
     self.source = source
-    step = mode == .command ? .command : .inspecting
+    step = .inspecting
   }
 
   /// After inspect: the form, filled from what is there (편집, or a package already installed or configured).
@@ -1201,13 +1156,6 @@ final class ToolsModel: ObservableObject {
     inspect()
   }
 
-  /// 고급: 명령으로 추가.
-  func openCommand() {
-    guard flow == nil else { return }
-    note = nil
-    flow = ToolFlow(mode: .command, source: "")
-  }
-
   /// 취소 or the sheet closed: a run in flight stops; nothing while the install or its saves are on their way.
   func close() {
     guard let f = flow, f.step != .installing, f.step != .saving else { return }
@@ -1422,50 +1370,6 @@ final class ToolsModel: ObservableObject {
         self.pointerNote = ("답변 규칙에 도구 안내 줄을 넣었어요 · 다음 답변부터 반영", .ok)
       } else {
         self.pointerNote = ("답변 규칙에 안내 줄을 넣지 못했어요 · " + ToolRules.clean((reply["error"] as? String) ?? "저장하지 못했어요"), .warn)
-      }
-    }
-  }
-
-  // MARK: 고급
-
-  /// A field of the 고급 form; the ID follows the command's name until the owner types one.
-  func setCommand(_ edit: (inout ToolFlow) -> Void) {
-    guard var f = flow, f.mode == .command, f.step == .command else { return }
-    let before = f
-    edit(&f)
-    if f.cmdPath != before.cmdPath, before.cmdId.isEmpty || before.cmdId == ToolRules.suggestId(before.cmdPath) { f.cmdId = ToolRules.suggestId(f.cmdPath) }
-    f.errors = []
-    flow = f
-  }
-
-  func addCommand() {
-    guard var f = flow, f.mode == .command, f.step == .command else { return }
-    let taken = Set(ToolRules.servers(fx.config()).map(\.id) + list.map(\.id))
-    let r = ToolRules.commandServer(
-      id: f.cmdId, command: f.cmdPath, args: f.cmdArgs, read: f.cmdRead, approval: f.cmdApproval, taken: taken, home: AppPaths.home, isExecutable: fx.isExecutable)
-    guard let server = r.server else {
-      f.errors = [r.error ?? "추가할 수 없어요"]
-      flow = f
-      return
-    }
-    let id = f.cmdId.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard fx.confirm(ToolRules.confirmTitle, ToolRules.confirmText(name: id, server: server, replacing: false), "저장") else {
-      f.errors = ["저장 안 함"]
-      flow = f
-      return
-    }
-    f.step = .saving
-    f.errors = []
-    flow = f
-    fx.saveServer(id, id, server) { [weak self] reply in
-      guard let self else { return }
-      if reply["ok"] as? Bool == true {
-        self.fx.applied()
-        self.flow = nil
-        self.note = ("‘\(id)’ 서버를 추가했어요 · 봇이 쉴 때 다시 시작하며 적용해요", .ok)
-      } else {
-        self.flow?.step = .command
-        self.flow?.errors = [reply["cancelled"] as? Bool == true ? "저장 안 함" : ToolRules.clean((reply["error"] as? String) ?? "저장하지 못했어요")]
       }
     }
   }
@@ -2164,37 +2068,6 @@ func toolsSelftest(_ check: (String, Bool) -> Void) {
     ToolRules.envKeys(Data("FAKE_A=x\nexport FAKE_B = \"a=b\"\nFAKE_C=\nFAKE_D=''\n# FAKE_E=1\nFAKE_F_OLD=1\nFAKE_G=1\nFAKE_G=\nFAKE_H= # none\nFAKE_I='q'\r\n".utf8))
       == ["FAKE_A", "FAKE_B", "FAKE_F_OLD", "FAKE_I"])
 
-  // 고급.
-  func cmd(_ id: String, _ c: String, _ args: String = "", read: String = "", approval: String = "") -> (server: [String: Any]?, error: String?) {
-    ToolRules.commandServer(id: id, command: c, args: args, read: read, approval: approval, taken: ["fake-chain"], home: "/tmp/FAKE/home", isExecutable: { $0.hasPrefix("/tmp/FAKE/") })
-  }
-  check("고급: a plain server by its command: the config's rules for id, command and tool names, at least one tool",
-    canonical(cmd("fake-srv", "~/bin/fake-mcp", "--port\n 7000 \n", read: "look, find", approval: "do_it").server)
-      == canonical(["command": "~/bin/fake-mcp", "args": ["--port", "7000"], "tools": ["look", "find"], "approvalTools": ["do_it"]])
-      && cmd("Fake", "/tmp/FAKE/x", read: "a").error != nil && cmd("fake-chain", "/tmp/FAKE/x", read: "a").error?.contains("이미") == true
-      && cmd("fake-srv", "bin/x", read: "a").error != nil && cmd("fake-srv", "/usr/bin/none-fake", read: "a").error?.contains("없어요") == true
-      && cmd("fake-srv", "/tmp/FAKE/x").error != nil && cmd("fake-srv", "/tmp/FAKE/x", read: "a b!").error != nil
-      && cmd("fake-srv", "/tmp/FAKE/x", read: "a", approval: "a").error?.contains("한 곳") == true
-      && ToolRules.suggestId("/opt/FAKE/My_MCP Server.js") == "my-mcp-server")
-  saveReply = ["ok": true]
-  events = []
-  m.openCommand()
-  m.setCommand {
-    $0.cmdPath = "/tmp/FAKE/bin/fake-srv"
-    $0.cmdRead = "look"
-  }
-  check("고급: the ID follows the command's name", m.flow?.cmdId == "fake-srv")
-  m.setCommand { $0.cmdId = "fake-own" }
-  m.setCommand { $0.cmdPath = "/tmp/FAKE/bin/other" }
-  check("고급: an ID typed by the owner stays when the command changes", m.flow?.cmdId == "fake-own")
-  m.setCommand {
-    $0.cmdId = "fake-srv"
-    $0.cmdPath = "/tmp/FAKE/bin/fake-srv"
-  }
-  m.addCommand()
-  check("고급: confirmed, then mcpServers.<id> through the same save, one restart",
-    events == ["config", "applied"] && savedServers.last?.id == "fake-srv"
-      && canonical(savedServers.last?.server) == canonical(["command": "/tmp/FAKE/bin/fake-srv", "tools": ["look"]]) && m.flow == nil)
   check("confirm text: a block for each part, no key line without keys",
     !ToolRules.confirmText(name: "x", server: ["command": "/x", "tools": ["a"]], replacing: false).contains("키 (.env)")
       && ToolRules.confirmText(name: "x", server: ["command": "/x"], replacing: true).contains("지금 설정을 바꿔요"))
