@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds the watcher app (mac/SlackMeWatcher.app by default; a shared SlackMe carries one in Contents/Helpers).
-# Rebuilding an existing one resets its Full Disk Access (see below). Its Info.plist is fixed on purpose (version 1.0,
-# macOS 11.0): the signature covers it, so any change there would reset that access too. All optional:
+# Every build resets its Full Disk Access: the linker gives each build a new UUID, so the ad-hoc signature's cdhash
+# changes even when the source and the Info.plist (version 1.0, macOS 11.0) do not (see the note below). All optional:
 #   APP_OUT=<path/X.app>      where to build (relative to mac/); default <WATCHER_NAME>.app
 #   WATCHER_NAME=<name>       executable and CFBundleName; default SlackMeWatcher
 #   WATCHER_BUNDLE_ID=<id>    default app.slackme.watcher. Each install's watcher needs its own, so privacy grants never mix.
@@ -53,7 +53,7 @@ TEST_FLAGS=""
 if [ "${SELFTEST:-}" = 1 ]; then TEST_FLAGS="-D SLACKME_SELFTEST"; fi
 swiftc Sources/main.swift -Onone $TEST_FLAGS -file-prefix-map "$PWD=." -o "$APP/Contents/MacOS/$WATCHER_NAME" -lsqlite3
 chmod +x "$APP/Contents/MacOS/$WATCHER_NAME"
-# Ad-hoc sign so the bundle has one stable identity for TCC/Full Disk Access across rebuilds.
+# Ad-hoc sign: one identity for the whole bundle, new with every build (see the note printed below).
 codesign --force --deep -s - "$APP"
 codesign -dv "$APP" 2>&1 | head -5
 echo "built: $(cd "$(dirname "$APP")" && pwd)/$(basename "$APP")${TEST_FLAGS:+ (a test build: SELFTEST=1)}"
