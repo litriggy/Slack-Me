@@ -101,6 +101,8 @@ final class Store: ObservableObject {
   @Published var people: [String: String] = [:]
   @Published var dmNames: [String: String] = [:]
   private var lastStamp = ""
+  /// The config file as channelNames was last read from it (설정 › 채널 saves names the bot found).
+  private var namesStamp = ""
   private var timer: Timer?
 
   init(live: Bool = true) {
@@ -122,11 +124,14 @@ final class Store: ObservableObject {
     configured = FileManager.default.fileExists(atPath: configURL.path)
     (botLevel, botText) = configured ? botOverall(Files.loadHealth(), Probe.read(scanWatcher: false), now: Env.now) : (.neutral, "설정 전")
     botRunning = botText != "꺼짐"
-    if channelNames.isEmpty, let data = try? Data(contentsOf: configURL),
+    let cfgAttrs = try? FileManager.default.attributesOfItem(atPath: configURL.path)
+    let cfgStamp = "\((cfgAttrs?[.size] as? NSNumber)?.int64Value ?? -1)-\((cfgAttrs?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0)"
+    if cfgStamp != namesStamp, let data = try? Data(contentsOf: configURL),
       let cfg = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
       let trig = cfg["trigger"] as? [String: Any], let names = trig["channelNames"] as? [String: String]
     {
-      channelNames = names
+      namesStamp = cfgStamp
+      if names != channelNames { channelNames = names }
     }
     let attrs = try? FileManager.default.attributesOfItem(atPath: activityURL.path)
     let stamp = "\((attrs?[.size] as? NSNumber)?.int64Value ?? -1)-\((attrs?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0)"
@@ -279,6 +284,8 @@ func look(_ e: Event) -> Look {
   case ("review", "declined"): return Look(icon: "xmark.circle", tone: .muted, badge: "리뷰 거절")
   case ("review", _): return Look(icon: "minus.circle", tone: .faint, badge: e.status == "rejected" ? "올리지 않음 · 거절" : "올리지 않음")
   case ("action", "success"): return Look(icon: "bolt", tone: .muted, badge: "작업 실행")
+  // The Swift bot under shadow: the decision on a request is recorded, the action is never run.
+  case ("action", "shadow"): return Look(icon: "eye", tone: .faint, badge: "기록만")
   case ("action", _): return Look(icon: "bolt.slash", tone: .bad, badge: "실행 실패")
   default: return Look(icon: "circle", tone: .faint, badge: e.status ?? e.kind)
   }

@@ -1,0 +1,7 @@
+{"fn":"sha256","input":{"s":""},"output":{"sha":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","digest":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}}
+{"fn":"sha256","input":{"s":"abc"},"output":{"sha":"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad","digest":"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"}}
+{"fn":"sha256","input":{"s":"  넵 확인해볼게요\n"},"output":{"sha":"8c699393686142afd52efe1c541f7b78b29546b155e045c5f9042aa1dea41542","digest":"c53363caaad933ec4e4f109aa4b75dde4e85bcc3ea42d37bc2dd04e225901359"}}
+{"fn":"sha256","input":{"s":"　x﻿"},"output":{"sha":"fe0490075619e736379631b8b38243b3eb614979a3f9ee8af36de1b2396b1233","digest":"2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"}}
+{"fn":"sha256","input":{"s":"x"},"output":{"sha":"5105fc0fd6defea86e83c4e130e10f548401aba7c476037c47056ddedafbaf65","digest":"5105fc0fd6defea86e83c4e130e10f548401aba7c476037c47056ddedafbaf65"}}
+{"fn":"sha256","input":{"s":"😀 é é"},"output":{"sha":"f10bca0827383c8b8fff02372650220f01ba22a052c041bc5c0d88af048cabdf","digest":"f10bca0827383c8b8fff02372650220f01ba22a052c041bc5c0d88af048cabdf"}}
+{"fn":"sha256","input":{"s":"a\r\nb"},"output":{"sha":"18745f36a05e29072709042d6062ce54f1b08ff36c27ba80c39f81fb010c8ce2","digest":"18745f36a05e29072709042d6062ce54f1b08ff36c27ba80c39f81fb010c8ce2"}}

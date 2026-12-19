@@ -3,6 +3,8 @@
 /dist/
 *.app/
 *.zip
+/swift/.build/
+/swift/.swiftpm/
 # an install's own data (never in git) — anchored: test/fixtures has its own synthetic config/ and workspace/
 /config/
 /state/
@@ -12,7 +14,7 @@
 .env
 .env.*
 /.claude-home/
-# private pack, owner-only files
+# owner-only files (and src/actions/, where an install's own pack for the TypeScript bot would go)
 /src/actions/
 /src/legacy/
 /test/private/

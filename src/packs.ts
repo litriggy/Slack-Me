@@ -102,6 +102,11 @@ export interface Pack {
   cli?: Record<string, { usage: string; run(cfg: Config, args: string[]): Promise<void> }>;
   stripEnv?: string[];
   secretFileEnvs?: string[];
+  /**
+   * Withheld env vars (SLACK_*, Claude/Anthropic auth) the pack needs after all: the pack host (pack-host.ts) gives
+   * back only these, after the pack's import. Unused in-process.
+   */
+  needsEnv?: string[];
 }
 
 const ENTRY = path.join(path.dirname(fileURLToPath(import.meta.url)), "actions", "pack.ts");

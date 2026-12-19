@@ -7,7 +7,7 @@
  * Actions beyond a PR review belong to packs (packs.ts): the core runs their approval flow — dedupe, policy,
  * the approver's ✅ / ❌, the deadline, the single execution claim — and the pack does the rest.
  */
-import { Approvals, utcDay } from "./approvals.ts";
+import { type Approval, Approvals, utcDay } from "./approvals.ts";
 import {
   ANSWER_SYSTEM_PROMPT,
   buildAnswerPrompt,
@@ -111,7 +111,10 @@ export class Core {
   /** Each pack's actions, bound to this config. */
   private readonly handlers = new Map<string, ActionHandler>();
   private readonly ttlMs: number;
-  private readonly dryRun = process.env.DRY_RUN === "1";
+  /** DRY_RUN=1 (or shadow): the pack's execute runs as a dry run. */
+  private readonly dryRun: boolean;
+  /** Shadow: approvals whose would-be decision this process has already recorded (never repeated every tick). */
+  private readonly shadowLogged = new Set<string>();
 
   constructor(
     private readonly cfg: Config,
@@ -119,7 +122,17 @@ export class Core {
     private readonly approverName = process.env.APPROVER_NAME || "the bot owner",
     /** relay posts through the Slack MCP (standard markdown); socket mode posts mrkdwn. */
     private readonly format: TextFormat = "mrkdwn",
+    /**
+     * Shadow (poll.ts; wave 2, lead decision L8 — the Swift bot does the same): nothing leaves the machine and no
+     * approval changes. An approved, rejected, owner-requested or auto-run action never reaches the pack's execute —
+     * not even as a dry run — and its record stays as it is (a pending one stays pending, so the live bot acts on it, or
+     * expires it, later). The would-be decision is recorded once per approval per process: an `action` activity line
+     * with status "shadow", and approvalText.shadowSkipped, which post() writes to state/shadow.log. Expiry runs as
+     * usual. DRY_RUN=1 alone (live) still runs execute as a dry run.
+     */
+    private readonly shadow = false,
   ) {
+    this.dryRun = process.env.DRY_RUN === "1" || shadow;
     this.ttlMs = approvalControls(cfg).ttlMin * 60_000;
     this.approvals = new Approvals(this.ttlMs, undefined, undefined, actionKey);
     for (const p of packs) if (p.actions) this.handlers.set(p.name, p.actions(cfg));
@@ -289,6 +302,7 @@ export class Core {
       reactions.some((r) => r.name.split("::")[0] === emoji && r.users.includes(this.approverUserId));
     const c = approvalControls(this.cfg);
     if (by(c.rejectEmoji)) {
+      if (this.shadow) return this.shadowDecision(a, "거절(❌)");
       return this.approvals.reject(id) ? { text: this.out(approvalText.rejected(id)) } : null;
     }
     if (by(c.approveEmoji)) return this.execute(id);
@@ -299,7 +313,23 @@ export class Core {
     return null;
   }
 
+  /** Shadow: the would-be decision, recorded once per approval per process; the record is not touched. */
+  private shadowDecision(a: Approval, decision: string): OutPost | null {
+    if (this.shadowLogged.has(a.id)) return null;
+    this.shadowLogged.add(a.id);
+    const text = a.summary ?? JSON.stringify(a.intent);
+    activity({ kind: "action", channel: a.channel, threadTs: a.threadTs, status: "shadow", requester: a.requester, text, note: decision });
+    log("approve", `#${a.id} shadow 모드라 ${decision} 처리 안 함 (기록 그대로): ${text}`);
+    return { text: this.out(approvalText.shadowSkipped(a.id)) };
+  }
+
+  /** The single execution claim and the pack's run. Shadow: no claim, no pack call, no status change (shadowDecision). */
   private async execute(id: string): Promise<OutPost | null> {
+    if (this.shadow) {
+      const a = this.approvals.get(id);
+      if (!a) return null;
+      return this.shadowDecision(a, a.approvalMsgTs ? "승인(✅)" : "바로 실행(주인 요청·자동)");
+    }
     const claimed = this.approvals.claimForExecution(id);
     if (claimed === null) return null;
     if (claimed === "expired") return { text: this.out(approvalText.expired(id, false)) };

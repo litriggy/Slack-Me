@@ -1,5 +1,5 @@
-// Process control for the supervisor (Supervisor.swift), in plain Darwin: no AppKit and no app state, so a probe
-// program can compile this file on its own.
+// Process control for the supervisor (Supervisor.swift) and the setup's onboard runs (SetupClaude.swift), in plain
+// Darwin: no AppKit and no app state, so a probe program can compile this file on its own.
 
 import Darwin
 import Foundation
@@ -32,13 +32,45 @@ func spawnInOwnGroup(_ argv: [String], cwd: String, env: [String: String], logPa
   let logFd = open(logPath, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0o600)
   guard logFd >= 0 else { throw SpawnError(what: logPath, code: errno) }
   defer { close(logFd) }
+  return try spawnGroupLeader(argv, cwd: cwd, env: env, stdout: logFd, stderr: logFd, disclaim: disclaim)
+}
 
+/// Starts argv[0] the same way (a NEW process group, stdin /dev/null, exactly `env`, in `cwd`, every other descriptor
+/// closed, signals reset), with stdout and stderr on two pipes instead of a log: their read ends are returned
+/// (close-on-exec here), for the caller to read to their end and to reap the child. Not disclaimed: a privacy prompt the
+/// child raises (a folder scan) is the app's, the program the owner is using.
+func spawnPiped(_ argv: [String], cwd: String, env: [String: String]) throws -> (pid: pid_t, out: Int32, err: Int32) {
+  var o: [Int32] = [-1, -1], e: [Int32] = [-1, -1]
+  guard pipe(&o) == 0 else { throw SpawnError(what: "pipe", code: errno) }
+  guard pipe(&e) == 0 else {
+    let code = errno
+    close(o[0])
+    close(o[1])
+    throw SpawnError(what: "pipe", code: code)
+  }
+  _ = fcntl(o[0], F_SETFD, FD_CLOEXEC)
+  _ = fcntl(e[0], F_SETFD, FD_CLOEXEC)
+  defer {  // the child has its own copies of the write ends
+    close(o[1])
+    close(e[1])
+  }
+  do {
+    let pid = try spawnGroupLeader(argv, cwd: cwd, env: env, stdout: o[1], stderr: e[1], disclaim: false)
+    return (pid, o[0], e[0])
+  } catch {
+    close(o[0])
+    close(e[0])
+    throw error
+  }
+}
+
+private func spawnGroupLeader(_ argv: [String], cwd: String, env: [String: String], stdout: Int32, stderr: Int32, disclaim: Bool) throws -> pid_t {
   var fa: posix_spawn_file_actions_t?
   posix_spawn_file_actions_init(&fa)
   defer { posix_spawn_file_actions_destroy(&fa) }
   posix_spawn_file_actions_addopen(&fa, 0, "/dev/null", O_RDONLY, 0)
-  posix_spawn_file_actions_adddup2(&fa, logFd, 1)
-  posix_spawn_file_actions_adddup2(&fa, logFd, 2)
+  posix_spawn_file_actions_adddup2(&fa, stdout, 1)
+  posix_spawn_file_actions_adddup2(&fa, stderr, 2)
   posix_spawn_file_actions_addchdir_np(&fa, cwd)
 
   var attr: posix_spawnattr_t?

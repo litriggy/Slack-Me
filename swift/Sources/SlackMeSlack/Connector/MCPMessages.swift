@@ -1,0 +1,148 @@
+// mcpfetch.ts: what a connector read run returns — the model's JSON (extractJson), checked with the zod schemas
+// (Msg, reactions) exactly as zod 4 reports problems, and the blockquote the Slack MCP puts around message text.
+import SlackMeKit
+
+/// zod's parse failure: name "ZodError", message = JSON.stringify(issues, null, 2) (health classifies it as parse).
+public struct ZodError: JSErrorConvertible, CustomStringConvertible, Equatable {
+  public let issues: [JSONValue]
+  public init(issues: [JSONValue]) { self.issues = issues }
+  public var jsName: String { "ZodError" }
+  public var jsMessage: String { JSONWriter.stringify(.array(issues), indent: 2) }
+  public var description: String { jsMessage }
+}
+
+/// One message as the read model reports it (mcpfetch.ts Msg after zod: defaults applied, unknown keys dropped).
+struct MCPMessage: Sendable, Equatable {
+  var ts: String
+  /// nil = absent (undefined), .null, or a "<digits>.<digits>" string.
+  var threadTs: JSONValue?
+  var user: String
+  var userName: String
+  var text: String
+  var permalink: String
+
+  /// The thread_ts string when one was given (`m.thread_ts` truthy: the regex makes any string non-empty).
+  var threadTsString: String? {
+    if case let .string(s)? = threadTs { return s }
+    return nil
+  }
+}
+
+enum MCPParse {
+  private static let tsPattern = JSRegex(#"^\d+\.\d+$"#)
+  /// The regex as zod prints it (`String(re)`).
+  private static let tsPatternText = #"/^\d+\.\d+$/"#
+  private static let quoted = JSRegex(#"^\s*>"#)
+  private static let quoteMark = JSRegex(#"^\s*> ?"#)
+
+  /// The first "{" to the last "}" of the model's reply, parsed (V8's SyntaxError text on failure).
+  static func extractJson(_ s: String) throws -> JSONValue {
+    let start = jsIndexOf(s, "{")
+    let end = jsLastIndexOf(s, "}")
+    if start < 0 || end < start { throw BotError("JSON 없음") }
+    return try JSONParser.parse(jsSlice(s, start, end + 1))
+  }
+
+  /// The Slack MCP prints message text as a blockquote ("> " on every line). Undo exactly that.
+  static func unquote(_ text: String) -> String {
+    let lines = jsSplit(text, "\n")
+    let nonEmpty = lines.filter { jsLength(jsTrim($0)) > 0 }
+    if nonEmpty.isEmpty || !nonEmpty.allSatisfy({ quoted.test($0) }) { return text }
+    return lines.map { quoteMark.replace($0, with: "") }.joined(separator: "\n")
+  }
+
+  // MARK: zod (4.x messages)
+
+  private static func invalidType(_ expected: String, _ received: JSONValue?, _ path: [JSONValue]) -> JSONValue {
+    let r = received?.zodTypeName ?? "undefined"
+    return .object(JSObject([
+      ("expected", .string(expected)), ("code", "invalid_type"), ("path", .array(path)),
+      ("message", .string("Invalid input: expected \(expected), received \(r)")),
+    ]))
+  }
+
+  private static func regexIssue(_ path: [JSONValue]) -> JSONValue {
+    .object(JSObject([
+      ("origin", "string"), ("code", "invalid_format"), ("format", "regex"), ("pattern", .string(tsPatternText)), ("path", .array(path)),
+      ("message", .string("Invalid string: must match pattern \(tsPatternText)")),
+    ]))
+  }
+
+  /// z.string() (+ regex): the string, or nil with the issue recorded.
+  private static func string(_ v: JSONValue?, _ path: [JSONValue], regex: Bool, _ issues: inout [JSONValue]) -> String? {
+    guard case let .string(s)? = v else {
+      issues.append(invalidType("string", v, path))
+      return nil
+    }
+    if regex && !tsPattern.test(s) { issues.append(regexIssue(path)) }
+    return s
+  }
+
+  /// z.string().default(""): undefined → "".
+  private static func defaulted(_ v: JSONValue?, _ path: [JSONValue], _ issues: inout [JSONValue]) -> String {
+    guard let v else { return "" }
+    return string(v, path, regex: false, &issues) ?? ""
+  }
+
+  /// z.object({ messages: z.array(Msg) }).parse(v).messages
+  static func messages(_ v: JSONValue) throws -> [MCPMessage] {
+    var issues: [JSONValue] = []
+    var out: [MCPMessage] = []
+    guard case let .object(root) = v else { throw ZodError(issues: [invalidType("object", v, [])]) }
+    guard case let .array(items)? = root["messages"] else {
+      throw ZodError(issues: [invalidType("array", root["messages"], ["messages"])])
+    }
+    for (i, item) in items.enumerated() {
+      let base: [JSONValue] = ["messages", .number(Double(i))]
+      guard case let .object(o) = item else {
+        issues.append(invalidType("object", item, base))
+        continue
+      }
+      let ts = string(o["ts"], base + ["ts"], regex: true, &issues)
+      var thread: JSONValue?
+      switch o["thread_ts"] {
+      case nil: thread = nil
+      case .null?: thread = .null
+      case let t?: thread = string(t, base + ["thread_ts"], regex: true, &issues).map { .string($0) }
+      }
+      let user = defaulted(o["user"], base + ["user"], &issues)
+      let userName = defaulted(o["user_name"], base + ["user_name"], &issues)
+      let text = defaulted(o["text"], base + ["text"], &issues)
+      let permalink = defaulted(o["permalink"], base + ["permalink"], &issues)
+      if let ts {
+        out.append(MCPMessage(ts: ts, threadTs: thread, user: user, userName: userName, text: text, permalink: permalink))
+      }
+    }
+    if !issues.isEmpty { throw ZodError(issues: issues) }
+    return out
+  }
+
+  /// z.object({ reactions: z.array(z.object({ name: z.string(), users: z.array(z.string()) })) }).parse(v).reactions
+  static func reactions(_ v: JSONValue) throws -> [Reaction] {
+    var issues: [JSONValue] = []
+    var out: [Reaction] = []
+    guard case let .object(root) = v else { throw ZodError(issues: [invalidType("object", v, [])]) }
+    guard case let .array(items)? = root["reactions"] else {
+      throw ZodError(issues: [invalidType("array", root["reactions"], ["reactions"])])
+    }
+    for (i, item) in items.enumerated() {
+      let base: [JSONValue] = ["reactions", .number(Double(i))]
+      guard case let .object(o) = item else {
+        issues.append(invalidType("object", item, base))
+        continue
+      }
+      let name = string(o["name"], base + ["name"], regex: false, &issues)
+      var users: [String] = []
+      if case let .array(us)? = o["users"] {
+        for (k, u) in us.enumerated() {
+          if let s = string(u, base + ["users", .number(Double(k))], regex: false, &issues) { users.append(s) }
+        }
+      } else {
+        issues.append(invalidType("array", o["users"], base + ["users"]))
+      }
+      if let name { out.append(Reaction(name: name, users: users)) }
+    }
+    if !issues.isEmpty { throw ZodError(issues: issues) }
+    return out
+  }
+}

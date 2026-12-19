@@ -39,7 +39,11 @@ function act(job: Pick<ReviewJob, "repo" | "number" | "channel" | "threadTs">, s
 }
 
 export interface WorkerDeps {
-  /** Shadow mode: never post to GitHub or republish the review site (Slack posts are already shadowed by post()). */
+  /**
+   * Shadow mode: never post to GitHub, republish the review site or add the Docs write-up (Slack posts are already
+   * shadowed by post()). Wave 2, as the Swift bot: shadow runs only the jobs it queued itself (marked `shadow`), ends
+   * each with a terminal status, and never claims or finishes a live job (a ✅ / ❌ is only logged).
+   */
   shadow?: boolean;
   cfg: Config;
   ownerId: string;
@@ -126,6 +130,9 @@ function approvalTail(d: WorkerDeps, event: "APPROVE" | "COMMENT"): string {
 
 async function publishGithub(d: WorkerDeps, id: string): Promise<void> {
   if (d.shadow) {
+    // A terminal status (wave 2): a shadow auto-review left "running" would be queued again, and posted, after the
+    // switch to live.
+    updateJob(id, (j) => Object.assign(j, { status: "not_posted", note: "shadow 모드라 GitHub에 올리지 않음", finishedAt: Date.now() }));
     log("review", `shadow 모드라 GitHub에 올리지 않음 (${id})`);
     return;
   }
@@ -238,7 +245,9 @@ export async function processJob(d: WorkerDeps, id: string): Promise<void> {
   } else if (doc) {
     const md = renderDocSection(job, result);
     const leak = egressProblem(md, knownSecrets(), privateTerms());
-    if (leak) log("review", `#${id} 문서 내용 차단 (${leak})`);
+    // Wave 2 (bug fixed): the legacy write-up is a real `claude -p` editing the shared doc; shadow never runs it.
+    if (d.shadow) log("review", `shadow 모드라 문서에 추가하지 않음 (${id})`);
+    else if (leak) log("review", `#${id} 문서 내용 차단 (${leak})`);
     else if (
       await (d.impl?.addToReviewDoc ?? addToReviewDoc)(doc, md).catch((e) => (log("review", `#${id} 문서 추가 실패:`, (e as Error).message.slice(0, 200)), false))
     ) {
@@ -269,7 +278,10 @@ export async function processJob(d: WorkerDeps, id: string): Promise<void> {
     log("review", `#${id} 요약 게시 실패:`, (e as Error).message.slice(0, 200));
   }
   if (ts) updateJob(id, (j) => Object.assign(j, { approvalMsgTs: ts, approvalAt: Date.now() }));
-  else updateJob(id, (j) => Object.assign(j, { status: "not_posted", note: "Slack 요약을 올리지 못함", finishedAt: Date.now() }));
+  else
+    updateJob(id, (j) =>
+      Object.assign(j, { status: "not_posted", note: d.shadow ? "shadow 모드라 승인 요청을 보내지 않음" : "Slack 요약을 올리지 못함", finishedAt: Date.now() }),
+    );
   writeReviewKnowledge();
 }
 
@@ -277,15 +289,24 @@ export async function processJob(d: WorkerDeps, id: string): Promise<void> {
 export function startReviewWorker(d: WorkerDeps): { wake: () => void } {
   reviewStore.update((s) => {
     for (const j of s.jobs) {
-      if (j.status === "running") j.status = "queued"; // the process died mid-review: run it again
-      if (j.status === "posting") Object.assign(j, { status: "failed", note: "게시 중 재시작됨 — GitHub에서 확인 필요" });
+      if (d.shadow) {
+        // Shadow touches only its own jobs (wave 2): the live bot's are left exactly as they are.
+        if (j.shadow === true && j.status === "running") j.status = "queued";
+      } else if (j.shadow === true && (j.status === "queued" || j.status === "running" || j.status === "posting")) {
+        // Queued in shadow: never run or posted live (ask again after the switch).
+        Object.assign(j, { status: "not_posted", note: "shadow 모드 중 요청이라 올리지 않음 — 다시 요청해 주세요", finishedAt: Date.now() });
+      } else {
+        if (j.status === "running") j.status = "queued"; // the process died mid-review: run it again
+        if (j.status === "posting") Object.assign(j, { status: "failed", note: "게시 중 재시작됨 — GitHub에서 확인 필요" });
+      }
     }
   });
   let wakeFn: (() => void) | null = null;
   void (async () => {
     await cleanupStaleReviews().catch((e) => log("review", "정리 실패:", (e as Error).message));
     for (;;) {
-      const next = reviewStore.read().jobs.find((j) => j.status === "queued");
+      // Shadow runs only the jobs it queued itself; live never runs those.
+      const next = reviewStore.read().jobs.find((j) => j.status === "queued" && (j.shadow === true) === !!d.shadow);
       if (!next) {
         await new Promise<void>((r) => {
           const t = setTimeout(r, 60_000);
@@ -312,6 +333,7 @@ export function reviewAwaitingCount(): number {
  * a waiting approval (clean review) is posted without a reaction — publishGithub still re-checks the head commit.
  */
 export async function checkReviewApprovals(d: WorkerDeps): Promise<void> {
+  if (d.shadow) return noteShadowApprovals(d);
   const ttl = d.cfg.review.approvalTtlHours * 3600_000;
   for (const job of reviewStore.read().jobs.filter((j) => j.status === "awaiting_approval" && j.approvalMsgTs)) {
     try {
@@ -342,6 +364,31 @@ export async function checkReviewApprovals(d: WorkerDeps): Promise<void> {
     } catch (e) {
       log("review", `#${job.id} 승인 확인 실패:`, (e as Error).message.slice(0, 200));
     }
+  }
+}
+
+/** Shadow: review jobs whose would-be ✅ / ❌ this process has already logged (never repeated every tick). */
+const shadowNoted = new Set<string>();
+
+/**
+ * Shadow (wave 2): a ✅ / ❌ on a waiting review is never acted on — no claim, no status change, no GitHub, no expiry —
+ * so the live bot (or the live run after the switch) still sees it. The would-be decision is logged once per job.
+ */
+async function noteShadowApprovals(d: WorkerDeps): Promise<void> {
+  const c = approvalControls(d.cfg);
+  for (const job of reviewStore.read().jobs.filter((j) => j.status === "awaiting_approval" && j.approvalMsgTs && !shadowNoted.has(j.id))) {
+    let reactions: { name: string; users: string[] }[];
+    try {
+      reactions = await d.getReactions(job.channel, job.approvalMsgTs!);
+    } catch {
+      continue;
+    }
+    const by = (emoji: string) => reactions.some((r) => r.name.split("::")[0] === emoji && r.users.includes(d.ownerId));
+    const what = by(c.rejectEmoji) ? "거절(❌)" : by(c.approveEmoji) ? "승인(✅) — GitHub 게시" : undefined;
+    if (!what) continue;
+    shadowNoted.add(job.id);
+    log("review", `#${job.id} shadow 모드라 ${what} 처리 안 함 (기록 그대로)`);
+    act(job, "shadow", { note: what });
   }
 }
 

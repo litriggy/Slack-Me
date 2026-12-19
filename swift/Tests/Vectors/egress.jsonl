@@ -1,0 +1,27 @@
+{"fn":"redact","input":{"s":"토큰 xoxb-1234567890-FAKEabcdef 끝","secrets":[]},"output":"토큰 [redacted] 끝"}
+{"fn":"redact","input":{"s":"xapp-1-AAAAAAAAAAAA","secrets":[]},"output":"[redacted]"}
+{"fn":"redact","input":{"s":"key 0xdeadbeefdeadbeefdeadbeef here deadbeefdeadbeefdeadbeef","secrets":["0xdeadbeefdeadbeefdeadbeef"]},"output":"key 0x[redacted] here [redacted]"}
+{"fn":"redact","input":{"s":"short secret","secrets":["secret"]},"output":"short secret"}
+{"fn":"redact","input":{"s":"xoxp-short","secrets":[]},"output":"xoxp-short"}
+{"fn":"containsPrivateTerm","input":{"text":"My Side Project is cool","terms":["side project"]},"output":"side project"}
+{"fn":"containsPrivateTerm","input":{"text":"ab","terms":["ab"]},"output":null}
+{"fn":"containsPrivateTerm","input":{"text":"Ünïcode TERM","terms":["ünïcode"]},"output":"ünïcode"}
+{"fn":"containsPrivateTerm","input":{"text":"none","terms":[]},"output":null}
+{"fn":"containsPrivateTerm","input":{"text":"İstanbul","terms":["i̇stanbul"]},"output":"i̇stanbul"}
+{"fn":"containsPrivateTerm","input":{"text":"x","terms":["  "," xx "]},"output":null}
+{"fn":"privateTerms","input":{"PRIVATE_TERMS":null},"output":[]}
+{"fn":"privateTerms","input":{"PRIVATE_TERMS":""},"output":[]}
+{"fn":"privateTerms","input":{"PRIVATE_TERMS":"a, b ,,c"},"output":["a","b","c"]}
+{"fn":"privateTerms","input":{"PRIVATE_TERMS":" single "},"output":["single"]}
+{"fn":"egressProblem","input":{"text":"clean text","secrets":[],"privateTerms":[]},"output":null}
+{"fn":"egressProblem","input":{"text":"mentions My Side Project","secrets":[],"privateTerms":["my side project"]},"output":"private-term"}
+{"fn":"egressProblem","input":{"text":"has deadbeefdeadbeefdeadbeef","secrets":["0xdeadbeefdeadbeefdeadbeef"],"privateTerms":[]},"output":"known-secret"}
+{"fn":"egressProblem","input":{"text":"-----BEGIN EC PRIVATE KEY-----\nFAKE abc","secrets":[],"privateTerms":[]},"output":"pem-private-key"}
+{"fn":"egressProblem","input":{"text":"a xoxb-1234567890-FAKEabcdef","secrets":[],"privateTerms":[]},"output":"token-pattern"}
+{"fn":"egressProblem","input":{"text":"sk-ant-FAKEaaaaaaaaaaaaaaaaaaaa","secrets":[],"privateTerms":[]},"output":"token-pattern"}
+{"fn":"egressProblem","input":{"text":"ghp_FAKEA1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1","secrets":[],"privateTerms":[]},"output":"token-pattern"}
+{"fn":"egressProblem","input":{"text":"github_pat_FAKE_x_x_x_x_x_x_x_x_x_x_x_x_x_x_x_x_","secrets":[],"privateTerms":[]},"output":"token-pattern"}
+{"fn":"egressProblem","input":{"text":"AKIAABCDEFGHIJKLMNOP","secrets":[],"privateTerms":[]},"output":"token-pattern"}
+{"fn":"egressProblem","input":{"text":"xAKIAABCDEFGHIJKLMNOP","secrets":[],"privateTerms":[]},"output":null}
+{"fn":"egressProblem","input":{"text":"한국어xoxb-1234567890-FAKEabcdef","secrets":[],"privateTerms":[]},"output":"token-pattern"}
+{"fn":"egressProblem","input":{"text":"sha 0123456789abcdef0123456789abcdef01234567","secrets":[],"privateTerms":[]},"output":null}

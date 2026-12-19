@@ -339,6 +339,14 @@ func statusBoard(_ f: Files, _ p: Probe, _ recs: [Rec], now: Date, cal: Calendar
   }
   rows.append(bot)
 
+  // 게시 보류 (the Swift bot's post gate held a live post back; it counts toward the overall word, like shadow)
+  if let h, let w = h.withheld {
+    let since = w.since.map { " · \(ago(msDate($0), now: now))부터" } ?? ""
+    rows.append(StatusRow(
+      id: "withheld", label: "게시", value: "보류 중\(since)", level: .warn,
+      detail: [w.reason, "보내려던 글은 state/shadow.log"].compactMap { $0 }.joined(separator: " · ")))
+  }
+
   // 실행 관리 (the app runs the bot and the watcher; shown only when it has something to say)
   if let s = p.supervisor {
     rows.append(StatusRow(id: "supervisor", label: "실행 관리", value: s.value, level: s.level, detail: s.detail))
@@ -409,6 +417,12 @@ func statusBoard(_ f: Files, _ p: Probe, _ recs: [Rec], now: Date, cal: Calendar
     rows.append(StatusRow(id: "chat", label: "대화 결정 기록", value: ago(at, now: now), level: at == nil ? .neutral : lvl, detail: "\(Int(m))분마다 확인"))
   }
 
+  // 작업 기록 (the Swift bot's session records; warnings per lead decision L1)
+  if let m = f.sessionMemory { rows.append(m.row(now: now)) }
+
+  // 모델 CLI (`slackme-bot doctor`)
+  if let b = f.backends { rows.append(b.row(now: now)) }
+
   // 리뷰 사이트
   if let s = f.site {
     let when = ago(msDate(s.at), now: now)
@@ -432,7 +446,7 @@ func statusBoard(_ f: Files, _ p: Probe, _ recs: [Rec], now: Date, cal: Calendar
   rows.append(StatusRow(id: "boots", label: "재시작", value: "오늘 \(boots)번", level: .neutral))
 
   var b = StatusBoard(rows: rows)
-  let core = rows.filter { ["bot", "busy", "slack"].contains($0.id) }.map(\.level)
+  let core = rows.filter { ["bot", "withheld", "busy", "slack"].contains($0.id) }.map(\.level)
   b.overall = core.max() ?? .neutral
   b.overallText = !p.pollerAlive ? "꺼짐" : h == nil ? "확인 중" : b.overall == .bad ? "멈춤 의심" : b.overall == .warn ? "지연" : "정상"
   if !p.pollerAlive { b.overall = .bad }
@@ -471,6 +485,7 @@ func exceptions(_ recs: [Rec], _ f: Files, _ w: Window) -> Exceptions {
   return e
 }
 
+#if SLACKME_SELFTEST
 // MARK: - Selftest (`SlackMe --selftest`)
 
 func selftest() -> Bool {
@@ -616,20 +631,25 @@ func selftest() -> Bool {
   check("watcher.log: Slack's log found later reads again", wstate([start, cannot, tailing]) == .reading && wstate([start, tailing, cannot, tailing]) == .reading)
   let off = statusBoard(Files(), Probe(pollerPid: 7, pollerAlive: true, watcherAlive: false, signalAuth: false, watcherEnabled: false), [], now: now, cal: cal)
   check("a watcher turned off in settings is 꺼 둠, not a failure", off.rows.first { $0.id == "watcher" }.map { $0.value == "꺼 둠" && $0.level == .neutral } == true)
-  // A pack's settings sections: known kinds only, a risk by its case name (an unknown name still asks), taken ids skipped.
-  let ps = packSections(
-    Data(
-      #"{"sections":[{"id":"pack","title":"Pack","icon":"bolt","about":"a","fields":[{"path":["pack","limit"],"label":"Limit","kind":"amount","unit":"u","risk":"cost","riskOnRaise":true},{"path":["pack","wait"],"label":"Wait","kind":"int","unit":"분","risk":"nope"},{"path":["pack","x"],"label":"X","kind":"color"}]},{"id":"review","title":"T","icon":"i","about":"a","fields":[]}]}"#
-        .utf8), taken: ["review"])
-  check("pack settings: its sections, known kinds, risks by name",
-    ps.map(\.id) == ["pack"] && ps.first?.fields.map(\.id) == ["pack.limit", "pack.wait"] && ps.first?.fields.map(\.risk) == [.cost, .actions]
-      && ps.first?.fields.first?.riskOnRaise == true)
-  check("pack settings: none without a file, none from a malformed one", packSections(nil).isEmpty && packSections(Data("{".utf8)).isEmpty)
   pathsSelftest(check)
   setupSelftest(check)
+  setupClaudeSelftest(check)
+  setupStepsSelftest(check)
+  MainActor.assumeIsolated {
+    presetsSelftest(check)
+    setupPresetsSelftest(check)
+    fullDiskAccessSelftest(check)
+    channelsSelftest(check)
+    toolsSelftest(check)
+  }
+  hubSelftest(check)
+  importsSelftest(check)
+  onboardingSelftest(check)
+  rexSelftest(check)
   print(ok ? "selftest: all passed" : "selftest: FAILED")
   return ok
 }
+#endif
 
 
 /// The bot's site-publish reason (a fixed sentence from src/site-publish.ts) as a fragment.

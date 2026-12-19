@@ -58,9 +58,13 @@ enum AppPaths {
   /// the watcher's path would not hold. The app then only asks to be moved (and runs nothing).
   static let translocated = isTranslocated(Bundle.main.bundlePath)
 
-  /// Bundled when the app carries the bot (Contents/Resources/bot/src/poll.ts); dev when the build's checkout has it.
+  /// Bundled when the app carries the bot (Contents/Resources/bot/src/poll.ts, or — the Swift bot — its templates and
+  /// Contents/MacOS/slackme-bot); dev when the build's checkout has it.
   static func resolveCodeRoot(resources: String?, repo: String?, exists: (String) -> Bool) -> (mode: AppMode, root: String?) {
     if let r = resources, exists(r + "/bot/src/poll.ts") { return (.bundled, r + "/bot") }
+    if let r = resources, exists(r + "/bot/templates/config.json"), exists((r as NSString).deletingLastPathComponent + "/MacOS/slackme-bot") {
+      return (.bundled, r + "/bot")
+    }
     if let repo, exists(repo + "/src/poll.ts") { return (.dev, repo) }
     return (.dev, nil)
   }
@@ -82,6 +86,42 @@ enum AppPaths {
   static var bundledNode: String? {
     guard let u = Bundle.main.url(forAuxiliaryExecutable: "node"), FileManager.default.isExecutableFile(atPath: u.path) else { return nil }
     return u.path
+  }
+
+  /// The Swift bot a shared build carries (Contents/MacOS/slackme-bot, with slackme-save and slackme-guard beside it).
+  static var bundledBot: String? {
+    guard let u = Bundle.main.url(forAuxiliaryExecutable: "slackme-bot"), FileManager.default.isExecutableFile(atPath: u.path) else { return nil }
+    return u.path
+  }
+
+  /// Which bot this install runs, resolved now (bot-launch.json can change while the app runs).
+  static var engine: BotEngine { SwiftBot.engine(mode: mode, bundledBot: mode == .bundled ? bundledBot : nil, devLaunch: mode == .dev ? BotLaunch.configured() : nil) }
+
+  /// The bot's command: node src/poll.ts, or slackme-bot run.
+  static func botCommand() -> NodeCommand? {
+    guard engine == .swift else { return command("src/poll.ts") }
+    return SwiftBot.botCommand(
+      mode: mode, codeRoot: codeRoot, dataRoot: dataRoot, base: ProcessInfo.processInfo.environment, bundledBot: bundledBot,
+      devLaunch: mode == .dev ? BotLaunch.configured() : nil, claude: mode == .bundled ? claude() : nil, home: home,
+      isExecutable: FileManager.default.isExecutableFile(atPath:))
+  }
+
+  /// The save tool: node scripts/app-save.ts, or slackme-save (the same protocol; Swift adds the claude-hooks op).
+  static func saveCommand() -> NodeCommand? {
+    guard engine == .swift else { return command("scripts/app-save.ts") }
+    return SwiftBot.saveCommand(
+      mode: mode, codeRoot: codeRoot, dataRoot: dataRoot, base: ProcessInfo.processInfo.environment, bundledBot: bundledBot,
+      devLaunch: mode == .dev ? BotLaunch.configured() : nil, claude: mode == .bundled ? claude() : nil, home: home,
+      isExecutable: FileManager.default.isExecutableFile(atPath:))
+  }
+
+  /// `slackme-bot onboard <sub> --data-root <data root>` (SetupClaude.swift), resolved now; nil without the Swift bot.
+  static func onboardCommand(_ sub: String) -> NodeCommand? {
+    let launch = mode == .dev ? BotLaunch.configured() : nil
+    return SwiftBot.onboardCommand(
+      sub, engine: SwiftBot.engine(mode: mode, bundledBot: mode == .bundled ? bundledBot : nil, devLaunch: launch), mode: mode, codeRoot: codeRoot,
+      dataRoot: dataRoot, base: ProcessInfo.processInfo.environment, bundledBot: bundledBot, devLaunch: launch, claude: mode == .bundled ? claude() : nil,
+      home: home, isExecutable: FileManager.default.isExecutableFile(atPath:))
   }
 
   /// The bot's config file in a data root.
@@ -197,7 +237,7 @@ func ourWatchers(_ w: WatcherSpec) -> [pid_t] {
 }
 
 /// The bot's config as the app last read it, re-read when the file changes (looked at no more than once a second). Read
-/// only: every write goes through scripts/app-save.ts. Main thread.
+/// only: every write goes through the save tool (scripts/app-save.ts or slackme-save). Main thread.
 enum AppConfig {
   private static var json: [String: Any]?
   private static var stamp = ""
@@ -226,17 +266,22 @@ enum AppConfig {
   }
 }
 
-/// `SlackMe --paths`: where this copy looks, as one JSON object (codeRoot / watcher: null when it has none).
+/// `SlackMe --paths`: where this copy looks, as one JSON object (codeRoot / watcher / bot: null when it has none;
+/// botArgs: the bot's arguments after its executable; onboard: what the setup page asks, null without the Swift bot).
 func pathsJSON() -> String {
+  let bot = AppPaths.botCommand()
   let obj: [String: Any] = [
     "mode": AppPaths.mode.rawValue, "codeRoot": AppPaths.codeRoot ?? NSNull(), "dataRoot": AppPaths.dataRoot,
     "node": AppPaths.command("src/poll.ts")?.argv.first ?? NSNull(), "watcher": AppPaths.watcherSpec()?.app.path ?? NSNull(),
+    "engine": AppPaths.engine.rawValue, "bot": bot?.argv.first ?? NSNull(), "botArgs": bot.map { Array($0.argv.dropFirst()) } ?? NSNull(),
+    "save": AppPaths.saveCommand()?.argv.first ?? NSNull(), "onboard": AppPaths.onboardCommand("status")?.argv.first ?? NSNull(),
     "claude": AppPaths.claude() ?? NSNull(), "configExists": FileManager.default.fileExists(atPath: configURL.path),
   ]
   let data = (try? JSONSerialization.data(withJSONObject: obj, options: [.sortedKeys, .withoutEscapingSlashes])) ?? Data("{}".utf8)
   return String(decoding: data, as: UTF8.self)
 }
 
+#if SLACKME_SELFTEST
 // MARK: - Selftest
 
 /// The install rules (`--selftest`): where code and data live, how node starts, which watcher is ours, which documents
@@ -317,15 +362,15 @@ func pathsSelftest(_ check: (String, Bool) -> Void) {
   let found = pids(exe: me)
   check("process scan by exact path (\(found.count))", found.contains(getpid()) && found.allSatisfy { exePath($0) == me } && pids(exe: me + "x").isEmpty)
 
-  // ownerProfileFiles with a style file and owner-preferences.md: the nine files, ids and titles as the editor has them.
+  // ownerProfileFiles with a style file and owner-preferences.md: the ten files, ids and titles as the editor has them.
   let docs = DocFile.list(data: repo, profileFiles: ["~/style.md", "~/repo/profile/owner-preferences.md"], home: home, config: config)
   let k = repo + "/workspace/knowledge"
-  let nine: [DocFile] = [
+  let ten: [DocFile] = [
     DocFile(id: "rules", title: "답변 규칙", path: repo + "/workspace/AGENTS.md", group: "규칙", access: .edit, applies: "다음 답변부터 반영", saveKey: "agents"),
     DocFile(id: "preferences", title: "내 선호", path: repo + "/profile/owner-preferences.md", group: "내 정보", access: .edit,
-      applies: "봇이 15분 안에 지식 폴더로 옮기면 반영", saveKey: "profile:owner-preferences.md"),
+      applies: "봇이 15분 안에 답변 자료로 옮기면 반영", saveKey: "profile:owner-preferences.md"),
     DocFile(id: "style", title: "말투·결정 원본", path: home + "/style.md", group: "내 정보", access: .edit,
-      applies: "봇이 15분 안에 지식 폴더로 옮기면 반영", saveKey: "profile:style.md"),
+      applies: "봇이 15분 안에 답변 자료로 옮기면 반영", saveKey: "profile:style.md"),
     DocFile(
       id: "decisions", title: "팀 결정", path: k + "/decisions.md", group: "봇이 쓰는 문서",
       access: .shared("봇이 채널 결정을 정리할 때 파일을 다시 써요 · 정리 중에는 저장을 막아요"), applies: "다음 답변부터 반영", saveKey: "decisions"),
@@ -335,15 +380,20 @@ func pathsSelftest(_ check: (String, Bool) -> Void) {
     DocFile(id: "voice", title: "말투 요약", path: k + "/owner-voice.md", group: "봇이 쓰는 문서", access: .readOnly("봇이 기억을 정리할 때마다 새로 만들어요"), applies: ""),
     DocFile(id: "learned", title: "배운 것", path: k + "/owner-learned.md", group: "봇이 쓰는 문서", access: .readOnly("봇이 기억을 정리할 때마다 새로 만들어요"), applies: ""),
     DocFile(id: "reviews", title: "리뷰 기록", path: k + "/reviews.md", group: "봇이 쓰는 문서", access: .readOnly("리뷰가 끝날 때마다 봇이 새로 만들어요"), applies: ""),
+    DocFile(id: "sessions", title: "작업 기록", path: k + "/owner-sessions.md", group: "봇이 쓰는 문서", access: .readOnly("봇이 내 작업 세션을 정리할 때마다 새로 만들어요 (설정 › 작업 기록)"), applies: ""),
     DocFile(id: "config", title: "설정 원본 (JSON)", path: config, group: "설정", access: .edit, applies: "채널 설정 등 일부는 바로, 나머지는 봇이 쉴 때 다시 시작하며 반영"),
   ]
-  check("docs: a style file and owner-preferences.md give the nine files", docs == nine)
+  check("docs: a style file and owner-preferences.md give the ten files (작업 기록 included)", docs == ten)
+  check("docs: 작업 기록 kept for the owner only lives in the state folder",
+    DocFile.list(data: "/d", profileFiles: nil, home: home, config: "/d/c.json", sessionsAudience: "owner").first { $0.id == "sessions" }?.path == "/d/state/session-memory/owner-sessions.md")
   let fresh = DocFile.list(data: "/d r", profileFiles: nil, home: home, config: "/d r/config/bot.json")
   check("docs: a new install's files are in its data root",
-    fresh.map(\.id) == ["rules", "preferences", "decisions", "chat-decisions", "voice", "learned", "reviews", "config"]
+    fresh.map(\.id) == ["rules", "preferences", "decisions", "chat-decisions", "voice", "learned", "reviews", "sessions", "config"]
       && fresh[0].path == "/d r/workspace/AGENTS.md" && fresh[1].path == "/d r/profile/owner-preferences.md")
   let extra = DocFile.list(data: "/d", profileFiles: ["/d/profile/owner-preferences.md", "~/notes/me.md", "~/notes/two.md"], home: home, config: "/d/c.json")
   check("docs: other profile files listed once, by name (the first is the style source)",
     extra.filter { $0.group == "내 정보" }.map(\.path) == ["/d/profile/owner-preferences.md", "/home/o/notes/me.md", "/home/o/notes/two.md"]
       && extra.first { $0.path == "/home/o/notes/me.md" }?.id == "style" && extra.first { $0.path == "/home/o/notes/two.md" }?.saveKey == "profile:two.md")
+  swiftBotSelftest(check)
 }
+#endif

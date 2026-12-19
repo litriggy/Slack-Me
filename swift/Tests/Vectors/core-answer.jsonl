@@ -1,0 +1,153 @@
+{"fn":"parseAnswer","input":{"raw":"<skip/>"},"output":{"skip":true,"reply":""}}
+{"fn":"parseAnswer","input":{"raw":"<skip />"},"output":{"skip":true,"reply":""}}
+{"fn":"parseAnswer","input":{"raw":"<SKIP/>"},"output":{"skip":true,"reply":""}}
+{"fn":"parseAnswer","input":{"raw":"<reply>보내드릴게요</reply>"},"output":{"skip":false,"reply":"보내드릴게요"}}
+{"fn":"parseAnswer","input":{"raw":"<reply><skip/></reply>"},"output":{"skip":true,"reply":""}}
+{"fn":"parseAnswer","input":{"raw":"<reply>\n`<skip/>`\n</reply>"},"output":{"skip":true,"reply":""}}
+{"fn":"parseAnswer","input":{"raw":"<reply> <skip /> </reply>"},"output":{"skip":true,"reply":""}}
+{"fn":"parseAnswer","input":{"raw":"<reply>넵 확인했어요 <skip/></reply>"},"output":{"skip":false,"reply":"넵 확인했어요"}}
+{"fn":"parseAnswer","input":{"raw":"<reply>넵 그건 제가 보고 답드릴게요</reply>"},"output":{"skip":false,"reply":"넵 그건 제가 보고 답드릴게요"}}
+{"fn":"parseAnswer","input":{"raw":"no tags at all, just text"},"output":{"skip":false,"reply":"no tags at all, just text"}}
+{"fn":"parseAnswer","input":{"raw":""},"output":{"skip":true,"reply":""}}
+{"fn":"parseAnswer","input":{"raw":"   \n  "},"output":{"skip":true,"reply":""}}
+{"fn":"parseAnswer","input":{"raw":"<reply></reply>"},"output":{"skip":true,"reply":""}}
+{"fn":"parseAnswer","input":{"raw":"<reply>a</reply> and <reply>b</reply>"},"output":{"skip":false,"reply":"a"}}
+{"fn":"parseAnswer","input":{"raw":"<reply>unclosed"},"output":{"skip":false,"reply":"<reply>unclosed"}}
+{"fn":"parseAnswer","input":{"raw":"<reply>**굵게** 답해요</reply>"},"output":{"skip":false,"reply":"**굵게** 답해요"}}
+{"fn":"parseAnswer","input":{"raw":"<reply>`'\"*_~.</reply>"},"output":{"skip":true,"reply":""}}
+{"fn":"parseAnswer","input":{"raw":"<reply>...</reply>"},"output":{"skip":true,"reply":""}}
+{"fn":"parseAnswer","input":{"raw":"hello <action>{\"type\":\"raw_call_FAKE\"}</action> world"},"output":{"skip":false,"reply":"hello  world","intentError":"type: 지원하지 않는 action (raw_call_FAKE)"}}
+{"fn":"parseAnswer","input":{"raw":"<skip/> but <reply>still a reply</reply>"},"output":{"skip":false,"reply":"still a reply"}}
+{"fn":"parseAnswer","input":{"raw":"<reply>x</reply><action>{\"type\":\"raw_call_FAKE\",\"to\":\"0x0000000000000000000000000000000000000001\",\"data\":\"0x\"}</action>"},"output":{"skip":false,"reply":"x","intentError":"type: 지원하지 않는 action (raw_call_FAKE)"}}
+{"fn":"parseAnswer","input":{"raw":"<reply>x</reply><action>{not json</action>"},"output":{"skip":false,"reply":"x","intentError":"action JSON 파싱 실패"}}
+{"fn":"parseAnswer","input":{"raw":"<reply>x</reply><action>   </action>"},"output":{"skip":false,"reply":"x"}}
+{"fn":"parseAnswer","input":{"raw":"<reply>x</reply><action>3</action>"},"output":{"skip":false,"reply":"x","intentError":"type: 지원하지 않는 action (undefined)"}}
+{"fn":"parseAnswer","input":{"raw":"<reply>x</reply><action>null</action>"},"output":{"skip":false,"reply":"x","intentError":"type: 지원하지 않는 action (undefined)"}}
+{"fn":"parseAnswer","input":{"raw":"<reply>x</reply><action>[1]</action>"},"output":{"skip":false,"reply":"x","intentError":"type: 지원하지 않는 action (undefined)"}}
+{"fn":"parseAnswer","input":{"raw":"<reply>x</reply><action>\"pr_review\"</action>"},"output":{"skip":false,"reply":"x","intentError":"type: 지원하지 않는 action (undefined)"}}
+{"fn":"parseAnswer","input":{"raw":"<reply>x</reply><action>true</action>"},"output":{"skip":false,"reply":"x","intentError":"type: 지원하지 않는 action (undefined)"}}
+{"fn":"parseAnswer","input":{"raw":"<reply>x</reply><action>{\"n\":1}</action>"},"output":{"skip":false,"reply":"x","intentError":"type: 지원하지 않는 action (undefined)"}}
+{"fn":"parseAnswer","input":{"raw":"<reply>x</reply><action>{\"type\":5}</action>"},"output":{"skip":false,"reply":"x","intentError":"type: 지원하지 않는 action (5)"}}
+{"fn":"parseAnswer","input":{"raw":"<reply>x</reply><action>{\"type\":\"fake_ping\",\"n\":3}</action><action>{\"type\":\"fake_ping\",\"n\":-1}</action>"},"output":{"skip":false,"reply":"x","intentError":"type: 지원하지 않는 action (fake_ping) | type: 지원하지 않는 action (fake_ping)"}}
+{"fn":"parseAnswer","input":{"raw":"<reply></reply><action>{\"type\":\"pr_review\",\"repo\":\"example-org/example-repo\",\"number\":7}</action>"},"output":{"skip":false,"reply":"","review":{"repo":"example-org/example-repo","number":7}}}
+{"fn":"parseAnswer","input":{"raw":"<skip/><action>{\"type\":\"pr_review\",\"repo\":\"example-org/example-repo\",\"number\":7}</action>"},"output":{"skip":true,"reply":""}}
+{"fn":"parseAnswer","input":{"raw":"<reply>넵 시작할게요</reply>\n<action>{\"type\":\"pr_review\",\"repo\":\"example-org/example-repo\",\"number\":\"7\"}</action>"},"output":{"skip":false,"reply":"넵 시작할게요","review":{"repo":"example-org/example-repo","number":7}}}
+{"fn":"parseAnswer","input":{"raw":"<reply>넵 시작할게요</reply>\n<action>{\"type\":\"pr_review\",\"repo\":\"example-org/example-repo\",\"number\":7}</action>"},"output":{"skip":false,"reply":"넵 시작할게요","review":{"repo":"example-org/example-repo","number":7}}}
+{"fn":"parseAnswer","input":{"raw":"<reply>넵 시작할게요</reply>\n<action>{\"type\":\"pr_review\",\"repo\":\"example-org/example-repo\",\"number\":7.5}</action>"},"output":{"skip":false,"reply":"넵 시작할게요","intentError":"number: Invalid input: expected int, received number"}}
+{"fn":"parseAnswer","input":{"raw":"<reply>넵 시작할게요</reply>\n<action>{\"type\":\"pr_review\",\"repo\":\"example-org/example-repo\",\"number\":0}</action>"},"output":{"skip":false,"reply":"넵 시작할게요","intentError":"number: Too small: expected number to be >0"}}
+{"fn":"parseAnswer","input":{"raw":"<reply>넵 시작할게요</reply>\n<action>{\"type\":\"pr_review\",\"repo\":\"example-org/example-repo\",\"number\":-1}</action>"},"output":{"skip":false,"reply":"넵 시작할게요","intentError":"number: Too small: expected number to be >0"}}
+{"fn":"parseAnswer","input":{"raw":"<reply>넵 시작할게요</reply>\n<action>{\"type\":\"pr_review\",\"repo\":\"example-org/example-repo\",\"number\":-1.5}</action>"},"output":{"skip":false,"reply":"넵 시작할게요","intentError":"number: Invalid input: expected int, received number"}}
+{"fn":"parseAnswer","input":{"raw":"<reply>넵 시작할게요</reply>\n<action>{\"type\":\"pr_review\",\"repo\":\"example-org/example-repo\",\"number\":\"abc\"}</action>"},"output":{"skip":false,"reply":"넵 시작할게요","intentError":"number: Invalid input: expected number, received NaN"}}
+{"fn":"parseAnswer","input":{"raw":"<reply>넵 시작할게요</reply>\n<action>{\"type\":\"pr_review\",\"repo\":\"example-org/example-repo\",\"number\":\"\"}</action>"},"output":{"skip":false,"reply":"넵 시작할게요","intentError":"number: Too small: expected number to be >0"}}
+{"fn":"parseAnswer","input":{"raw":"<reply>넵 시작할게요</reply>\n<action>{\"type\":\"pr_review\",\"repo\":\"example-org/example-repo\",\"number\":\" 8 \"}</action>"},"output":{"skip":false,"reply":"넵 시작할게요","review":{"repo":"example-org/example-repo","number":8}}}
+{"fn":"parseAnswer","input":{"raw":"<reply>넵 시작할게요</reply>\n<action>{\"type\":\"pr_review\",\"repo\":\"example-org/example-repo\",\"number\":\"0x10\"}</action>"},"output":{"skip":false,"reply":"넵 시작할게요","review":{"repo":"example-org/example-repo","number":16}}}
+{"fn":"parseAnswer","input":{"raw":"<reply>넵 시작할게요</reply>\n<action>{\"type\":\"pr_review\",\"repo\":\"example-org/example-repo\",\"number\":\"1e3\"}</action>"},"output":{"skip":false,"reply":"넵 시작할게요","review":{"repo":"example-org/example-repo","number":1000}}}
+{"fn":"parseAnswer","input":{"raw":"<reply>넵 시작할게요</reply>\n<action>{\"type\":\"pr_review\",\"repo\":\"example-org/example-repo\",\"number\":null}</action>"},"output":{"skip":false,"reply":"넵 시작할게요","intentError":"number: Too small: expected number to be >0"}}
+{"fn":"parseAnswer","input":{"raw":"<reply>넵 시작할게요</reply>\n<action>{\"type\":\"pr_review\",\"repo\":\"example-org/example-repo\",\"number\":true}</action>"},"output":{"skip":false,"reply":"넵 시작할게요","review":{"repo":"example-org/example-repo","number":1}}}
+{"fn":"parseAnswer","input":{"raw":"<reply>넵 시작할게요</reply>\n<action>{\"type\":\"pr_review\",\"repo\":\"example-org/example-repo\",\"number\":false}</action>"},"output":{"skip":false,"reply":"넵 시작할게요","intentError":"number: Too small: expected number to be >0"}}
+{"fn":"parseAnswer","input":{"raw":"<reply>넵 시작할게요</reply>\n<action>{\"type\":\"pr_review\",\"repo\":\"example-org/example-repo\",\"number\":[7]}</action>"},"output":{"skip":false,"reply":"넵 시작할게요","review":{"repo":"example-org/example-repo","number":7}}}
+{"fn":"parseAnswer","input":{"raw":"<reply>넵 시작할게요</reply>\n<action>{\"type\":\"pr_review\",\"repo\":\"example-org/example-repo\",\"number\":[1,2]}</action>"},"output":{"skip":false,"reply":"넵 시작할게요","intentError":"number: Invalid input: expected number, received NaN"}}
+{"fn":"parseAnswer","input":{"raw":"<reply>넵 시작할게요</reply>\n<action>{\"type\":\"pr_review\",\"repo\":\"example-org/example-repo\",\"number\":{}}</action>"},"output":{"skip":false,"reply":"넵 시작할게요","intentError":"number: Invalid input: expected number, received NaN"}}
+{"fn":"parseAnswer","input":{"raw":"<reply>넵 시작할게요</reply>\n<action>{\"type\":\"pr_review\",\"repo\":\"example-org/example-repo\"}</action>"},"output":{"skip":false,"reply":"넵 시작할게요","intentError":"number: Invalid input: expected number, received NaN"}}
+{"fn":"parseAnswer","input":{"raw":"<reply>넵 시작할게요</reply>\n<action>{\"type\":\"pr_review\",\"repo\":\"example-org/example-repo\",\"number\":100000000000000000000}</action>"},"output":{"skip":false,"reply":"넵 시작할게요","intentError":"number: Too big: expected int to be <=9007199254740991"}}
+{"fn":"parseAnswer","input":{"raw":"<reply>넵 시작할게요</reply>\n<action>{\"type\":\"pr_review\",\"repo\":\"example-org/example-repo\",\"number\":-100000000000000000000}</action>"},"output":{"skip":false,"reply":"넵 시작할게요","intentError":"number: Too small: expected int to be >=-9007199254740991; number: Too small: expected number to be >0"}}
+{"fn":"parseAnswer","input":{"raw":"<reply>넵 시작할게요</reply>\n<action>{\"type\":\"pr_review\",\"repo\":\"example-org/example-repo\",\"number\":0}</action>"},"output":{"skip":false,"reply":"넵 시작할게요","intentError":"number: Too small: expected number to be >0"}}
+{"fn":"parseAnswer","input":{"raw":"<reply>넵 시작할게요</reply>\n<action>{\"type\":\"pr_review\",\"repo\":\"example-org/example-repo\",\"number\":9007199254740992}</action>"},"output":{"skip":false,"reply":"넵 시작할게요","intentError":"number: Too big: expected int to be <=9007199254740991"}}
+{"fn":"parseAnswer","input":{"raw":"<reply>x</reply><action>{\"type\":\"pr_review\",\"repo\":\"example-org/example-repo\",\"number\":1e999}</action>"},"output":{"skip":false,"reply":"x","intentError":"number: Invalid input: expected number, received Infinity"}}
+{"fn":"parseAnswer","input":{"raw":"<reply>x</reply><action>{\"type\":\"pr_review\",\"repo\":\"example-org/example-repo\",\"number\":-1e999}</action>"},"output":{"skip":false,"reply":"x","intentError":"number: Invalid input: expected number, received -Infinity"}}
+{"fn":"parseAnswer","input":{"raw":"<reply>넵 시작할게요</reply>\n<action>{\"type\":\"pr_review\",\"repo\":\"example-org/example-repo\",\"number\":\"Infinity\"}</action>"},"output":{"skip":false,"reply":"넵 시작할게요","intentError":"number: Invalid input: expected number, received Infinity"}}
+{"fn":"parseAnswer","input":{"raw":"<reply>넵 시작할게요</reply>\n<action>{\"type\":\"pr_review\",\"number\":7}</action>"},"output":{"skip":false,"reply":"넵 시작할게요","intentError":"repo: Invalid input: expected string, received undefined"}}
+{"fn":"parseAnswer","input":{"raw":"<reply>넵 시작할게요</reply>\n<action>{\"type\":\"pr_review\",\"repo\":5,\"number\":7}</action>"},"output":{"skip":false,"reply":"넵 시작할게요","intentError":"repo: Invalid input: expected string, received number"}}
+{"fn":"parseAnswer","input":{"raw":"<reply>넵 시작할게요</reply>\n<action>{\"type\":\"pr_review\",\"repo\":null,\"number\":7}</action>"},"output":{"skip":false,"reply":"넵 시작할게요","intentError":"repo: Invalid input: expected string, received null"}}
+{"fn":"parseAnswer","input":{"raw":"<reply>넵 시작할게요</reply>\n<action>{\"type\":\"pr_review\",\"repo\":[\"a/b\"],\"number\":7}</action>"},"output":{"skip":false,"reply":"넵 시작할게요","intentError":"repo: Invalid input: expected string, received array"}}
+{"fn":"parseAnswer","input":{"raw":"<reply>넵 시작할게요</reply>\n<action>{\"type\":\"pr_review\",\"repo\":\"https://github.com/a/b\",\"number\":1}</action>"},"output":{"skip":false,"reply":"넵 시작할게요","intentError":"repo: repo는 owner/name 형식"}}
+{"fn":"parseAnswer","input":{"raw":"<reply>넵 시작할게요</reply>\n<action>{\"type\":\"pr_review\",\"repo\":\"a/b/c\",\"number\":1}</action>"},"output":{"skip":false,"reply":"넵 시작할게요","intentError":"repo: repo는 owner/name 형식"}}
+{"fn":"parseAnswer","input":{"raw":"<reply>넵 시작할게요</reply>\n<action>{\"type\":\"pr_review\",\"repo\":\"a b/c\",\"number\":1}</action>"},"output":{"skip":false,"reply":"넵 시작할게요","intentError":"repo: repo는 owner/name 형식"}}
+{"fn":"parseAnswer","input":{"raw":"<reply>넵 시작할게요</reply>\n<action>{\"type\":\"pr_review\",\"repo\":\"a/b\",\"number\":1}</action>"},"output":{"skip":false,"reply":"넵 시작할게요","review":{"repo":"a/b","number":1}}}
+{"fn":"parseAnswer","input":{"raw":"<reply>넵 시작할게요</reply>\n<action>{\"type\":\"pr_review\",\"repo\":\"https://github.com/a/b\",\"number\":\"abc\"}</action>"},"output":{"skip":false,"reply":"넵 시작할게요","intentError":"repo: repo는 owner/name 형식; number: Invalid input: expected number, received NaN"}}
+{"fn":"parseAnswer","input":{"raw":"<reply>넵 시작할게요</reply>\n<action>{\"type\":\"pr_review\",\"repo\":5,\"number\":-2.5}</action>"},"output":{"skip":false,"reply":"넵 시작할게요","intentError":"repo: Invalid input: expected string, received number; number: Invalid input: expected int, received number"}}
+{"fn":"parseAnswer","input":{"raw":"<reply>넵 시작할게요</reply>\n<action>{\"type\":\"pr_review\",\"repo\":\"example-org/example-repo\",\"number\":7,\"rerun\":true}</action>"},"output":{"skip":false,"reply":"넵 시작할게요","review":{"repo":"example-org/example-repo","number":7,"rerun":true}}}
+{"fn":"parseAnswer","input":{"raw":"<reply>넵 시작할게요</reply>\n<action>{\"type\":\"pr_review\",\"repo\":\"example-org/example-repo\",\"number\":7,\"rerun\":\"true\"}</action>"},"output":{"skip":false,"reply":"넵 시작할게요","review":{"repo":"example-org/example-repo","number":7,"rerun":true}}}
+{"fn":"parseAnswer","input":{"raw":"<reply>넵 시작할게요</reply>\n<action>{\"type\":\"pr_review\",\"repo\":\"example-org/example-repo\",\"number\":7,\"rerun\":\"yes\"}</action>"},"output":{"skip":false,"reply":"넵 시작할게요","review":{"repo":"example-org/example-repo","number":7}}}
+{"fn":"parseAnswer","input":{"raw":"<reply>넵 시작할게요</reply>\n<action>{\"type\":\"pr_review\",\"repo\":\"example-org/example-repo\",\"number\":7,\"rerun\":false}</action>"},"output":{"skip":false,"reply":"넵 시작할게요","review":{"repo":"example-org/example-repo","number":7}}}
+{"fn":"parseAnswer","input":{"raw":"<reply>넵 시작할게요</reply>\n<action>{\"type\":\"pr_review\",\"repo\":\"example-org/example-repo\",\"number\":7,\"rerun\":1}</action>"},"output":{"skip":false,"reply":"넵 시작할게요","review":{"repo":"example-org/example-repo","number":7}}}
+{"fn":"parseAnswer","input":{"raw":"<reply>넵 시작할게요</reply>\n<action>{\"type\":\"pr_review\",\"repo\":\"example-org/example-repo\",\"number\":7,\"rerun\":null}</action>"},"output":{"skip":false,"reply":"넵 시작할게요","review":{"repo":"example-org/example-repo","number":7}}}
+{"fn":"parseAnswer","input":{"raw":"<reply>넵 시작할게요</reply>\n<action>{\"type\":\"pr_review\",\"repo\":\"example-org/example-repo\",\"number\":7,\"extra\":\"kept out\"}</action>"},"output":{"skip":false,"reply":"넵 시작할게요","review":{"repo":"example-org/example-repo","number":7}}}
+{"fn":"parseAnswer","input":{"raw":"<reply>넵 시작할게요</reply>\n<action>{\"type\":\"pr_review\",\"repo\":\"example-org/example-repo\",\"number\":7}</action><action>{\"type\":\"pr_review\",\"repo\":\"example-org/example-repo\",\"number\":8,\"rerun\":true}</action>"},"output":{"skip":false,"reply":"넵 시작할게요","review":{"repo":"example-org/example-repo","number":7}}}
+{"fn":"parseAnswer","input":{"raw":"<reply>넵 시작할게요</reply>\n<action>{\"type\":\"pr_review\",\"repo\":\"bad\",\"number\":7}</action><action>{\"type\":\"pr_review\",\"repo\":\"example-org/example-repo\",\"number\":8}</action>"},"output":{"skip":false,"reply":"넵 시작할게요","review":{"repo":"example-org/example-repo","number":8},"intentError":"repo: repo는 owner/name 형식"}}
+{"fn":"parseAnswer","input":{"raw":"<reply>넵 시작할게요</reply>\n<action>{\"type\":\"pr_review\",\"repo\":\"example-org/example-repo\",\"number\":7}</action><action>{\"type\":\"raw_call_FAKE\"}</action><action>{oops</action>"},"output":{"skip":false,"reply":"넵 시작할게요","review":{"repo":"example-org/example-repo","number":7},"intentError":"type: 지원하지 않는 action (raw_call_FAKE) | action JSON 파싱 실패"}}
+{"fn":"parseAnswer","input":{"raw":"<reply>many</reply><action>{\"type\":\"fake_ping\",\"n\":1}</action><action>{\"type\":\"fake_ping\",\"n\":2}</action><action>{\"type\":\"fake_ping\",\"n\":3}</action><action>{\"type\":\"fake_ping\",\"n\":4}</action><action>{\"type\":\"fake_ping\",\"n\":5}</action><action>{\"type\":\"fake_ping\",\"n\":6}</action><action>{\"type\":\"fake_ping\",\"n\":7}</action><action>{\"type\":\"fake_ping\",\"n\":8}</action><action>{\"type\":\"fake_ping\",\"n\":9}</action><action>{\"type\":\"fake_ping\",\"n\":10}</action><action>{\"type\":\"fake_ping\",\"n\":11}</action>"},"output":{"skip":false,"reply":"many","intentError":"type: 지원하지 않는 action (fake_ping) | type: 지원하지 않는 action (fake_ping) | type: 지원하지 않는 action (fake_ping) | type: 지원하지 않는 action (fake_ping) | type: 지원하지 않는 action (fake_ping) | type: 지원하지 않는 action (fake_ping) | type: 지원하지 않는 action (fake_ping) | type: 지원하지 않는 action (fake_ping) | type: 지원하지 않는 action (fake_ping) | type: 지원하지 않는 action (fake_ping) | action 11개 중 앞 10개만 처리"}}
+{"fn":"parseAnswer","input":{"raw":"<reply>many</reply><action>{\"type\":\"pr_review\",\"repo\":\"example-org/example-repo\",\"number\":1}</action><action>{\"type\":\"pr_review\",\"repo\":\"example-org/example-repo\",\"number\":2}</action><action>{\"type\":\"pr_review\",\"repo\":\"example-org/example-repo\",\"number\":3}</action><action>{\"type\":\"pr_review\",\"repo\":\"example-org/example-repo\",\"number\":4}</action><action>{\"type\":\"pr_review\",\"repo\":\"example-org/example-repo\",\"number\":5}</action><action>{\"type\":\"pr_review\",\"repo\":\"example-org/example-repo\",\"number\":6}</action><action>{\"type\":\"pr_review\",\"repo\":\"example-org/example-repo\",\"number\":7}</action><action>{\"type\":\"pr_review\",\"repo\":\"example-org/example-repo\",\"number\":8}</action><action>{\"type\":\"pr_review\",\"repo\":\"example-org/example-repo\",\"number\":9}</action><action>{\"type\":\"pr_review\",\"repo\":\"example-org/example-repo\",\"number\":10}</action><action>{\"type\":\"pr_review\",\"repo\":\"example-org/example-repo\",\"number\":11}</action><action>{\"type\":\"pr_review\",\"repo\":\"example-org/example-repo\",\"number\":12}</action>"},"output":{"skip":false,"reply":"many","review":{"repo":"example-org/example-repo","number":1},"intentError":"action 12개 중 앞 10개만 처리"}}
+{"fn":"parseAnswer","input":{"raw":"<reply>a</reply>\n<action>\n  {\"type\":\"pr_review\",\"repo\":\"example-org/example-repo\",\"number\":3}\n</action>\n"},"output":{"skip":false,"reply":"a","review":{"repo":"example-org/example-repo","number":3}}}
+{"fn":"parseAnswer","input":{"raw":"<reply>  multi\nline\r\nreply  </reply>"},"output":{"skip":false,"reply":"multi\nline\r\nreply"}}
+{"fn":"MAX_ACTIONS","input":{},"output":10}
+{"fn":"styleGuard","input":{"s":"**넵 반영됐어요**\n1. a\n2. b\n3. c\n근거: PR #7\n더 자세히 원하시면 말씀해 주세요.\nhttps://example.com/pr/7 (기준 1a2b3c4)!!"},"output":"넵 반영됐어요\n1. a\n2. b\n3. c\nhttps://example.com/pr/7 (기준 1a2b3c4)!"}
+{"fn":"styleGuard","input":{"s":"<reply>넵</reply> <skip/>"},"output":"넵"}
+{"fn":"styleGuard","input":{"s":"<REPLY>x</REPLY> < skip / > <Action>y</Action>"},"output":"x  y"}
+{"fn":"styleGuard","input":{"s":"**a** and **b**"},"output":"a and b"}
+{"fn":"styleGuard","input":{"s":"**multi\nline**"},"output":"**multi\nline**"}
+{"fn":"styleGuard","input":{"s":"  근거 : 문서\nok"},"output":"ok"}
+{"fn":"styleGuard","input":{"s":"근거:x"},"output":""}
+{"fn":"styleGuard","input":{"s":"궁금한 점 있으면 말씀해 주세요\n궁금한 거 있으시면\n궁금한 게 있으면\n궁금한 것 있으면"},"output":"궁금한 것 있으면"}
+{"fn":"styleGuard","input":{"s":"더 자세히 보고 싶으면"},"output":""}
+{"fn":"styleGuard","input":{"s":"wow!!!\n\n\n\nnext!!"},"output":"wow!\n\nnext!"}
+{"fn":"styleGuard","input":{"s":"a\r\n\r\n\r\nb"},"output":"a\r\n\r\n\r\nb"}
+{"fn":"styleGuard","input":{"s":"  \n trailing spaces \n  "},"output":"trailing spaces"}
+{"fn":"styleGuard","input":{"s":""},"output":""}
+{"fn":"styleGuard","input":{"s":"***triple***"},"output":"*triple*"}
+{"fn":"styleGuard","input":{"s":"!! start"},"output":"! start"}
+{"fn":"toMrkdwn","input":{"s":"## Title\n**b** [x](https://a.b)"},"output":"*Title*\n*b* <https://a.b|x>"}
+{"fn":"toMrkdwn","input":{"s":"# h1\n###### h6\n####### h7"},"output":"*h1*\n*h6*\n####### h7"}
+{"fn":"toMrkdwn","input":{"s":"#nospace"},"output":"#nospace"}
+{"fn":"toMrkdwn","input":{"s":"#\n\nabc"},"output":"*abc*"}
+{"fn":"toMrkdwn","input":{"s":"  # indented"},"output":"  # indented"}
+{"fn":"toMrkdwn","input":{"s":"[x](ftp://a) [y](http://b) [z](https://c/d?e=f)"},"output":"[x](ftp://a) <http://b|y> <https://c/d?e=f|z>"}
+{"fn":"toMrkdwn","input":{"s":"[a](https://b) [c](https://d)"},"output":"<https://b|a> <https://d|c>"}
+{"fn":"toMrkdwn","input":{"s":"**a**b**"},"output":"*a*b**"}
+{"fn":"toMrkdwn","input":{"s":"**x** **y**"},"output":"*x* *y*"}
+{"fn":"toMrkdwn","input":{"s":"[nested [x]](https://a)"},"output":"[nested [x]](https://a)"}
+{"fn":"toMrkdwn","input":{"s":"plain"},"output":"plain"}
+{"fn":"replyBody","input":{"reply":"넵 확인했어요\n기준: repo@1a2b3c4"},"output":{"markdown":"넵 확인했어요","mrkdwn":"넵 확인했어요"}}
+{"fn":"replyBody","input":{"reply":"넵\n  _*기준: repo@abc*_\n끝"},"output":{"markdown":"넵\n\n끝","mrkdwn":"넵\n\n끝"}}
+{"fn":"replyBody","input":{"reply":"기준: x\n기준: y"},"output":{"markdown":"","mrkdwn":""}}
+{"fn":"replyBody","input":{"reply":"**넵**\n\n\n\n기준: x\n"},"output":{"markdown":"넵","mrkdwn":"넵"}}
+{"fn":"replyBody","input":{"reply":"## 제목\n[링크](https://example.com)"},"output":{"markdown":"## 제목\n[링크](https://example.com)","mrkdwn":"*제목*\n<https://example.com|링크>"}}
+{"fn":"replyBody","input":{"reply":"x 기준: y"},"output":{"markdown":"x 기준: y","mrkdwn":"x 기준: y"}}
+{"fn":"toMarkdown","input":{"s":"*bold*"},"output":"**bold**"}
+{"fn":"toMarkdown","input":{"s":"a *b* c"},"output":"a **b** c"}
+{"fn":"toMarkdown","input":{"s":"(*b*)"},"output":"(**b**)"}
+{"fn":"toMarkdown","input":{"s":">*quote*"},"output":">**quote**"}
+{"fn":"toMarkdown","input":{"s":"*a*."},"output":"**a**."}
+{"fn":"toMarkdown","input":{"s":"*a*,b"},"output":"**a**,b"}
+{"fn":"toMarkdown","input":{"s":"*a*b*"},"output":"*a*b*"}
+{"fn":"toMarkdown","input":{"s":"_it_"},"output":"*it*"}
+{"fn":"toMarkdown","input":{"s":"a _b_ c"},"output":"a *b* c"}
+{"fn":"toMarkdown","input":{"s":"_a_b"},"output":"_a_b"}
+{"fn":"toMarkdown","input":{"s":"x_y_z"},"output":"x_y_z"}
+{"fn":"toMarkdown","input":{"s":"multi\n*line*\n_x_"},"output":"multi\n**line**\n*x*"}
+{"fn":"toMarkdown","input":{"s":"**already**"},"output":"**already**"}
+{"fn":"toMarkdown","input":{"s":"`code` *b*:"},"output":"`code` **b**:"}
+{"fn":"toMarkdown","input":{"s":"*한글 굵게* 다음"},"output":"**한글 굵게** 다음"}
+{"fn":"toMarkdown","input":{"s":"* not bold *"},"output":"** not bold **"}
+{"fn":"outMarkdown","input":{"s":"*a* and token xoxb-FAKE0123456789-abc"},"output":"**a** and token [redacted]"}
+{"fn":"outMarkdown","input":{"s":"plain"},"output":"plain"}
+{"fn":"outMarkdown","input":{"s":"xapp-1-FAKE0123456789 *x*"},"output":"[redacted] **x**"}
+{"fn":"stripMentions","input":{"s":"<@U0FAKEUSER1|Alex> <https://x/pull/7|pull/7> 다시 돌려"},"output":"<https://x/pull/7|pull/7> 다시 돌려"}
+{"fn":"stripMentions","input":{"s":"<@U0FAKE1> hi <@U0FAKE2|B>"},"output":"hi"}
+{"fn":"stripMentions","input":{"s":"<@u0fake> lower stays"},"output":"<@u0fake> lower stays"}
+{"fn":"stripMentions","input":{"s":"  <@U0FAKE1>  "},"output":""}
+{"fn":"stripMentions","input":{"s":"<@U0FAKE1|> empty label"},"output":"empty label"}
+{"fn":"stripMentions","input":{"s":"<#C0FAKECHAN1|general> channel ref stays"},"output":"<#C0FAKECHAN1|general> channel ref stays"}
+{"fn":"wantsAck","input":{"reason":"mention","requester":"U0FAKECOLL1","messageTs":"1700000060.000100","thread":[{"user":"colleague-FAKE-1","text":"오늘 안에 공유 부탁드려요","ts":"1700000060.000100"}],"ownerId":"U0FAKEOWNER"},"output":true}
+{"fn":"wantsAck","input":{"reason":"bot-mention","requester":"U0FAKECOLL1","messageTs":"1700000060.000100","thread":[],"ownerId":"U0FAKEOWNER"},"output":true}
+{"fn":"wantsAck","input":{"reason":"dm","requester":"U0FAKEOWNER","messageTs":"1700000060.000100","thread":[{"user":"colleague-FAKE-1","text":"오늘 안에 공유 부탁드려요","ts":"1700000060.000100"}],"ownerId":"U0FAKEOWNER"},"output":true}
+{"fn":"wantsAck","input":{"reason":"followup","requester":"U0FAKECOLL1","messageTs":"1700000060.000100","thread":[{"user":"Alex","text":"넵 정리해서 올려둘게요","ts":"1700000000.000100","isBot":true},{"user":"colleague-FAKE-1","text":"오늘 안에 공유 부탁드려요","ts":"1700000060.000100"}],"ownerId":"U0FAKEOWNER"},"output":true}
+{"fn":"wantsAck","input":{"reason":"followup","requester":"U0FAKECOLL1","messageTs":"1700000060.000100","thread":[{"user":"colleague-FAKE-1","text":"오늘 안에 공유 부탁드려요","ts":"1700000060.000100"},{"user":"Alex","text":"넵 정리해서 올려둘게요","ts":"1700000000.000100","isBot":true}],"ownerId":"U0FAKEOWNER"},"output":true}
+{"fn":"wantsAck","input":{"reason":"followup","requester":"U0FAKECOLL1","messageTs":"1700000060.000100","thread":[{"user":"Alex","text":"넵 정리해서 올려둘게요","ts":"1700000000.000100","isBot":true},{"user":"colleague-FAKE-2","text":"저도요","ts":"1700000030.000100"},{"user":"colleague-FAKE-1","text":"오늘 안에 공유 부탁드려요","ts":"1700000060.000100"}],"ownerId":"U0FAKEOWNER"},"output":false}
+{"fn":"wantsAck","input":{"reason":"followup","requester":"U0FAKEOWNER","messageTs":"1700000060.000100","thread":[{"user":"Alex","text":"넵 정리해서 올려둘게요","ts":"1700000000.000100","isBot":true},{"user":"colleague-FAKE-1","text":"오늘 안에 공유 부탁드려요","ts":"1700000060.000100"}],"ownerId":"U0FAKEOWNER"},"output":false}
+{"fn":"wantsAck","input":{"reason":"followup","requester":"U0FAKECOLL1","messageTs":"1700000060.000100","thread":[{"user":"colleague-FAKE-1","text":"오늘 안에 공유 부탁드려요","ts":"1700000060.000100"}],"ownerId":"U0FAKEOWNER"},"output":false}
+{"fn":"wantsAck","input":{"reason":"followup","requester":"U0FAKECOLL1","messageTs":"1700000060.000100","thread":[{"user":"colleague-FAKE-1","text":"오늘 안에 공유 부탁드려요","ts":"1700000060.000100"},{"user":"Alex","text":"나중 줄","ts":"1700000090.000100","isBot":true}],"ownerId":"U0FAKEOWNER"},"output":false}
+{"fn":"wantsAck","input":{"reason":"followup","requester":"U0FAKECOLL1","messageTs":"1700000060.000100","thread":[{"user":"Alex","text":"넵 정리해서 올려둘게요","ts":"1700000000.000100","isBot":true},{"user":"colleague-FAKE-3","text":"같은 시각","ts":"1700000000.0001","isBot":false},{"user":"colleague-FAKE-1","text":"오늘 안에 공유 부탁드려요","ts":"1700000060.000100"}],"ownerId":"U0FAKEOWNER"},"output":true}
+{"fn":"wantsAck","input":{"reason":"followup","requester":"U0FAKECOLL1","messageTs":"1700000060.000100","thread":[{"user":"colleague-FAKE-3","text":"같은 시각","ts":"1700000000.0001","isBot":false},{"user":"Alex","text":"넵 정리해서 올려둘게요","ts":"1700000000.000100","isBot":true},{"user":"colleague-FAKE-1","text":"오늘 안에 공유 부탁드려요","ts":"1700000060.000100"}],"ownerId":"U0FAKEOWNER"},"output":false}
+{"fn":"wantsAck","input":{"reason":"thread","requester":"U0FAKECOLL1","messageTs":"1700000060.000100","thread":[{"user":"Alex","text":"넵 정리해서 올려둘게요","ts":"1700000000.000100","isBot":true},{"user":"colleague-FAKE-1","text":"오늘 안에 공유 부탁드려요","ts":"1700000060.000100"}],"ownerId":"U0FAKEOWNER"},"output":false}
+{"fn":"wantsAck","input":{"reason":"question","requester":"U0FAKECOLL1","messageTs":"1700000060.000100","thread":[{"user":"Alex","text":"넵 정리해서 올려둘게요","ts":"1700000000.000100","isBot":true},{"user":"colleague-FAKE-1","text":"오늘 안에 공유 부탁드려요","ts":"1700000060.000100"}],"ownerId":"U0FAKEOWNER"},"output":false}

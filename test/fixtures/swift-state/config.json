@@ -1,0 +1,60 @@
+{
+  "principal": {
+    "name": "Alex",
+    "role": "a backend engineer",
+    "roleShort": "a backend engineer",
+    "pronoun": "they",
+    "patterns": []
+  },
+  "slack": {
+    "workspaceUrl": "https://example.slack.com"
+  },
+  "watcher": {
+    "enabled": false
+  },
+  "persona": {
+    "learnVoice": true
+  },
+  "repos": [
+    {
+      "name": "example-repo",
+      "slug": "example-org/example-repo",
+      "branch": "main"
+    }
+  ],
+  "trigger": {
+    "channels": [
+      "C0FAKECHAN1",
+      "C0FAKECHAN2"
+    ],
+    "questionChannels": [
+      "C0FAKECHAN2"
+    ],
+    "dms": true,
+    "postMode": "shadow",
+    "markPosts": false
+  },
+  "knowledge": {
+    "channels": [
+      "C0FAKECHAN1"
+    ]
+  },
+  "review": {
+    "enabled": true,
+    "repos": [
+      "example-org/*"
+    ]
+  },
+  "backends": {
+    "slack": "webapi"
+  },
+  "importers": {
+    "claude": {
+      "enabled": true
+    }
+  },
+  "sessionMemory": {
+    "enabled": true,
+    "audience": "owner"
+  }
+}

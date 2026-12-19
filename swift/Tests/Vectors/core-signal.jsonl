@@ -1,0 +1,21 @@
+{"fn":"parseSignal","input":{"body":"{\"channel\":\"C0FAKECHAN1\",\"ts\":\"1700000200.000100\",\"thread_ts\":\"1700000100.000100\",\"user\":\"U0FAKEUSER1\"}"},"output":{"channel":"C0FAKECHAN1","ts":"1700000200.000100","threadTs":"1700000100.000100","user":"U0FAKEUSER1"}}
+{"fn":"parseSignal","input":{"body":"{\"channel\":\"C0FAKECHAN1\"}"},"output":{"channel":"C0FAKECHAN1"}}
+{"fn":"parseSignal","input":{"body":"{\"channel\":\"evil; rm\",\"ts\":\"x\",\"text\":\"hello\"}"},"output":{}}
+{"fn":"parseSignal","input":{"body":"not json"},"output":{}}
+{"fn":"parseSignal","input":{"body":""},"output":{}}
+{"fn":"parseSignal","input":{"body":"{}"},"output":{}}
+{"fn":"parseSignal","input":{"body":"5"},"output":{}}
+{"fn":"parseSignal","input":{"body":"[1]"},"output":{}}
+{"fn":"parseSignal","input":{"body":"\"str\""},"output":{}}
+{"fn":"parseSignal","input":{"body":"{\"channel\":\"D0FAKEDM001\",\"ts\":\"1700000200.000100\"}"},"output":{"channel":"D0FAKEDM001","ts":"1700000200.000100"}}
+{"fn":"parseSignal","input":{"body":"{\"channel\":\"G0FAKEGRP01\",\"user\":\"W0FAKEUSER\"}"},"output":{"channel":"G0FAKEGRP01","user":"W0FAKEUSER"}}
+{"fn":"parseSignal","input":{"body":"{\"channel\":\"C123\",\"user\":\"U123\"}"},"output":{}}
+{"fn":"parseSignal","input":{"body":"{\"channel\":\"c0fakechan1\"}"},"output":{}}
+{"fn":"parseSignal","input":{"body":"{\"channel\":\"C0FAKECHAN1\",\"ts\":\"170000020.000100\"}"},"output":{"channel":"C0FAKECHAN1","ts":"170000020.000100"}}
+{"fn":"parseSignal","input":{"body":"{\"channel\":\"C0FAKECHAN1\",\"ts\":\"17000002000.1\"}"},"output":{"channel":"C0FAKECHAN1","ts":"17000002000.1"}}
+{"fn":"parseSignal","input":{"body":"{\"channel\":\"C0FAKECHAN1\",\"ts\":\"170000020000.1\"}"},"output":{"channel":"C0FAKECHAN1"}}
+{"fn":"parseSignal","input":{"body":"{\"channel\":\"C0FAKECHAN1\",\"ts\":\"1700000200.0001000\"}"},"output":{"channel":"C0FAKECHAN1"}}
+{"fn":"parseSignal","input":{"body":"{\"channel\":\"C0FAKECHAN1\",\"ts\":\"1700000200\"}"},"output":{"channel":"C0FAKECHAN1"}}
+{"fn":"parseSignal","input":{"body":"{\"channel\":5,\"ts\":1700000200.0001}"},"output":{}}
+{"fn":"parseSignal","input":{"body":"{\"channel\":\"C0FAKECHAN1\\n\"}"},"output":{}}
+{"fn":"parseSignal","input":{"body":"null"},"output":{"error":"Cannot read properties of null (reading 'channel')"}}

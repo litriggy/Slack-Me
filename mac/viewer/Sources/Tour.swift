@@ -94,6 +94,7 @@ func appPolicyUpdate() {
   NSApp.setActivationPolicy(open ? .regular : .accessory)
 }
 
+#if SLACKME_SELFTEST
 /// `SlackMe --tour-snapshot <tour.html> <out.png>`: renders a tour offscreen through the same locked-down web view
 /// and writes a PNG (WKWebView.takeSnapshot: the app's own pixels, no screen-recording permission).
 @MainActor
@@ -133,3 +134,4 @@ func tourSnapshot(_ html: String, _ out: String) -> Bool {
   guard let png, (try? png.write(to: URL(fileURLWithPath: out))) != nil else { return false }
   return true
 }
+#endif

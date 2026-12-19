@@ -1,0 +1,388 @@
+{"fn":"parseCommand","input":{"cmd":"git diff origin/HEAD...review/pr-7-a1b2c3d4 --stat"},"output":{"segments":[{"argv":["git","diff","origin/HEAD...review/pr-7-a1b2c3d4","--stat"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git diff origin/HEAD...review/pr-7-a1b2c3d4 --stat"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git rev-parse review/pr-7-a1b2c3d4 && git diff origin/HEAD...review/pr-7-a1b2c3d4 --stat"},"output":{"segments":[{"argv":["git","rev-parse","review/pr-7-a1b2c3d4"],"after":"start"},{"argv":["git","diff","origin/HEAD...review/pr-7-a1b2c3d4","--stat"],"after":"&&"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git rev-parse review/pr-7-a1b2c3d4 && git diff origin/HEAD...review/pr-7-a1b2c3d4 --stat"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git show 1a2b3c4:src/app/service.ts | sed -n 25,70p; git show 1a2b3c4:src/app/a.ts | head -40"},"output":{"segments":[{"argv":["git","show","1a2b3c4:src/app/service.ts"],"after":"start"},{"argv":["sed","-n","25,70p"],"after":"|"},{"argv":["git","show","1a2b3c4:src/app/a.ts"],"after":";"},{"argv":["head","-40"],"after":"|"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git show 1a2b3c4:src/app/service.ts | sed -n 25,70p; git show 1a2b3c4:src/app/a.ts | head -40"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git grep -n \"OrderService\\|^import \\|loadItems(\" 1a2b3c4 -- src/app/service.ts | head -60"},"output":{"segments":[{"argv":["git","grep","-n","OrderService\\|^import \\|loadItems(","1a2b3c4","--","src/app/service.ts"],"after":"start"},{"argv":["head","-60"],"after":"|"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git grep -n \"OrderService\\|^import \\|loadItems(\" 1a2b3c4 -- src/app/service.ts | head -60"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git log --oneline -5 2>/dev/null"},"output":{"problem":"셸 문법 \">\" 은(는) 쓸 수 없습니다."}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log --oneline -5 2>/dev/null"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git show HEAD@{1} --stat"},"output":{"segments":[{"argv":["git","show","HEAD@{1}","--stat"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git show HEAD@{1} --stat"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git branch --show-current"},"output":{"segments":[{"argv":["git","branch","--show-current"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git branch --show-current"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git log -p -- src/app/x.ts | grep -n -C 3 foo | wc -l"},"output":{"segments":[{"argv":["git","log","-p","--","src/app/x.ts"],"after":"start"},{"argv":["grep","-n","-C","3","foo"],"after":"|"},{"argv":["wc","-l"],"after":"|"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log -p -- src/app/x.ts | grep -n -C 3 foo | wc -l"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git log -p | grep -n -e foo -e bar"},"output":{"segments":[{"argv":["git","log","-p"],"after":"start"},{"argv":["grep","-n","-e","foo","-e","bar"],"after":"|"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log -p | grep -n -e foo -e bar"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git log --format=%H -n 3 --since=2.weeks"},"output":{"segments":[{"argv":["git","log","--format=%H","-n","3","--since=2.weeks"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log --format=%H -n 3 --since=2.weeks"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git diff --no-index /dev/null /Users/x/.env"},"output":{"segments":[{"argv":["git","diff","--no-index","/dev/null","/Users/x/.env"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git diff --no-index /dev/null /Users/x/.env"},"output":"--no-index 는 저장소 밖 파일을 읽을 수 있어 막혀 있습니다."}
+{"fn":"parseCommand","input":{"cmd":"git diff --no-ind a b"},"output":{"segments":[{"argv":["git","diff","--no-ind","a","b"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git diff --no-ind a b"},"output":"--no-index 는 저장소 밖 파일을 읽을 수 있어 막혀 있습니다."}
+{"fn":"parseCommand","input":{"cmd":"cat /etc/passwd"},"output":{"segments":[{"argv":["cat","/etc/passwd"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"cat /etc/passwd"},"output":"git 읽기 명령만 허용됩니다 (받은 명령: cat)."}
+{"fn":"parseCommand","input":{"cmd":"git -C / log"},"output":{"segments":[{"argv":["git","-C","/","log"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git -C / log"},"output":"허용되지 않은 git 명령입니다: git -C (diff/log/show/blame/grep 등 읽기 명령만)."}
+{"fn":"parseCommand","input":{"cmd":"git -c core.pager=sh log"},"output":{"segments":[{"argv":["git","-c","core.pager=sh","log"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git -c core.pager=sh log"},"output":"허용되지 않은 git 명령입니다: git -c (diff/log/show/blame/grep 등 읽기 명령만)."}
+{"fn":"parseCommand","input":{"cmd":"git log; rm -rf x"},"output":{"segments":[{"argv":["git","log"],"after":"start"},{"argv":["rm","-rf","x"],"after":";"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log; rm -rf x"},"output":"git 읽기 명령만 허용됩니다 (받은 명령: rm)."}
+{"fn":"parseCommand","input":{"cmd":"git show HEAD:../../.env"},"output":{"segments":[{"argv":["git","show","HEAD:../../.env"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git show HEAD:../../.env"},"output":"체크아웃 밖 경로는 읽을 수 없습니다: HEAD:../../.env"}
+{"fn":"parseCommand","input":{"cmd":"git log $(whoami)"},"output":{"problem":"셸 문법 \"$\" 은(는) 쓸 수 없습니다."}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log $(whoami)"},"output":"셸 문법 \"$\" 은(는) 쓸 수 없습니다."}
+{"fn":"parseCommand","input":{"cmd":"git log `id`"},"output":{"problem":"셸 문법 \"`\" 은(는) 쓸 수 없습니다."}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log `id`"},"output":"셸 문법 \"`\" 은(는) 쓸 수 없습니다."}
+{"fn":"parseCommand","input":{"cmd":"git log \"$HOME\""},"output":{"problem":"$ 와 ` 는 쓸 수 없습니다."}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log \"$HOME\""},"output":"$ 와 ` 는 쓸 수 없습니다."}
+{"fn":"parseCommand","input":{"cmd":"git log | cat /etc/passwd"},"output":{"segments":[{"argv":["git","log"],"after":"start"},{"argv":["cat","/etc/passwd"],"after":"|"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log | cat /etc/passwd"},"output":"파이프 뒤에는 head/tail/sed -n/grep/wc/sort/uniq/cut/tr 만 쓸 수 있습니다 (받은 명령: cat)."}
+{"fn":"parseCommand","input":{"cmd":"git log | grep x /etc/passwd"},"output":{"segments":[{"argv":["git","log"],"after":"start"},{"argv":["grep","x","/etc/passwd"],"after":"|"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log | grep x /etc/passwd"},"output":"grep 은 표준입력에서만 (파일 인자 없이) 쓸 수 있습니다."}
+{"fn":"parseCommand","input":{"cmd":"git log | sed -n '1w /tmp/x'"},"output":{"segments":[{"argv":["git","log"],"after":"start"},{"argv":["sed","-n","1w /tmp/x"],"after":"|"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log | sed -n '1w /tmp/x'"},"output":"sed 는 `sed -n N,Mp` 형태만 허용됩니다."}
+{"fn":"parseCommand","input":{"cmd":"git diff --output=/tmp/x"},"output":{"segments":[{"argv":["git","diff","--output=/tmp/x"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git diff --output=/tmp/x"},"output":"허용되지 않은 옵션입니다: --output=/tmp/x"}
+{"fn":"parseCommand","input":{"cmd":"git grep -O x"},"output":{"segments":[{"argv":["git","grep","-O","x"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git grep -O x"},"output":"허용되지 않은 옵션입니다: -O"}
+{"fn":"parseCommand","input":{"cmd":"git log > /tmp/x"},"output":{"problem":"셸 문법 \">\" 은(는) 쓸 수 없습니다."}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log > /tmp/x"},"output":"셸 문법 \">\" 은(는) 쓸 수 없습니다."}
+{"fn":"parseCommand","input":{"cmd":"git log < /etc/passwd"},"output":{"problem":"셸 문법 \"<\" 은(는) 쓸 수 없습니다."}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log < /etc/passwd"},"output":"셸 문법 \"<\" 은(는) 쓸 수 없습니다."}
+{"fn":"parseCommand","input":{"cmd":"git branch -D main"},"output":{"segments":[{"argv":["git","branch","-D","main"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git branch -D main"},"output":"git branch 는 목록 보기만 허용됩니다."}
+{"fn":"parseCommand","input":{"cmd":"git diff {--no-index,x} a b"},"output":{"problem":"중괄호 확장은 쓸 수 없습니다."}}
+{"fn":"reviewBashProblem","input":{"cmd":"git diff {--no-index,x} a b"},"output":"중괄호 확장은 쓸 수 없습니다."}
+{"fn":"parseCommand","input":{"cmd":"git log ~/.ssh"},"output":{"problem":"셸 문법 \"~\" 은(는) 쓸 수 없습니다."}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log ~/.ssh"},"output":"셸 문법 \"~\" 은(는) 쓸 수 없습니다."}
+{"fn":"parseCommand","input":{"cmd":"git log & sleep 1"},"output":{"problem":"& (백그라운드 실행)는 쓸 수 없습니다."}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log & sleep 1"},"output":"& (백그라운드 실행)는 쓸 수 없습니다."}
+{"fn":"parseCommand","input":{"cmd":"sed -n 1p /etc/passwd"},"output":{"segments":[{"argv":["sed","-n","1p","/etc/passwd"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"sed -n 1p /etc/passwd"},"output":"git 읽기 명령만 허용됩니다 (받은 명령: sed)."}
+{"fn":"parseCommand","input":{"cmd":"git push origin main"},"output":{"segments":[{"argv":["git","push","origin","main"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git push origin main"},"output":"허용되지 않은 git 명령입니다: git push (diff/log/show/blame/grep 등 읽기 명령만)."}
+{"fn":"parseCommand","input":{"cmd":"git fetch origin"},"output":{"segments":[{"argv":["git","fetch","origin"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git fetch origin"},"output":"허용되지 않은 git 명령입니다: git fetch (diff/log/show/blame/grep 등 읽기 명령만)."}
+{"fn":"parseCommand","input":{"cmd":"FOO=1 git log"},"output":{"segments":[{"argv":["FOO=1","git","log"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"FOO=1 git log"},"output":"git 읽기 명령만 허용됩니다 (받은 명령: FOO=1)."}
+{"fn":"parseCommand","input":{"cmd":"git log 'unterminated"},"output":{"problem":"따옴표가 맞지 않습니다."}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log 'unterminated"},"output":"따옴표가 맞지 않습니다."}
+{"fn":"parseCommand","input":{"cmd":"git log | grep -e x /Users/x/.env"},"output":{"segments":[{"argv":["git","log"],"after":"start"},{"argv":["grep","-e","x","/Users/x/.env"],"after":"|"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log | grep -e x /Users/x/.env"},"output":"grep 은 표준입력에서만 (파일 인자 없이) 쓸 수 있습니다."}
+{"fn":"parseCommand","input":{"cmd":"git log | grep x /Users/x/.env"},"output":{"segments":[{"argv":["git","log"],"after":"start"},{"argv":["grep","x","/Users/x/.env"],"after":"|"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log | grep x /Users/x/.env"},"output":"grep 은 표준입력에서만 (파일 인자 없이) 쓸 수 있습니다."}
+{"fn":"parseCommand","input":{"cmd":"git log | grep -l x"},"output":{"segments":[{"argv":["git","log"],"after":"start"},{"argv":["grep","-l","x"],"after":"|"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log | grep -l x"},"output":"grep 옵션 -l 은(는) 허용되지 않습니다."}
+{"fn":"parseCommand","input":{"cmd":"git blame --contents=/Users/x/.env src/app/service.ts"},"output":{"segments":[{"argv":["git","blame","--contents=/Users/x/.env","src/app/service.ts"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git blame --contents=/Users/x/.env src/app/service.ts"},"output":"허용되지 않은 옵션입니다: --contents=/Users/x/.env"}
+{"fn":"parseCommand","input":{"cmd":"git blame --contents /Users/x/.env src/app/service.ts"},"output":{"segments":[{"argv":["git","blame","--contents","/Users/x/.env","src/app/service.ts"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git blame --contents /Users/x/.env src/app/service.ts"},"output":"허용되지 않은 옵션입니다: --contents"}
+{"fn":"parseCommand","input":{"cmd":"git log -1 --format=x --foo=~/.ssh/id_rsa"},"output":{"problem":"셸 문법 \"~\" 은(는) 쓸 수 없습니다."}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log -1 --format=x --foo=~/.ssh/id_rsa"},"output":"셸 문법 \"~\" 은(는) 쓸 수 없습니다."}
+{"fn":"parseCommand","input":{"cmd":"git log -1 --output=out.txt"},"output":{"segments":[{"argv":["git","log","-1","--output=out.txt"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log -1 --output=out.txt"},"output":"허용되지 않은 옵션입니다: --output=out.txt"}
+{"fn":"parseCommand","input":{"cmd":"git log 'a b'"},"output":{"segments":[{"argv":["git","log","a b"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log 'a b'"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git log \"a\\\"b\""},"output":{"segments":[{"argv":["git","log","a\"b"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log \"a\\\"b\""},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git log \"a\\\\b\""},"output":{"segments":[{"argv":["git","log","a\\b"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log \"a\\\\b\""},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git log \"a\\nb\""},"output":{"segments":[{"argv":["git","log","a\\nb"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log \"a\\nb\""},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git log ''"},"output":{"segments":[{"argv":["git","log",""],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log ''"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git ''"},"output":{"segments":[{"argv":["git",""],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git ''"},"output":"허용되지 않은 git 명령입니다: git  (diff/log/show/blame/grep 등 읽기 명령만)."}
+{"fn":"parseCommand","input":{"cmd":"''"},"output":{"segments":[{"argv":[""],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"''"},"output":"git 읽기 명령만 허용됩니다 (받은 명령: )."}
+{"fn":"parseCommand","input":{"cmd":"git log \"\""},"output":{"segments":[{"argv":["git","log",""],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log \"\""},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git log \"x"},"output":{"problem":"따옴표가 맞지 않습니다."}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log \"x"},"output":"따옴표가 맞지 않습니다."}
+{"fn":"parseCommand","input":{"cmd":"git log \"`x`\""},"output":{"problem":"$ 와 ` 는 쓸 수 없습니다."}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log \"`x`\""},"output":"$ 와 ` 는 쓸 수 없습니다."}
+{"fn":"parseCommand","input":{"cmd":"git log 'a'\"b\"c"},"output":{"segments":[{"argv":["git","log","abc"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log 'a'\"b\"c"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git\tlog"},"output":{"segments":[{"argv":["git","log"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git\tlog"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"  git log  "},"output":{"segments":[{"argv":["git","log"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"  git log  "},"output":null}
+{"fn":"parseCommand","input":{"cmd":""},"output":{"problem":"빈 명령이 있습니다."}}
+{"fn":"reviewBashProblem","input":{"cmd":""},"output":"빈 명령이 있습니다."}
+{"fn":"parseCommand","input":{"cmd":"   "},"output":{"problem":"빈 명령이 있습니다."}}
+{"fn":"reviewBashProblem","input":{"cmd":"   "},"output":"빈 명령이 있습니다."}
+{"fn":"parseCommand","input":{"cmd":"\t"},"output":{"problem":"빈 명령이 있습니다."}}
+{"fn":"reviewBashProblem","input":{"cmd":"\t"},"output":"빈 명령이 있습니다."}
+{"fn":"parseCommand","input":{"cmd":"git log||git show"},"output":{"segments":[{"argv":["git","log"],"after":"start"},{"argv":["git","show"],"after":"||"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log||git show"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git log | | head"},"output":{"problem":"빈 명령이 있습니다."}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log | | head"},"output":"빈 명령이 있습니다."}
+{"fn":"parseCommand","input":{"cmd":"git log;"},"output":{"problem":"빈 명령이 있습니다."}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log;"},"output":"빈 명령이 있습니다."}
+{"fn":"parseCommand","input":{"cmd":"; git log"},"output":{"problem":"빈 명령이 있습니다."}}
+{"fn":"reviewBashProblem","input":{"cmd":"; git log"},"output":"빈 명령이 있습니다."}
+{"fn":"parseCommand","input":{"cmd":"git log && && git show"},"output":{"problem":"빈 명령이 있습니다."}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log && && git show"},"output":"빈 명령이 있습니다."}
+{"fn":"parseCommand","input":{"cmd":"git log &"},"output":{"problem":"& (백그라운드 실행)는 쓸 수 없습니다."}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log &"},"output":"& (백그라운드 실행)는 쓸 수 없습니다."}
+{"fn":"parseCommand","input":{"cmd":"git log&&git show"},"output":{"segments":[{"argv":["git","log"],"after":"start"},{"argv":["git","show"],"after":"&&"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log&&git show"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git log|head"},"output":{"segments":[{"argv":["git","log"],"after":"start"},{"argv":["head"],"after":"|"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log|head"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git log ||"},"output":{"problem":"빈 명령이 있습니다."}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log ||"},"output":"빈 명령이 있습니다."}
+{"fn":"parseCommand","input":{"cmd":"git log |"},"output":{"problem":"빈 명령이 있습니다."}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log |"},"output":"빈 명령이 있습니다."}
+{"fn":"parseCommand","input":{"cmd":"git log;;git show"},"output":{"problem":"빈 명령이 있습니다."}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log;;git show"},"output":"빈 명령이 있습니다."}
+{"fn":"parseCommand","input":{"cmd":"git show @{u}"},"output":{"segments":[{"argv":["git","show","@{u}"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git show @{u}"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git show HEAD@{-1}"},"output":{"segments":[{"argv":["git","show","HEAD@{-1}"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git show HEAD@{-1}"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git log {a,b}"},"output":{"problem":"중괄호 확장은 쓸 수 없습니다."}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log {a,b}"},"output":"중괄호 확장은 쓸 수 없습니다."}
+{"fn":"parseCommand","input":{"cmd":"git log {"},"output":{"problem":"중괄호 확장은 쓸 수 없습니다."}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log {"},"output":"중괄호 확장은 쓸 수 없습니다."}
+{"fn":"parseCommand","input":{"cmd":"git log }"},"output":{"problem":"셸 문법 \"}\" 은(는) 쓸 수 없습니다."}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log }"},"output":"셸 문법 \"}\" 은(는) 쓸 수 없습니다."}
+{"fn":"parseCommand","input":{"cmd":"git show HEAD@{1}x{2}"},"output":{"segments":[{"argv":["git","show","HEAD@{1}x{2}"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git show HEAD@{1}x{2}"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git log (x)"},"output":{"problem":"셸 문법 \"(\" 은(는) 쓸 수 없습니다."}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log (x)"},"output":"셸 문법 \"(\" 은(는) 쓸 수 없습니다."}
+{"fn":"parseCommand","input":{"cmd":"git log a~1"},"output":{"problem":"셸 문법 \"~\" 은(는) 쓸 수 없습니다."}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log a~1"},"output":"셸 문법 \"~\" 은(는) 쓸 수 없습니다."}
+{"fn":"parseCommand","input":{"cmd":"git log \\"},"output":{"problem":"셸 문법 \"\\\\\" 은(는) 쓸 수 없습니다."}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log \\"},"output":"셸 문법 \"\\\\\" 은(는) 쓸 수 없습니다."}
+{"fn":"parseCommand","input":{"cmd":"git log a\rb"},"output":{"problem":"셸 문법 \"\\r\" 은(는) 쓸 수 없습니다."}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log a\rb"},"output":"셸 문법 \"\\r\" 은(는) 쓸 수 없습니다."}
+{"fn":"parseCommand","input":{"cmd":"git log a\nb"},"output":{"problem":"셸 문법 \"\\n\" 은(는) 쓸 수 없습니다."}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log a\nb"},"output":"셸 문법 \"\\n\" 은(는) 쓸 수 없습니다."}
+{"fn":"parseCommand","input":{"cmd":"git log >x"},"output":{"problem":"셸 문법 \">\" 은(는) 쓸 수 없습니다."}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log >x"},"output":"셸 문법 \">\" 은(는) 쓸 수 없습니다."}
+{"fn":"parseCommand","input":{"cmd":"git log 2>&1"},"output":{"problem":"셸 문법 \">\" 은(는) 쓸 수 없습니다."}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log 2>&1"},"output":"셸 문법 \">\" 은(는) 쓸 수 없습니다."}
+{"fn":"parseCommand","input":{"cmd":"git log 2>/dev/null|head"},"output":{"problem":"셸 문법 \">\" 은(는) 쓸 수 없습니다."}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log 2>/dev/null|head"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git log 2> /dev/null"},"output":{"problem":"셸 문법 \">\" 은(는) 쓸 수 없습니다."}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log 2> /dev/null"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git log 2>/dev/nullx"},"output":{"problem":"셸 문법 \">\" 은(는) 쓸 수 없습니다."}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log 2>/dev/nullx"},"output":"셸 문법 \">\" 은(는) 쓸 수 없습니다."}
+{"fn":"parseCommand","input":{"cmd":"2>/dev/null git log"},"output":{"problem":"셸 문법 \">\" 은(는) 쓸 수 없습니다."}}
+{"fn":"reviewBashProblem","input":{"cmd":"2>/dev/null git log"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git log 2>/dev/null;git show"},"output":{"problem":"셸 문법 \">\" 은(는) 쓸 수 없습니다."}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log 2>/dev/null;git show"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git log 2>/dev/null 2>/dev/null"},"output":{"problem":"셸 문법 \">\" 은(는) 쓸 수 없습니다."}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log 2>/dev/null 2>/dev/null"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git log 2>/dev/null&&git show"},"output":{"problem":"셸 문법 \">\" 은(는) 쓸 수 없습니다."}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log 2>/dev/null&&git show"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git log 1>/dev/null"},"output":{"problem":"셸 문법 \">\" 은(는) 쓸 수 없습니다."}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log 1>/dev/null"},"output":"셸 문법 \">\" 은(는) 쓸 수 없습니다."}
+{"fn":"parseCommand","input":{"cmd":"git log --no-index"},"output":{"segments":[{"argv":["git","log","--no-index"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log --no-index"},"output":"--no-index 는 저장소 밖 파일을 읽을 수 있어 막혀 있습니다."}
+{"fn":"parseCommand","input":{"cmd":"git diff --ext-diff"},"output":{"segments":[{"argv":["git","diff","--ext-diff"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git diff --ext-diff"},"output":"허용되지 않은 옵션입니다: --ext-diff"}
+{"fn":"parseCommand","input":{"cmd":"git diff --textconv"},"output":{"segments":[{"argv":["git","diff","--textconv"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git diff --textconv"},"output":"허용되지 않은 옵션입니다: --textconv"}
+{"fn":"parseCommand","input":{"cmd":"git log --exec=x"},"output":{"segments":[{"argv":["git","log","--exec=x"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log --exec=x"},"output":"허용되지 않은 옵션입니다: --exec=x"}
+{"fn":"parseCommand","input":{"cmd":"git log --upload-pack=x"},"output":{"segments":[{"argv":["git","log","--upload-pack=x"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log --upload-pack=x"},"output":"허용되지 않은 옵션입니다: --upload-pack=x"}
+{"fn":"parseCommand","input":{"cmd":"git grep --open-files-in-pager=x y"},"output":{"segments":[{"argv":["git","grep","--open-files-in-pager=x","y"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git grep --open-files-in-pager=x y"},"output":"허용되지 않은 옵션입니다: --open-files-in-pager=x"}
+{"fn":"parseCommand","input":{"cmd":"git log --config=x"},"output":{"segments":[{"argv":["git","log","--config=x"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log --config=x"},"output":"허용되지 않은 옵션입니다: --config=x"}
+{"fn":"parseCommand","input":{"cmd":"git log --git-dir=x"},"output":{"segments":[{"argv":["git","log","--git-dir=x"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log --git-dir=x"},"output":"허용되지 않은 옵션입니다: --git-dir=x"}
+{"fn":"parseCommand","input":{"cmd":"git log --work-tree=x"},"output":{"segments":[{"argv":["git","log","--work-tree=x"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log --work-tree=x"},"output":"허용되지 않은 옵션입니다: --work-tree=x"}
+{"fn":"parseCommand","input":{"cmd":"git log -Ox"},"output":{"segments":[{"argv":["git","log","-Ox"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log -Ox"},"output":"허용되지 않은 옵션입니다: -Ox"}
+{"fn":"parseCommand","input":{"cmd":"git log -c"},"output":{"segments":[{"argv":["git","log","-c"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log -c"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git log /abs"},"output":{"segments":[{"argv":["git","log","/abs"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log /abs"},"output":"체크아웃 밖 경로는 읽을 수 없습니다: /abs"}
+{"fn":"parseCommand","input":{"cmd":"git log x/../y"},"output":{"segments":[{"argv":["git","log","x/../y"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log x/../y"},"output":"체크아웃 밖 경로는 읽을 수 없습니다: x/../y"}
+{"fn":"parseCommand","input":{"cmd":"git log .."},"output":{"segments":[{"argv":["git","log",".."],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log .."},"output":"체크아웃 밖 경로는 읽을 수 없습니다: .."}
+{"fn":"parseCommand","input":{"cmd":"git log --x=../y"},"output":{"segments":[{"argv":["git","log","--x=../y"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log --x=../y"},"output":"체크아웃 밖 경로는 읽을 수 없습니다: --x=../y"}
+{"fn":"parseCommand","input":{"cmd":"git log --x=/abs"},"output":{"segments":[{"argv":["git","log","--x=/abs"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log --x=/abs"},"output":"체크아웃 밖 경로는 읽을 수 없습니다: --x=/abs"}
+{"fn":"parseCommand","input":{"cmd":"git log a=b/../c"},"output":{"segments":[{"argv":["git","log","a=b/../c"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log a=b/../c"},"output":"체크아웃 밖 경로는 읽을 수 없습니다: a=b/../c"}
+{"fn":"parseCommand","input":{"cmd":"git log a="},"output":{"segments":[{"argv":["git","log","a="],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log a="},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git show ../"},"output":{"segments":[{"argv":["git","show","../"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git show ../"},"output":"체크아웃 밖 경로는 읽을 수 없습니다: ../"}
+{"fn":"parseCommand","input":{"cmd":"git show HEAD:a/..b"},"output":{"segments":[{"argv":["git","show","HEAD:a/..b"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git show HEAD:a/..b"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git log -- ./x"},"output":{"segments":[{"argv":["git","log","--","./x"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log -- ./x"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git status"},"output":{"segments":[{"argv":["git","status"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git status"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git ls-files"},"output":{"segments":[{"argv":["git","ls-files"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git ls-files"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git cat-file -p HEAD"},"output":{"segments":[{"argv":["git","cat-file","-p","HEAD"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git cat-file -p HEAD"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git rev-list --count HEAD"},"output":{"segments":[{"argv":["git","rev-list","--count","HEAD"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git rev-list --count HEAD"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git hash-object x"},"output":{"segments":[{"argv":["git","hash-object","x"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git hash-object x"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git name-rev HEAD"},"output":{"segments":[{"argv":["git","name-rev","HEAD"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git name-rev HEAD"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git describe --tags"},"output":{"segments":[{"argv":["git","describe","--tags"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git describe --tags"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git shortlog -sn"},"output":{"segments":[{"argv":["git","shortlog","-sn"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git shortlog -sn"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git ls-tree HEAD"},"output":{"segments":[{"argv":["git","ls-tree","HEAD"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git ls-tree HEAD"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git for-each-ref"},"output":{"segments":[{"argv":["git","for-each-ref"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git for-each-ref"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git symbolic-ref HEAD"},"output":{"segments":[{"argv":["git","symbolic-ref","HEAD"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git symbolic-ref HEAD"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git merge-base a b"},"output":{"segments":[{"argv":["git","merge-base","a","b"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git merge-base a b"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git blame -L 1,5 x"},"output":{"segments":[{"argv":["git","blame","-L","1,5","x"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git blame -L 1,5 x"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git stash list"},"output":{"segments":[{"argv":["git","stash","list"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git stash list"},"output":"허용되지 않은 git 명령입니다: git stash (diff/log/show/blame/grep 등 읽기 명령만)."}
+{"fn":"parseCommand","input":{"cmd":"git checkout x"},"output":{"segments":[{"argv":["git","checkout","x"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git checkout x"},"output":"허용되지 않은 git 명령입니다: git checkout (diff/log/show/blame/grep 등 읽기 명령만)."}
+{"fn":"parseCommand","input":{"cmd":"git config user.name"},"output":{"segments":[{"argv":["git","config","user.name"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git config user.name"},"output":"허용되지 않은 git 명령입니다: git config (diff/log/show/blame/grep 등 읽기 명령만)."}
+{"fn":"parseCommand","input":{"cmd":"git"},"output":{"segments":[{"argv":["git"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git"},"output":"허용되지 않은 git 명령입니다: git  (diff/log/show/blame/grep 등 읽기 명령만)."}
+{"fn":"parseCommand","input":{"cmd":"git LOG"},"output":{"segments":[{"argv":["git","LOG"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git LOG"},"output":"허용되지 않은 git 명령입니다: git LOG (diff/log/show/blame/grep 등 읽기 명령만)."}
+{"fn":"parseCommand","input":{"cmd":"git branch"},"output":{"segments":[{"argv":["git","branch"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git branch"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git branch -a -r"},"output":{"segments":[{"argv":["git","branch","-a","-r"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git branch -a -r"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git branch -vv"},"output":{"segments":[{"argv":["git","branch","-vv"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git branch -vv"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git branch --list"},"output":{"segments":[{"argv":["git","branch","--list"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git branch --list"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git branch --contains abc"},"output":{"segments":[{"argv":["git","branch","--contains","abc"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git branch --contains abc"},"output":"git branch 는 목록 보기만 허용됩니다."}
+{"fn":"parseCommand","input":{"cmd":"git branch -d x"},"output":{"segments":[{"argv":["git","branch","-d","x"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git branch -d x"},"output":"git branch 는 목록 보기만 허용됩니다."}
+{"fn":"parseCommand","input":{"cmd":"git branch --sort=-committerdate"},"output":{"segments":[{"argv":["git","branch","--sort=-committerdate"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git branch --sort=-committerdate"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git branch --format=x"},"output":{"segments":[{"argv":["git","branch","--format=x"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git branch --format=x"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git branch --list 'feat*'"},"output":{"segments":[{"argv":["git","branch","--list","feat*"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git branch --list 'feat*'"},"output":"git branch 는 목록 보기만 허용됩니다."}
+{"fn":"parseCommand","input":{"cmd":"git branch --color=always"},"output":{"segments":[{"argv":["git","branch","--color=always"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git branch --color=always"},"output":"git branch 는 목록 보기만 허용됩니다."}
+{"fn":"parseCommand","input":{"cmd":"git branch --no-color"},"output":{"segments":[{"argv":["git","branch","--no-color"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git branch --no-color"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git branch new-name"},"output":{"segments":[{"argv":["git","branch","new-name"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git branch new-name"},"output":"git branch 는 목록 보기만 허용됩니다."}
+{"fn":"parseCommand","input":{"cmd":"git log | head -n 5"},"output":{"segments":[{"argv":["git","log"],"after":"start"},{"argv":["head","-n","5"],"after":"|"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log | head -n 5"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git log | head -5"},"output":{"segments":[{"argv":["git","log"],"after":"start"},{"argv":["head","-5"],"after":"|"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log | head -5"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git log | head +5"},"output":{"segments":[{"argv":["git","log"],"after":"start"},{"argv":["head","+5"],"after":"|"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log | head +5"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git log | head -c5"},"output":{"segments":[{"argv":["git","log"],"after":"start"},{"argv":["head","-c5"],"after":"|"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log | head -c5"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git log | head -n5"},"output":{"segments":[{"argv":["git","log"],"after":"start"},{"argv":["head","-n5"],"after":"|"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log | head -n5"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git log | head --lines=5"},"output":{"segments":[{"argv":["git","log"],"after":"start"},{"argv":["head","--lines=5"],"after":"|"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log | head --lines=5"},"output":"head 옵션이 허용 범위 밖입니다: --lines=5"}
+{"fn":"parseCommand","input":{"cmd":"git log | tail -f"},"output":{"segments":[{"argv":["git","log"],"after":"start"},{"argv":["tail","-f"],"after":"|"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log | tail -f"},"output":"tail 옵션이 허용 범위 밖입니다: -f"}
+{"fn":"parseCommand","input":{"cmd":"git log | tail -n 3"},"output":{"segments":[{"argv":["git","log"],"after":"start"},{"argv":["tail","-n","3"],"after":"|"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log | tail -n 3"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git log | wc -l"},"output":{"segments":[{"argv":["git","log"],"after":"start"},{"argv":["wc","-l"],"after":"|"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log | wc -l"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git log | wc -L"},"output":{"segments":[{"argv":["git","log"],"after":"start"},{"argv":["wc","-L"],"after":"|"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log | wc -L"},"output":"wc 옵션이 허용 범위 밖입니다: -L"}
+{"fn":"parseCommand","input":{"cmd":"git log | sort -u -r"},"output":{"segments":[{"argv":["git","log"],"after":"start"},{"argv":["sort","-u","-r"],"after":"|"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log | sort -u -r"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git log | sort -k2"},"output":{"segments":[{"argv":["git","log"],"after":"start"},{"argv":["sort","-k2"],"after":"|"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log | sort -k2"},"output":"sort 옵션이 허용 범위 밖입니다: -k2"}
+{"fn":"parseCommand","input":{"cmd":"git log | uniq -c"},"output":{"segments":[{"argv":["git","log"],"after":"start"},{"argv":["uniq","-c"],"after":"|"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log | uniq -c"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git log | cut -d: -f1"},"output":{"segments":[{"argv":["git","log"],"after":"start"},{"argv":["cut","-d:","-f1"],"after":"|"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log | cut -d: -f1"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git log | cut -f1,2"},"output":{"segments":[{"argv":["git","log"],"after":"start"},{"argv":["cut","-f1,2"],"after":"|"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log | cut -f1,2"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git log | cut 1-3"},"output":{"segments":[{"argv":["git","log"],"after":"start"},{"argv":["cut","1-3"],"after":"|"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log | cut 1-3"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git log | tr a b"},"output":{"segments":[{"argv":["git","log"],"after":"start"},{"argv":["tr","a","b"],"after":"|"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log | tr a b"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git log | tr a b c d"},"output":{"segments":[{"argv":["git","log"],"after":"start"},{"argv":["tr","a","b","c","d"],"after":"|"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log | tr a b c d"},"output":"tr 인자가 너무 많습니다."}
+{"fn":"parseCommand","input":{"cmd":"git log | sed -n 1p"},"output":{"segments":[{"argv":["git","log"],"after":"start"},{"argv":["sed","-n","1p"],"after":"|"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log | sed -n 1p"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git log | sed -n 1,5p"},"output":{"segments":[{"argv":["git","log"],"after":"start"},{"argv":["sed","-n","1,5p"],"after":"|"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log | sed -n 1,5p"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git log | sed -n '1,5p'"},"output":{"segments":[{"argv":["git","log"],"after":"start"},{"argv":["sed","-n","1,5p"],"after":"|"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log | sed -n '1,5p'"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git log | sed -n 1,5p x"},"output":{"segments":[{"argv":["git","log"],"after":"start"},{"argv":["sed","-n","1,5p","x"],"after":"|"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log | sed -n 1,5p x"},"output":"sed 는 `sed -n N,Mp` 형태만 허용됩니다."}
+{"fn":"parseCommand","input":{"cmd":"git log | sed 1p"},"output":{"segments":[{"argv":["git","log"],"after":"start"},{"argv":["sed","1p"],"after":"|"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log | sed 1p"},"output":"sed 는 `sed -n N,Mp` 형태만 허용됩니다."}
+{"fn":"parseCommand","input":{"cmd":"git log | grep -n foo"},"output":{"segments":[{"argv":["git","log"],"after":"start"},{"argv":["grep","-n","foo"],"after":"|"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log | grep -n foo"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git log | grep -e"},"output":{"segments":[{"argv":["git","log"],"after":"start"},{"argv":["grep","-e"],"after":"|"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log | grep -e"},"output":"grep -e 뒤에 패턴이 없습니다."}
+{"fn":"parseCommand","input":{"cmd":"git log | grep -m 5 x"},"output":{"segments":[{"argv":["git","log"],"after":"start"},{"argv":["grep","-m","5","x"],"after":"|"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log | grep -m 5 x"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git log | grep -m x y"},"output":{"segments":[{"argv":["git","log"],"after":"start"},{"argv":["grep","-m","x","y"],"after":"|"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log | grep -m x y"},"output":"grep 숫자 옵션 값이 이상합니다."}
+{"fn":"parseCommand","input":{"cmd":"git log | grep -m5 x"},"output":{"segments":[{"argv":["git","log"],"after":"start"},{"argv":["grep","-m5","x"],"after":"|"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log | grep -m5 x"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git log | grep -A3 x"},"output":{"segments":[{"argv":["git","log"],"after":"start"},{"argv":["grep","-A3","x"],"after":"|"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log | grep -A3 x"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git log | grep --color=never x"},"output":{"segments":[{"argv":["git","log"],"after":"start"},{"argv":["grep","--color=never","x"],"after":"|"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log | grep --color=never x"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git log | grep --color=always x"},"output":{"segments":[{"argv":["git","log"],"after":"start"},{"argv":["grep","--color=always","x"],"after":"|"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log | grep --color=always x"},"output":"grep 옵션 --color=always 은(는) 허용되지 않습니다."}
+{"fn":"parseCommand","input":{"cmd":"git log | grep -r x"},"output":{"segments":[{"argv":["git","log"],"after":"start"},{"argv":["grep","-r","x"],"after":"|"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log | grep -r x"},"output":"grep 옵션 -r 은(는) 허용되지 않습니다."}
+{"fn":"parseCommand","input":{"cmd":"git log | grep x y"},"output":{"segments":[{"argv":["git","log"],"after":"start"},{"argv":["grep","x","y"],"after":"|"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log | grep x y"},"output":"grep 은 표준입력에서만 (파일 인자 없이) 쓸 수 있습니다."}
+{"fn":"parseCommand","input":{"cmd":"git log | grep"},"output":{"segments":[{"argv":["git","log"],"after":"start"},{"argv":["grep"],"after":"|"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log | grep"},"output":"grep 은 표준입력에서만 (파일 인자 없이) 쓸 수 있습니다."}
+{"fn":"parseCommand","input":{"cmd":"git log | grep -e x y"},"output":{"segments":[{"argv":["git","log"],"after":"start"},{"argv":["grep","-e","x","y"],"after":"|"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log | grep -e x y"},"output":"grep 은 표준입력에서만 (파일 인자 없이) 쓸 수 있습니다."}
+{"fn":"parseCommand","input":{"cmd":"git log | grep -c -e x"},"output":{"segments":[{"argv":["git","log"],"after":"start"},{"argv":["grep","-c","-e","x"],"after":"|"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log | grep -c -e x"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git log | awk '{print}'"},"output":{"segments":[{"argv":["git","log"],"after":"start"},{"argv":["awk","{print}"],"after":"|"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log | awk '{print}'"},"output":"파이프 뒤에는 head/tail/sed -n/grep/wc/sort/uniq/cut/tr 만 쓸 수 있습니다 (받은 명령: awk)."}
+{"fn":"parseCommand","input":{"cmd":"git log | xargs rm"},"output":{"segments":[{"argv":["git","log"],"after":"start"},{"argv":["xargs","rm"],"after":"|"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log | xargs rm"},"output":"파이프 뒤에는 head/tail/sed -n/grep/wc/sort/uniq/cut/tr 만 쓸 수 있습니다 (받은 명령: xargs)."}
+{"fn":"parseCommand","input":{"cmd":"git log | cat"},"output":{"segments":[{"argv":["git","log"],"after":"start"},{"argv":["cat"],"after":"|"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log | cat"},"output":"파이프 뒤에는 head/tail/sed -n/grep/wc/sort/uniq/cut/tr 만 쓸 수 있습니다 (받은 명령: cat)."}
+{"fn":"parseCommand","input":{"cmd":"git log | less"},"output":{"segments":[{"argv":["git","log"],"after":"start"},{"argv":["less"],"after":"|"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log | less"},"output":"파이프 뒤에는 head/tail/sed -n/grep/wc/sort/uniq/cut/tr 만 쓸 수 있습니다 (받은 명령: less)."}
+{"fn":"parseCommand","input":{"cmd":"git log | head | git show"},"output":{"segments":[{"argv":["git","log"],"after":"start"},{"argv":["head"],"after":"|"},{"argv":["git","show"],"after":"|"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log | head | git show"},"output":"파이프 뒤에는 head/tail/sed -n/grep/wc/sort/uniq/cut/tr 만 쓸 수 있습니다 (받은 명령: git)."}
+{"fn":"parseCommand","input":{"cmd":"git log | head || cat x"},"output":{"segments":[{"argv":["git","log"],"after":"start"},{"argv":["head"],"after":"|"},{"argv":["cat","x"],"after":"||"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log | head || cat x"},"output":"git 읽기 명령만 허용됩니다 (받은 명령: cat)."}
+{"fn":"parseCommand","input":{"cmd":"ls"},"output":{"segments":[{"argv":["ls"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"ls"},"output":"git 읽기 명령만 허용됩니다 (받은 명령: ls)."}
+{"fn":"parseCommand","input":{"cmd":"env git log"},"output":{"segments":[{"argv":["env","git","log"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"env git log"},"output":"git 읽기 명령만 허용됩니다 (받은 명령: env)."}
+{"fn":"parseCommand","input":{"cmd":"sudo git log"},"output":{"segments":[{"argv":["sudo","git","log"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"sudo git log"},"output":"git 읽기 명령만 허용됩니다 (받은 명령: sudo)."}
+{"fn":"parseCommand","input":{"cmd":"GIT_DIR=x git log"},"output":{"segments":[{"argv":["GIT_DIR=x","git","log"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"GIT_DIR=x git log"},"output":"git 읽기 명령만 허용됩니다 (받은 명령: GIT_DIR=x)."}
+{"fn":"parseCommand","input":{"cmd":"git log 한글"},"output":{"segments":[{"argv":["git","log","한글"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log 한글"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git log \"😀\""},"output":{"segments":[{"argv":["git","log","😀"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log \"😀\""},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git show 😀:a.ts"},"output":{"segments":[{"argv":["git","show","😀:a.ts"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git show 😀:a.ts"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git log ü/../x"},"output":{"segments":[{"argv":["git","log","ü/../x"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log ü/../x"},"output":"체크아웃 밖 경로는 읽을 수 없습니다: ü/../x"}
+{"fn":"parseCommand","input":{"cmd":"git log 'é'"},"output":{"segments":[{"argv":["git","log","é"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log 'é'"},"output":null}
+{"fn":"parseCommand","input":{"cmd":"git log --author=김"},"output":{"segments":[{"argv":["git","log","--author=김"],"after":"start"}]}}
+{"fn":"reviewBashProblem","input":{"cmd":"git log --author=김"},"output":null}

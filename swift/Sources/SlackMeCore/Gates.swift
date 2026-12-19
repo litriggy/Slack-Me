@@ -1,0 +1,107 @@
+// scope.ts and route.ts: the two cheap, tool-less model runs before an answer, side by side (Core.respond runs them
+// in parallel). The scope gate decides from the question alone and fails CLOSED (off_topic); the router decides how
+// much thinking the answer needs and writes the "on it" line, and fails to deep with no line.
+import SlackMeKit
+
+/// scope.ts ScopeVerdict.
+public enum ScopeVerdict: String, Sendable, CaseIterable {
+  case inScope = "in_scope"
+  case personal
+  case offTopic = "off_topic"
+}
+
+public enum Scope {
+  /// classifyScope's default model (Core passes none).
+  public static let model = "haiku"
+
+  private static let personalWord = JSRegex(#"\bpersonal\b"#)
+  private static let offTopicWord = JSRegex(#"\boff_topic\b"#)
+  private static let inScopeStart = JSRegex(#"^in_scope\b"#)
+
+  /// parseVerdict: anything unclear is off_topic (fail closed); "personal" anywhere wins.
+  public static func parseVerdict(_ raw: String) -> ScopeVerdict {
+    let t = jsToLowerCase(jsTrim(raw))
+    if personalWord.test(t) { return .personal }
+    if offTopicWord.test(t) { return .offTopic }
+    if inScopeStart.test(t) || jsStrictEquals(t, "in_scope") { return .inScope }
+    return .offTopic
+  }
+
+  /// The user prompt: the thread's last 8,000 UTF-16 units.
+  public static func userPrompt(_ convo: String) -> String {
+    "<slack_thread>\n\(jsSlice(convo, -8000))\n</slack_thread>\nClassify the latest message."
+  }
+
+  /// SCOPE_SYSTEM_PROMPT (the rendered scope template) with {APPROVER} filled in (JS replaceAll: `$` patterns apply).
+  public static func system(rendered: String, approverName: String) -> String { jsReplaceAll(rendered, "{APPROVER}", approverName) }
+
+  /// classifyScope: one tool-less run, 60 s. A failure is logged and reads as off_topic.
+  public static func classify(
+    convo: String, approverName: String, renderedSystem: String, model: String = Scope.model, engine: any QuickEngine,
+    log: CoreLog
+  ) async -> ScopeVerdict {
+    do {
+      let r = try await engine.run(QuickRequest(prompt: userPrompt(convo), system: system(rendered: renderedSystem, approverName: approverName), model: model, timeoutSec: 60))
+      return parseVerdict(r.text)
+    } catch {
+      // Fail closed, but loudly: an auth/CLI failure must not look like a stream of off-topic verdicts.
+      log.write("scope", "분류 실패 → off_topic 처리: \(jsSlice(jsMessage(error), 0, 200))")
+      return .offTopic
+    }
+  }
+}
+
+/// route.ts Route: how much thinking the latest message needs, and the "on it" line.
+public struct Route: Sendable, Equatable {
+  public enum Kind: String, Sendable { case quick, deep }
+  public var route: Kind
+  public var ack: String
+  public init(route: Kind, ack: String) {
+    self.route = route
+    self.ack = ack
+  }
+  public static let fallback = Route(route: .deep, ack: "")
+  public var json: JSONValue { ["route": .string(route.rawValue), "ack": .string(ack)] }
+}
+
+public enum Router {
+  private static let spaces = JSRegex(#"\s+"#, "g")
+
+  /// parseRoute: the JSON object between the first "{" and the last "}"; anything else is deep with no line.
+  public static func parse(_ raw: String) -> Route {
+    let a = jsIndexOf(raw, "{")
+    let b = jsLastIndexOf(raw, "}")
+    guard let o = try? JSONParser.parse(jsSlice(raw, a, b + 1)) else { return .fallback }
+    let ackValue: JSONValue? = if case .null? = o["ack"] { nil } else { o["ack"] }
+    let ack = jsSlice(jsTrim(spaces.replace(ackValue.map { jsToString($0) } ?? "", with: " ")), 0, 120)
+    return Route(route: o["route"] == .string("quick") ? .quick : .deep, ack: ack)
+  }
+
+  /// The user prompt: the thread's last 6,000 UTF-16 units.
+  public static func userPrompt(_ convo: String) -> String {
+    "<slack_thread>\n\(jsSlice(convo, -6000))\n</slack_thread>\nRoute the latest message."
+  }
+
+  /// ROUTE_SYSTEM with {OWNER} filled in.
+  public static func system(rendered: String, ownerName: String) -> String { jsReplaceAll(rendered, "{OWNER}", ownerName) }
+
+  /// routeQuestion: one tool-less run, 60 s, with answer.routerModel. A failure is logged and reads as deep, no line.
+  public static func route(convo: String, ownerName: String, renderedSystem: String, model: String, engine: any QuickEngine, log: CoreLog) async -> Route {
+    do {
+      let r = try await engine.run(QuickRequest(prompt: userPrompt(convo), system: system(rendered: renderedSystem, ownerName: ownerName), model: model, timeoutSec: 60))
+      return parse(r.text)
+    } catch {
+      log.write("route", "분류 실패 → deep: \(jsSlice(jsMessage(error), 0, 160))")
+      return .fallback
+    }
+  }
+}
+
+/// Where the core's log lines go: `Log.write` (state.ts log) by default; tests capture them per instance (Log.redirect
+/// is process-wide).
+public struct CoreLog: Sendable {
+  public let sink: @Sendable (_ scope: String, _ parts: [String]) -> Void
+  public init(_ sink: @escaping @Sendable (_ scope: String, _ parts: [String]) -> Void) { self.sink = sink }
+  public static let standard = CoreLog { Log.write($0, $1) }
+  public func write(_ scope: String, _ parts: String...) { sink(scope, parts) }
+}

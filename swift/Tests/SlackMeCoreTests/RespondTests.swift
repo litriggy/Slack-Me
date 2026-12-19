@@ -1,0 +1,249 @@
+// Agent C: Core.respond end to end over fakes (no TS test covers respond; core.ts is the reference).
+import Foundation
+import SlackMeCore
+import SlackMeTesting
+import Testing
+
+private func line(_ user: String, _ text: String, _ ts: String, bot: Bool = false) -> ThreadLine { ThreadLine(user: user, text: text, ts: ts, isBot: bot) }
+
+@BotActor
+private func ask(
+  _ core: Core, reason: TriggerReason = .mention, requester: String = "U0FAKECOLL1", text: String = "<@U0FAKEOWNER> staging 주소가 뭐예요?",
+  ts: String = "1700000100.000100", thread: [ThreadLine]? = nil, ack: (@BotActor @Sendable (String) async throws -> Void)? = nil,
+  ownerAnswered: Bool = false
+) async throws -> RespondResult {
+  try await core.respond(
+    RespondInput(
+      channel: "C0FAKECHAN1", threadTs: ts, messageTs: ts, requester: requester, reason: reason, thread: thread ?? [line("colleague-FAKE", text, ts)], ack: ack,
+      ownerAnswered: ownerAnswered))
+}
+
+/// Records the ack texts in order with the answer run.
+private final class Order: @unchecked Sendable {
+  private let lock = NSLock()
+  private var items: [String] = []
+  func add(_ s: String) { lock.withLock { items.append(s) } }
+  var all: [String] { lock.withLock { items } }
+}
+
+@Suite("Core.respond")
+@BotActor
+struct RespondTests {
+  @Test("in scope, quick: the quick model answers with the pack's tools, the reply is styled and posted")
+  func quickAnswer() async throws {
+    let root = try TempDataRoot()
+    defer { root.remove() }
+    let llm = FakeLLM()
+    llm.gates()
+    llm.onAnswer { _ in ModelOutput(text: "<reply>**넵** staging은 `https://staging.example.com` 이에요\n근거: docs\n기준: repo@abc</reply>", costUsd: 0.0125) }
+    let knowledge = FakeKnowledgeService()
+    knowledge.samples = ["넵넵", "오후에 볼게요"]
+    let logs = LogLines()
+    let core = try makeCore(root, llm: llm, knowledge: knowledge, log: logs.log)
+    let cfg = try root.config()
+    let r = try await ask(core)
+    #expect(r.status == .posted)
+    #expect(r.posts == [OutPost(text: "넵 staging은 `https://staging.example.com` 이에요")])
+    #expect(r.route == "quick")
+    #expect(r.model == cfg.answer.quickModel)
+    #expect(r.costUsd == 0.0125)
+    let req = try #require(llm.answerRequests.first)
+    #expect(req.model == cfg.answer.quickModel && req.effort == cfg.answer.quickEffort && req.timeoutSec == cfg.answer.timeoutSec && req.packTools)
+    #expect(req.system == (try fixturePrompts(root)).answerSystem)
+    #expect(jsIncludes(req.prompt, "Trigger: mention") && jsIncludes(req.prompt, "You are Alex (\"the owner\")"))
+    #expect(jsIncludes(req.prompt, "- repos/example-repo: example-org/example-repo@main 1a2b3c4 (2026-01-14)"))
+    #expect(jsIncludes(req.prompt, "<owner_voice_samples>") && jsIncludes(req.prompt, "- 오후에 볼게요"))
+    #expect(logs.contains("[answer] 1700000100.000100 quick(\(cfg.answer.quickModel)) cost=$0.013"), "\(logs.lines)")
+    // the two gates ran tool-less with their own prompts, 60 s; the scope gate on haiku, the router on routerModel
+    let quick = llm.quickRequests
+    #expect(quick.count == 2)
+    let scope = try #require(quick.first { jsIncludes($0.prompt, "Classify the latest message.") })
+    #expect(scope.model == "haiku" && scope.timeoutSec == 60)
+    #expect(scope.prompt == "<slack_thread>\ncolleague-FAKE: <@U0FAKEOWNER> staging 주소가 뭐예요?\n</slack_thread>\nClassify the latest message.")
+    #expect(!jsIncludes(scope.system, "{APPROVER}") && jsIncludes(scope.system, "\"Alex\""))
+    let route = try #require(quick.first { jsIncludes($0.prompt, "Route the latest message.") })
+    #expect(route.model == cfg.answer.routerModel)
+    #expect(!jsIncludes(route.system, "{OWNER}") && jsIncludes(route.system, "Alex's bot"))
+  }
+
+  @Test("out of scope: refused for an explicit call, silent for passive triggers; personal gets its own refusal")
+  func scopeGate() async throws {
+    let root = try TempDataRoot()
+    defer { root.remove() }
+    let prompts = try fixturePrompts(root)
+    let llm = FakeLLM()
+    llm.gates(scope: "off_topic")
+    let core = try makeCore(root, llm: llm)
+    let refused = try await ask(core)
+    #expect(refused == RespondResult(status: .refused, posts: [OutPost(text: prompts.refusalOffTopic)], note: "off_topic"))
+    let silent = try await ask(core, reason: .question, ts: "1700000200.000100")
+    #expect(silent == RespondResult(status: .skipped, note: "off_topic"))
+    llm.gates(scope: "personal")
+    let personal = try await ask(core, ts: "1700000300.000100")
+    #expect(personal.posts == [OutPost(text: prompts.refusalPersonal)] && personal.note == "personal")
+    #expect(llm.answerRequests.isEmpty, "the answer model never ran")
+  }
+
+  @Test("a scope failure fails closed (off_topic), a router failure means deep with no line")
+  func gateFailures() async throws {
+    let root = try TempDataRoot()
+    defer { root.remove() }
+    let logs = LogLines()
+    let llm = FakeLLM()
+    llm.onQuick { _ in throw BotError("claude 실행 실패: spawn claude ENOENT") }
+    let core = try makeCore(root, llm: llm, log: logs.log)
+    let r = try await ask(core)
+    #expect(r.status == .refused && r.note == "off_topic")
+    #expect(logs.contains("[scope] 분류 실패 → off_topic 처리: claude 실행 실패: spawn claude ENOENT"))
+    #expect(logs.contains("[route] 분류 실패 → deep: claude 실행 실패: spawn claude ENOENT"))
+  }
+
+  @Test("duplicate deliveries and messages the owner already answered are not answered")
+  func duplicateAndOwnerAnswered() async throws {
+    let root = try TempDataRoot()
+    defer { root.remove() }
+    let llm = FakeLLM()
+    llm.gates()
+    llm.onAnswer { _ in ModelOutput(text: "<reply>넵</reply>") }
+    let core = try makeCore(root, llm: llm)
+    #expect(try await ask(core).status == .posted)
+    #expect(try await ask(core).status == .duplicate)
+    let owner = try await ask(core, ts: "1700000500.000100", ownerAnswered: true)
+    #expect(owner == RespondResult(status: .skipped, note: "owner-answered"))
+    #expect(llm.answerRequests.count == 1)
+  }
+
+  @Test("deep: the strongest model with deep effort; the 'on it' line goes out first and lands before the answer")
+  func deepWithAck() async throws {
+    let root = try TempDataRoot()
+    defer { root.remove() }
+    let cfg = try root.config()
+    let order = Order()
+    let llm = FakeLLM()
+    llm.gates(route: #"{"route":"deep","ack":"넵 *확인* 해볼게요"}"#)
+    llm.onAnswer { _ in
+      order.add("answer")
+      return ModelOutput(text: "<reply>정리했어요</reply>")
+    }
+    let core = try makeCore(root, llm: llm)
+    let r = try await ask(core, ack: { text in
+      try await Task.sleep(for: .milliseconds(20))
+      order.add("ack:\(text)")
+    })
+    #expect(r.status == .posted && r.route == "deep" && r.model == cfg.answer.model)
+    #expect(llm.answerRequests.first?.effort == cfg.answer.deepEffort)
+    #expect(order.all == ["ack:넵 **확인** 해볼게요", "answer"] || order.all == ["answer", "ack:넵 **확인** 해볼게요"], "\(order.all)")
+    #expect(order.all.contains("ack:넵 **확인** 해볼게요"), "the ack text goes through out() (markdown)")
+    // a passive "thread" trigger never gets the line; an empty ack falls back to "넵 확인해볼게요"
+    llm.gates(route: #"{"route":"deep","ack":""}"#)
+    let none = Order()
+    _ = try await ask(core, reason: .thread, ts: "1700000600.000100", ack: { none.add($0) })
+    #expect(none.all.isEmpty)
+    _ = try await ask(core, ts: "1700000700.000100", ack: { none.add($0) })
+    #expect(none.all == ["넵 확인해볼게요"])
+  }
+
+  @Test("an answer run that fails: the error text for explicit calls, silence for passive ones")
+  func answerFailure() async throws {
+    let root = try TempDataRoot()
+    defer { root.remove() }
+    let llm = FakeLLM()
+    llm.gates()
+    llm.onAnswer { _ in throw BotError("claude 실패 (1)") }
+    let core = try makeCore(root, llm: llm)
+    #expect(try await ask(core) == RespondResult(status: .error, posts: [OutPost(text: AnswerText.error)]))
+    #expect(try await ask(core, reason: .dm, ts: "1700000800.000100") == RespondResult(status: .error))
+  }
+
+  @Test("skip, private terms, and the reply body (old footers dropped; mrkdwn for the mrkdwn format)")
+  func gatesAfterAnswer() async throws {
+    let root = try TempDataRoot()
+    defer { root.remove() }
+    let prompts = try fixturePrompts(root)
+    let llm = FakeLLM()
+    llm.gates()
+    llm.onAnswer { _ in ModelOutput(text: "<skip/>", costUsd: 0.5) }
+    let core = try makeCore(root, llm: llm, env: ["PRIVATE_TERMS": "zzsecretprojectzz, ab"])
+    #expect(try await ask(core) == RespondResult(status: .skipped, costUsd: 0.5))
+    llm.onAnswer { _ in ModelOutput(text: "<reply>그건 ZZSecretProjectZZ 얘기네요</reply>") }
+    let blocked = try await ask(core, ts: "1700000900.000100")
+    #expect(blocked == RespondResult(status: .refused, posts: [OutPost(text: prompts.refusalPersonal)], note: "private-term"))
+    // the mrkdwn format (not used by either Swift transport) converts markdown for Slack
+    let mrkdwn = try makeCore(root, llm: llm, format: .mrkdwn)
+    llm.onAnswer { _ in ModelOutput(text: "<reply>## 제목\n**굵게** [링크](https://example.com)\n_기준: repo@abc_</reply>") }
+    let r = try await ask(mrkdwn, ts: "1700001000.000100")
+    #expect(r.posts == [OutPost(text: "*제목*\n굵게 <https://example.com|링크>")])
+  }
+
+  @Test("a PR review request is handed off; declined (or no handler) says why instead of the reply")
+  func reviewHandOff() async throws {
+    let root = try TempDataRoot()
+    defer { root.remove() }
+    let llm = FakeLLM()
+    llm.gates()
+    llm.onAnswer { _ in
+      ModelOutput(text: #"<reply>넵 리뷰 시작할게요</reply><action>{"type":"pr_review","repo":"example-org/example-repo","number":7,"rerun":true}</action>"#)
+    }
+    let core = try makeCore(root, llm: llm)
+    let text = "<@U0FAKEOWNER|Alex> <https://github.com/example-org/example-repo/pull/7|pull/7> 다시 돌려"
+    let none = try await ask(core, text: text)
+    #expect(none.posts == [OutPost(text: "PR 리뷰는 지금 이 경로로는 못 해요")] && none.note == "review-declined" && none.route == nil)
+    var seen: [ReviewRequest] = []
+    core.onReviewRequest = { req in
+      seen.append(req)
+      return .ok
+    }
+    let ok = try await ask(core, text: text, ts: "1700001100.000100")
+    #expect(ok.status == .posted && ok.posts == [OutPost(text: "넵 리뷰 시작할게요")])
+    #expect(
+      seen == [
+        ReviewRequest(
+          repo: "example-org/example-repo", number: 7, requester: "U0FAKECOLL1", channel: "C0FAKECHAN1", threadTs: "1700001100.000100",
+          request: "<https://github.com/example-org/example-repo/pull/7|pull/7> 다시 돌려", force: true)
+      ])
+    core.onReviewRequest = { _ in .declined("이 레포는 리뷰 대상이 아니에요.") }
+    let declined = try await ask(core, text: text, ts: "1700001200.000100")
+    #expect(declined.posts == [OutPost(text: "이 레포는 리뷰 대상이 아니에요")])
+  }
+
+  @Test("pack actions after the reply: one post each, in order; types no pack handles are never proposed")
+  func actionsAfterReply() async throws {
+    let root = try TempDataRoot()
+    defer { root.remove() }
+    let llm = FakeLLM()
+    llm.gates()
+    llm.onAnswer { _ in
+      ModelOutput(text: #"<reply>넵 보낼게요</reply><action>{"type":"fake_ping","n":1}</action><action>{"type":"fake_ping","n":2}</action>"#)
+    }
+    let core = try makeCore(root, llm: llm, pack: FakePack(), ids: IdSequence())
+    let r = try await ask(core)
+    #expect(r.posts.map(\.text) == ["넵 보낼게요", "please approve #a0000001 (preflight ok for 1) from <@U0FAKECOLL1>", "please approve #a0000002 (preflight ok for 2) from <@U0FAKECOLL1>"])
+    #expect(r.posts.map(\.approvalId) == [nil, "a0000001", "a0000002"])
+    // a pack that is down: logged, "`#-` 실행 못 했어요", and no half-made approval stays pending
+    let down = try makeCore(root, llm: llm, pack: ThrowingPack(), ids: IdSequence(prefix: "d"))
+    let r2 = try await ask(down, ts: "1700001300.000100")
+    #expect(r2.posts.map(\.text) == ["넵 보낼게요", "`#-` 실행 못 했어요", "`#-` 실행 못 했어요"])
+    #expect(down.approvals.get("d0000001")?.status == .failed)
+  }
+}
+
+/// A pack whose host dies after the approval is created (approvalRequest throws).
+private final class ThrowingPack: Pack, Sendable {
+  private let base = FakePack()
+  var info: PackDescription { base.info }
+  var actionTypes: [String] { base.actionTypes }
+  func health() async throws -> PackHealth { PackHealth() }
+  func parseAction(_ obj: JSObject) async throws -> ParseActionResult { try await base.parseAction(obj) }
+  func describeAction(_ a: ActionRecord) async throws -> String? { try await base.describeAction(a) }
+  func actionAmount(_ a: ActionRecord) async throws -> String? { try await base.actionAmount(a) }
+  func actionKey(_ a: JSONValue) async throws -> String? { try await base.actionKey(a) }
+  func policy(_ a: ActionRecord, spentToday: String) async throws -> [String] { [] }
+  func notReady(_ a: ActionRecord) async throws -> String? { nil }
+  func preflight(_ a: ActionRecord) async throws -> String { "ok" }
+  func autoExecute(_ a: ActionRecord) async throws -> Bool { false }
+  func approvalRequest(_ r: ApprovalRequestInput) async throws -> String { throw BotError("pack host exited") }
+  func alreadyDone(id: String, result: String?) async throws -> String { "already" }
+  func execute(_ a: ActionRecord, id: String, dryRun: Bool, spentToday: String) async throws -> ActionRun {
+    throw PackExecuteInterrupted(reason: "host exited")
+  }
+}

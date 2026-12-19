@@ -1,5 +1,6 @@
 // 문서: the bot's rules and knowledge as plain-text files, edited in place. The app READS files itself but never writes
-// one: every save goes through the bot's own scripts/app-save.ts (BotScript), which checks that the file did not change
+// one: every save goes through the bot's own save tool (BotScript: scripts/app-save.ts, or slackme-save for the Swift
+// bot — the same protocol), which checks that the file did not change
 // since it was opened, refuses read-only files, blocks private terms and secrets in what the answering model can read,
 // backs up the previous version to state/edits/ and writes atomically.
 
@@ -10,14 +11,13 @@ import SwiftUI
 // MARK: - The bot's save script
 
 enum BotScript {
-  /// Runs `node --import tsx scripts/app-save.ts` in the code root with the bot's node, PATH and data root (the same as
-  /// the bot's, AppPaths.command), sends `request` on stdin and hands back its one-line JSON reply on the main thread.
+  /// Runs the bot's save tool in the code root with the bot's environment (AppPaths.saveCommand: `node --import tsx
+  /// scripts/app-save.ts`, or slackme-save beside slackme-bot), sends `request` on stdin and hands back its one-line JSON
+  /// reply on the main thread.
   static func run(_ request: [String: Any], _ done: @escaping @MainActor ([String: Any]) -> Void) {
     func fail(_ why: String) { DispatchQueue.main.async { MainActor.assumeIsolated { done(["ok": false, "error": why]) } } }
-    guard let c = AppPaths.command("scripts/app-save.ts") else {
-      return fail(
-        AppPaths.codeRoot == nil ? "봇 코드를 찾지 못했어요 · 앱을 다시 받아 주세요"
-          : AppPaths.mode == .bundled ? "앱 안의 node를 찾지 못했어요 · 앱을 다시 받아 주세요" : "node를 찾지 못했어요 (config/bot-launch.json)")
+    guard let c = AppPaths.saveCommand() else {
+      return fail(SwiftBot.missing(engine: AppPaths.engine, mode: AppPaths.mode, codeRoot: AppPaths.codeRoot, save: true))
     }
     guard let body = try? JSONSerialization.data(withJSONObject: request) else { return fail("요청을 만들지 못했어요") }
     let p = Process()
@@ -99,16 +99,20 @@ struct DocFile: Identifiable, Equatable {
   /// configURL: SLACKME_TEST_CONFIG points fixtures and snapshots at another file.
   static var all: [DocFile] {
     let profile = (AppConfig.value(["knowledge", "ownerProfileFiles"]) as? [Any])?.compactMap { $0 as? String }
-    return list(data: AppPaths.dataRoot, profileFiles: profile, home: AppPaths.home, config: configURL.path)
+    return list(
+      data: AppPaths.dataRoot, profileFiles: profile, home: AppPaths.home, config: configURL.path,
+      sessionsAudience: AppConfig.string(["sessionMemory", "audience"]))
   }
 
   /// Pure (--selftest pins it). app-save.ts finds a profile file by its NAME in ownerProfileFiles, so each name is listed
   /// once; owner-preferences.md is always 내 선호, and the first other one is the style-and-decisions source.
-  static func list(data: String, profileFiles: [String]?, home: String, config: String) -> [DocFile] {
+  /// `sessionsAudience` "owner": the session records stay in the state folder (app-only), else knowledge/ (plan §11.F).
+  /// WIRE(wave2): the owner-only path is agent D's (state/session-memory/owner-sessions.md assumed here).
+  static func list(data: String, profileFiles: [String]?, home: String, config: String, sessionsAudience: String? = nil) -> [DocFile] {
     func expand(_ p: String) -> String { p == "~" ? home : p.hasPrefix("~/") ? home + p.dropFirst() : p }
     func name(_ p: String) -> String { (p as NSString).lastPathComponent }
     let profile = (profileFiles ?? []).map(expand)
-    let synced = "봇이 15분 안에 지식 폴더로 옮기면 반영"
+    let synced = "봇이 15분 안에 답변 자료로 옮기면 반영"
     let prefs = profile.first { name($0) == "owner-preferences.md" } ?? data + "/profile/owner-preferences.md"
     var seen: Set<String> = ["owner-preferences.md"]
     let others = profile.filter { seen.insert(name($0)).inserted }.enumerated().map { i, p in
@@ -130,6 +134,10 @@ struct DocFile: Identifiable, Equatable {
       DocFile(id: "voice", title: "말투 요약", path: k + "/owner-voice.md", group: "봇이 쓰는 문서", access: .readOnly("봇이 기억을 정리할 때마다 새로 만들어요"), applies: ""),
       DocFile(id: "learned", title: "배운 것", path: k + "/owner-learned.md", group: "봇이 쓰는 문서", access: .readOnly("봇이 기억을 정리할 때마다 새로 만들어요"), applies: ""),
       DocFile(id: "reviews", title: "리뷰 기록", path: k + "/reviews.md", group: "봇이 쓰는 문서", access: .readOnly("리뷰가 끝날 때마다 봇이 새로 만들어요"), applies: ""),
+      DocFile(
+        id: "sessions", title: "작업 기록",
+        path: sessionsAudience == "owner" ? data + "/state/session-memory/owner-sessions.md" : k + "/owner-sessions.md", group: "봇이 쓰는 문서",
+        access: .readOnly("봇이 내 작업 세션을 정리할 때마다 새로 만들어요 (설정 › 작업 기록)"), applies: ""),
       DocFile(id: "config", title: "설정 원본 (JSON)", path: config, group: "설정", access: .edit, applies: "채널 설정 등 일부는 바로, 나머지는 봇이 쉴 때 다시 시작하며 반영"),
     ]
   }
@@ -140,6 +148,9 @@ struct DocFile: Identifiable, Equatable {
 
 @MainActor
 final class DocsModel: ObservableObject {
+  /// What the page shows: the open file in the editor, or 자료 (imported documents, Imports.swift).
+  enum Pane { case file, imports }
+  @Published private(set) var pane = Pane.file
   @Published private(set) var file = DocFile.all[0]
   /// The editor buffer, and the file as it was when opened (dirty = they differ).
   @Published var text = ""
@@ -162,9 +173,19 @@ final class DocsModel: ObservableObject {
 
   /// Opens another file; unsaved changes are asked about first.
   func open(_ id: String) {
+    if pane == .imports && id == file.id { return pane = .file }
     guard id != file.id else { return }
     if dirty && !confirmDiscard() { return }
+    pane = .file
     load(DocFile.find(id))
+  }
+
+  /// 자료: unsaved changes are asked about first, as when opening another file.
+  func openImports() {
+    guard pane != .imports else { return }
+    if dirty && !confirmDiscard() { return }
+    text = loaded
+    pane = .imports
   }
 
   func reload() {
@@ -190,7 +211,7 @@ final class DocsModel: ObservableObject {
   }
 
   func save() {
-    guard dirty, editable, !saving else { return }
+    guard pane == .file, dirty, editable, !saving else { return }
     // Frozen here: the text sent is what counts as saved, whatever is typed while node runs.
     let f = file, sent = text, base = sha
     if f.json {
@@ -355,11 +376,21 @@ struct CodeEditor: NSViewRepresentable {
   }
 }
 
-/// The page: a notice line for shared / read-only / missing files, then the editor filling the card.
+/// The page: a notice line for shared / read-only / missing files, then the editor filling the card; or 자료.
 struct DocsPage: View {
   @Environment(\.palette) var p
   @ObservedObject var d: DocsModel
+  @ObservedObject var m: DashboardModel
+  var snapshot = false
   var body: some View {
+    if d.pane == .imports {
+      ImportsPage(i: m.imports, m: m, snapshot: snapshot)
+    } else {
+      editor
+    }
+  }
+
+  var editor: some View {
     VStack(spacing: 0) {
       if let n = notice {
         HStack(spacing: 8) {
@@ -388,10 +419,13 @@ struct DocsPage: View {
 
 func shortPath(_ path: String) -> String { path.replacingOccurrences(of: NSHomeDirectory(), with: "~") }
 
-/// The section panel for 문서: the files by group; the open one carries a dot while it has unsaved changes.
+/// The section panel for 문서: the files by group; the open one carries a dot while it has unsaved changes. Then 자료.
 struct DocsPanelItems: View {
   @Environment(\.palette) var p
   @ObservedObject var d: DocsModel
+  /// Imported documents, and how many still wait for their summary.
+  var imported = 0
+  var pending = 0
   var body: some View {
     let groups = DocFile.all.reduce(into: [String]()) { if !$0.contains($1.group) { $0.append($1.group) } }
     ForEach(groups, id: \.self) { g in
@@ -399,10 +433,15 @@ struct DocsPanelItems: View {
       ForEach(DocFile.all.filter { $0.group == g }) { f in
         SideItem(
           icon: icon(f), label: f.title, trailing: d.file == f && d.dirty ? "●" : readOnly(f) ? "읽기 전용" : "",
-          trailingColor: d.file == f && d.dirty ? p.fg : nil, selected: d.file == f
+          trailingColor: d.file == f && d.dirty ? p.fg : nil, selected: d.pane == .file && d.file == f
         ) { d.open(f.id) }
       }
     }
+    Text("자료").font(TS.captionMedium).foregroundStyle(p.mutedFg).padding(.horizontal, 12).padding(.top, 10).padding(.bottom, 4)
+    SideItem(
+      icon: "tray.and.arrow.down", label: "설계 문서·회의록", trailing: pending > 0 ? "요약 중 \(pending)" : imported > 0 ? "\(imported)" : "",
+      selected: d.pane == .imports
+    ) { d.openImports() }
   }
   func readOnly(_ f: DocFile) -> Bool { if case .readOnly = f.access { return true } else { return false } }
   func icon(_ f: DocFile) -> String {
@@ -412,11 +451,27 @@ struct DocsPanelItems: View {
   }
 }
 
-/// The header for 문서: file title (dot while unsaved), the last save's outcome, then reload · revert · 저장 (⌘S).
+/// The header for 문서: file title (dot while unsaved), the last save's outcome, then reload · revert · 저장 (⌘S). For
+/// 자료: its title and the ways to add one.
 struct DocsHeader: View {
   @Environment(\.palette) var p
   @ObservedObject var d: DocsModel
+  @ObservedObject var i: ImportsModel
   var body: some View {
+    if d.pane == .imports {
+      HStack(spacing: 8) {
+        Text("설계 문서·회의록").font(TS.bodyMedium).foregroundStyle(p.fg)
+        Spacer()
+        TextButton(text: "파일 넣기", icon: "doc.badge.plus") { i.pick() }.disabled(!i.available || i.reading != nil)
+        TextButton(text: "글 붙여넣기", icon: "doc.on.clipboard") { i.paste() }.disabled(!i.available)
+        TextButton(text: "링크 넣기", icon: "link") { i.addLink() }.disabled(!i.available || i.reading != nil)
+      }
+    } else {
+      fileHeader
+    }
+  }
+
+  var fileHeader: some View {
     HStack(spacing: 8) {
       Text(d.file.title).font(TS.bodyMedium).foregroundStyle(p.fg)
       if d.dirty { Circle().fill(p.fg).frame(width: 6, height: 6).help("저장하지 않은 수정") }

@@ -55,7 +55,7 @@ Output ONLY JSON: {"items":[{"i":0,"flow_ko":["…","…","…"],"fix_ko":"…"}
 `.trim();
 
 /** A usable diagram: 2+ steps, Korean/Latin only (models now and then slip a Chinese character into Korean). */
-export const goodFlow = (steps?: string[]) => !!steps && steps.length >= 2 && !steps.some((s) => /[㐀-鿿豈-﫿]/.test(s));
+export const goodFlow = (steps?: string[]) => !!steps && steps.length >= 2 && !steps.some((s) => /[\u3400-\u9fff\uf900-\ufaff]/.test(s));
 
 /** Older results have no diagram data: add it once (stored back into every job holding that result). */
 async function ensureDiagrams(entries: SiteEntry[]): Promise<void> {

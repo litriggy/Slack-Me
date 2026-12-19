@@ -9,6 +9,7 @@ import Foundation
 // MARK: - Clock and paths (overridable, so fixtures render the same everywhere)
 
 enum Env {
+  #if SLACKME_SELFTEST
   static let vars = ProcessInfo.processInfo.environment
   /// A test override: SLACKME_TEST_<name>. Any such variable makes a test run.
   static func test(_ name: String) -> String? { vars["SLACKME_TEST_" + name] }
@@ -16,6 +17,12 @@ enum Env {
   static func isTestRun(_ env: [String: String] = vars) -> Bool {
     env.keys.contains { $0.hasPrefix("SLACKME_TEST_") }
   }
+  #else
+  /// The app that ships reads no test override (SLACKME_TEST_* are a test build's: mac/viewer/build.sh SELFTEST=1), so
+  /// it is never a test run. The bot is still started without them (botEnvironment).
+  static func test(_ name: String) -> String? { nil }
+  static func isTestRun() -> Bool { false }
+  #endif
   /// SLACKME_TEST_NOW=<ISO 8601> freezes "now" for fixture snapshots and the selftest.
   static let fixedNow: Date? = test("NOW").flatMap { Event.parseDate($0) }
   static var now: Date { fixedNow ?? Date() }
@@ -75,11 +82,10 @@ func allPids() -> [pid_t] {
   return list.prefix(Int(max(got, 0))).filter { $0 > 0 }
 }
 
-/// Bots running on this Mac, any install's: node with src/poll.ts on its command line (the supervisor's isBot test).
+/// Bots running on this Mac, any install's: node with src/poll.ts on its command line, or slackme-bot running (the
+/// supervisor's isBot test).
 func runningBots() -> [pid_t] {
-  allPids().filter { pid in
-    exePath(pid).map { ($0 as NSString).lastPathComponent == "node" } == true && processArgs(pid)?.contains(where: { $0.contains("src/poll.ts") }) == true
-  }
+  allPids().filter { pid in isBotProcess(exe: exePath(pid), args: processArgs(pid)) }
 }
 
 struct Probe {
@@ -105,8 +111,8 @@ struct Probe {
       let up = !Env.assumeDown
       return Probe(pollerPid: pid, pollerAlive: up, watcherAlive: up, signalAuth: up, watcherRead: watcherReadState(), watcherEnabled: enabled)
     }
-    // poll.pid must name a live NODE process: after a crash the pid can be reused by something else.
-    let alive = pid.map { kill($0, 0) == 0 && (exePath($0).map { ($0 as NSString).lastPathComponent == "node" } ?? false) } ?? false
+    // poll.pid must name a live bot process (node or slackme-bot): after a crash the pid can be reused by something else.
+    let alive = pid.map { kill($0, 0) == 0 && isBotExecutable(exePath($0)) } ?? false
     // This install's watcher only: its exact path and data root (isOurWatcher).
     let watcher = !scanWatcher || spec.map { !ourWatchers($0).isEmpty } == true
     return Probe(
@@ -190,6 +196,10 @@ struct Health: Decodable {
   let packTitle: String?
   /// The pack's page title, top-level or in cfg; nil when it gives none (or an empty one).
   var pageTitle: String? { [packTitle, cfg.packTitle].compactMap { $0 }.first { !$0.isEmpty } }
+  /// The Swift bot only: a live post its post gate held back — since when (ms) and the gate's reason; absent once a post
+  /// goes out again (mode stays "live"; the text went to state/shadow.log).
+  struct Withheld: Decodable { let since: Double?; let reason: String? }
+  let withheld: Withheld?
 }
 
 /// Defaults for when health.json is missing (a bot version without it, or not started yet): same as config.ts.
@@ -277,6 +287,14 @@ struct Files {
   var repoFetch: [String: Double] = [:]
   var lastDigestAt: Double?
   var chatDecisionsRunAt: Double?
+  /// state/backends.json (`slackme-bot doctor`; the Swift bot only).
+  var backends: BackendsFile?
+  /// state/session-memory.json (작업 기록; the Swift bot only): counts, times and the warning, never a record's text.
+  var sessionMemory: SessionMemoryState?
+  /// state/hub.json (지식 폴더 pass; the Swift bot only): last run, counts, skips, warnings.
+  var hub: HubState?
+  /// state/docs/<id>/meta.json (문서 › 자료), newest first: titles and states, never a document's text.
+  var docs: [DocEntry] = []
 
   mutating func reload() {
     func load<T: Decodable>(_ name: String, _ type: T.Type) -> T? {
@@ -290,6 +308,10 @@ struct Files {
     if let f = load("repo-fetch.json", [String: Double].self) { repoFetch = f }
     if let p = load("poll.json", PollFile.self) { lastDigestAt = p.lastDigestAt }
     if let c = load("chat-decisions.json", ChatDecisionsFile.self) { chatDecisionsRunAt = c.lastRunAt }
+    if let d = try? Data(contentsOf: stateFile("backends.json")), let b = BackendsFile.parse(d) { backends = b }
+    if let d = try? Data(contentsOf: stateFile("session-memory.json")), let m = SessionMemoryState.parse(d) { sessionMemory = m }
+    if let d = try? Data(contentsOf: stateFile("hub.json")), let h = HubState.parse(d) { hub = h }
+    docs = DocEntry.list(stateDir: stateDir.path)  // listed afresh: a deleted one must go
   }
 }
 

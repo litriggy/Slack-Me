@@ -16,6 +16,9 @@
 //       the bot's data folder: by default the folder this app sits in two levels up (a checkout's own watcher is
 //       <checkout>/mac/<name>.app); a shared app passes it. The config: by default the JSON in <data>/config/ that has a
 //       "trigger" section.
+//   <watcher> --self-test [--data-root <dir>]
+//       a test build only (mac/build.sh SELFTEST=1): the notification parser on made-up lines, PASS or FAIL (also in
+//       the data folder's state/watcher.log). A test build also reads SLACKME_SLACK_LOG, when set, as the only Slack log.
 
 import Foundation
 
@@ -42,13 +45,18 @@ func configPath() -> String? {
         (fm.contents(atPath: p).flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any])?["trigger"] is [String: Any]
     }
 }
-/// Where Slack desktop logs. SLACKME_SLACK_LOG, when set, is the only place looked at; otherwise the App Store build's
-/// container, then the direct download's folder. Only names here: nothing is touched until the tailer starts (the first
-/// look can wait on a privacy prompt).
-let slackLogCandidates: [String] = ProcessInfo.processInfo.environment["SLACKME_SLACK_LOG"].map { [$0] } ?? [
-    home + "/Library/Containers/com.tinyspeck.slackmacgap/Data/Library/Application Support/Slack/logs/default/webapp-console.log",
-    home + "/Library/Application Support/Slack/logs/default/webapp-console.log",
-]
+/// Where Slack desktop logs: the App Store build's container, then the direct download's folder. Only names here: nothing
+/// is touched until the tailer starts (the first look can wait on a privacy prompt). In a test build SLACKME_SLACK_LOG,
+/// when set, is the only place looked at.
+let slackLogCandidates: [String] = {
+    #if SLACKME_SELFTEST
+    if let only = ProcessInfo.processInfo.environment["SLACKME_SLACK_LOG"] { return [only] }
+    #endif
+    return [
+        home + "/Library/Containers/com.tinyspeck.slackmacgap/Data/Library/Application Support/Slack/logs/default/webapp-console.log",
+        home + "/Library/Application Support/Slack/logs/default/webapp-console.log",
+    ]
+}()
 
 func log(_ s: String) {
     let line = "\(ISO8601DateFormatter().string(from: Date())) \(s)\n"
@@ -237,9 +245,10 @@ final class LogTailer {
 
 try? fm.createDirectory(atPath: stateDir, withIntermediateDirectories: true)
 
+#if SLACKME_SELFTEST
 if CommandLine.arguments.contains("--self-test") {
     let p = NotificationParser()
-    // Made-up ids and timestamps in Slack's shapes: this binary ships, and carries no real workspace's ids.
+    // Made-up ids and timestamps in Slack's shapes: no real workspace's ids, here or in a test build.
     let sample = [
         "[12/10/26, 13:35:10:648] info: Store: NEW_NOTIFICATION {",
         "  title: '[REDACTED]',", "  content: '[REDACTED]',", "  authorName: '[REDACTED]',",
@@ -259,6 +268,7 @@ if CommandLine.arguments.contains("--self-test") {
     log("[self-test] \(ok ? "PASS" : "FAIL") got=\(got)")
     exit(ok ? 0 : 1)
 }
+#endif
 
 log("[watcher] 시작 (허용 채널 \(allowPolicy().channels.count)개, DM \(allowPolicy().dms ? "포함" : "제외"))")
 let tailer = LogTailer()

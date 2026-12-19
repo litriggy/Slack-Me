@@ -1,0 +1,16 @@
+{"fn":"classifyError","input":{"name":"ZodError","message":"[\n  {\n    \"origin\": \"string\",\n    \"code\": \"invalid_format\",\n    \"format\": \"regex\",\n    \"pattern\": \"/^\\\\d+\\\\.\\\\d+$/\",\n    \"path\": [\n      \"messages\",\n      0,\n      \"ts\"\n    ],\n    \"message\": \"Invalid string: must match pattern /^\\\\d+\\\\.\\\\d+$/\"\n  }\n]"},"output":"parse"}
+{"fn":"classifyError","input":{"name":"SyntaxError","message":"Bad escaped character in JSON at position 12 (line 1 column 13)"},"output":"parse"}
+{"fn":"classifyError","input":{"name":"Error","message":"JSON 없음"},"output":"parse"}
+{"fn":"classifyError","input":{"name":"Error","message":"claude timed out after 360s"},"output":"timeout"}
+{"fn":"classifyError","input":{"name":"Error","message":"MCP 호출 실패: …"},"output":"mcp"}
+{"fn":"classifyError","input":{"name":"Error","message":"spawn ETIMEDOUT"},"output":"timeout"}
+{"fn":"classifyError","input":{"name":"Error","message":"killed by sigterm"},"output":"timeout"}
+{"fn":"classifyError","input":{"name":"Error","message":"  [x"},"output":"parse"}
+{"fn":"classifyError","input":{"name":"Error","message":"boom"},"output":"other"}
+{"fn":"classifyError","input":{"name":"ZodError","message":"not bracketed"},"output":"parse"}
+{"fn":"classifyError","input":{"name":"Error","message":"prefix MCP 호출 실패"},"output":"other"}
+{"fn":"classifyError","input":{"nonError":"weird"},"output":"other"}
+{"fn":"classifyError","input":{"nonError":"a JSON thing"},"output":"parse"}
+{"fn":"healthCfg","input":{"config":"fixture","poll":null,"chatDecisions":null,"approvalTtlHours":24,"autoApprove":false},"output":{"poll":{"daySec":180,"nightSec":900,"dayMaxSec":300,"dayStartHour":8,"dayEndHour":23},"repoRefreshIntervalSec":900,"repoMaxAgeSec":300,"answerTimeoutSec":300,"knowledgeIntervalSec":1800,"chatDecisionsIntervalMin":null,"reviewApprovalTtlHours":24,"reviewAutoApprove":false,"reviewTimeoutMin":25}}
+{"fn":"healthCfg","input":{"config":"poll+chat","poll":{"daySec":120,"nightSec":600,"dayMaxSec":240,"dayStartHour":9,"dayEndHour":22},"chatDecisions":{"projects":["~/x"],"intervalMin":45,"model":"sonnet"},"approvalTtlHours":24,"autoApprove":false},"output":{"poll":{"daySec":120,"nightSec":600,"dayMaxSec":240,"dayStartHour":9,"dayEndHour":22},"repoRefreshIntervalSec":900,"repoMaxAgeSec":300,"answerTimeoutSec":300,"knowledgeIntervalSec":1800,"chatDecisionsIntervalMin":45,"reviewApprovalTtlHours":24,"reviewAutoApprove":false,"reviewTimeoutMin":25}}
+{"fn":"healthCfg","input":{"config":"chat-empty","poll":null,"chatDecisions":{"projects":[],"intervalMin":45,"model":"sonnet"},"approvalTtlHours":1.5,"autoApprove":true},"output":{"poll":{"daySec":180,"nightSec":900,"dayMaxSec":300,"dayStartHour":8,"dayEndHour":23},"repoRefreshIntervalSec":900,"repoMaxAgeSec":300,"answerTimeoutSec":300,"knowledgeIntervalSec":1800,"chatDecisionsIntervalMin":null,"reviewApprovalTtlHours":1.5,"reviewAutoApprove":true,"reviewTimeoutMin":25}}

@@ -41,7 +41,7 @@ test("trigger: ignores bots, self, approver, edits, DMs, thread replies for ques
   assert.equal(triggerReason(msg({ user: "U0FAKEBOT1", text: `<@${OWNER}>` }), P), null);
   assert.equal(triggerReason(msg({ user: OWNER, text: `<@${OWNER}|Alex> 이거 해 주세요` }), P), "mention", "owner self-mention invokes the bot");
   assert.equal(triggerReason(msg({ user: OWNER, text: "그냥 메모" }), P), null, "owner's ordinary message");
-  assert.equal(triggerReason(msg({ user: OWNER, text: `:robot_face: **[ambient-cs 자동응답]**\n<@${OWNER}> 승인해 주세요` }), P), null, "bot reply never re-triggers");
+  assert.equal(triggerReason(msg({ user: OWNER, text: `:robot_face: **[자동응답]**\n<@${OWNER}> 승인해 주세요` }), P), null, "bot reply never re-triggers");
   assert.equal(triggerReason(msg({ text: `:robot_face: echo <@${OWNER}>` }), P), null, "bot-prefixed text from anyone");
   assert.equal(triggerReason(msg({ user: OWNER, text: "<@U0FAKEBOT1> 알려줘" }), P), "bot-mention");
   assert.equal(triggerReason(msg({ subtype: "message_changed", text: `<@${OWNER}>` }), P), null);
@@ -87,12 +87,12 @@ test("threadReason: untagged replies in the owner's threads", async () => {
 test("bot replies are recognised however the Slack MCP renders them (loop guard)", async () => {
   const { isBotReply } = await import("../src/trigger.ts");
   const { unquote, threadTsFromLink } = await import("../src/mcpfetch.ts");
-  assert.ok(isBotReply(`> :robot_face: *[ambient-cs 자동응답]*\n> :lock: 승인 요청 <@${OWNER}>`), "blockquoted");
-  assert.ok(isBotReply("🤖 *[ambient-cs 자동응답]* 안녕"), "emoji rendered");
+  assert.ok(isBotReply(`> :robot_face: *[자동응답]*\n> :lock: 승인 요청 <@${OWNER}>`), "blockquoted");
+  assert.ok(isBotReply("🤖 *[자동응답]* 안녕"), "emoji rendered");
   assert.ok(isBotReply(":robot_face: x"));
   assert.ok(!isBotReply("링크도 공유해줘봐"));
   // the bot's own approval prompt (owner account, @mentions the owner) must never trigger
-  const prompt = `> :robot_face: *[ambient-cs 자동응답]*\n> :lock: *실행 승인 요청* \`#a1b2c3d4\`\n> <@${OWNER}|Alex> 이 메시지에 :white_check_mark: 를 달면 실행`;
+  const prompt = `> :robot_face: *[자동응답]*\n> :lock: *실행 승인 요청* \`#a1b2c3d4\`\n> <@${OWNER}|Alex> 이 메시지에 :white_check_mark: 를 달면 실행`;
   assert.equal(triggerReason(msg({ user: OWNER, text: prompt, ts: "5.5", threadTs: "1.1" }), P), null);
   assert.equal(unquote("> a\n>\n> b"), "a\n\nb");
   assert.equal(unquote("a\n> b"), "a\n> b", "only undo a full blockquote");

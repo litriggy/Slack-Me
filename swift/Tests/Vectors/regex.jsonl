@@ -1,0 +1,63 @@
+{"fn":"matchAll","input":{"source":"\\w+","flags":"g","subject":"abc 한국어 déjà_9"},"output":[{"index":0,"match":"abc","groups":[],"named":null},{"index":8,"match":"d","groups":[],"named":null},{"index":10,"match":"j","groups":[],"named":null},{"index":12,"match":"_9","groups":[],"named":null}]}
+{"fn":"replace","input":{"source":"\\b0x[0-9a-f]+\\b","flags":"gi","subject":"주소0xabc 그리고 0xDEF끝 x0x1","rep":" "},"output":"주소  그리고  끝 x0x1"}
+{"fn":"test","input":{"source":"\\bpersonal\\b","flags":"","subject":"personal_x"},"output":false}
+{"fn":"test","input":{"source":"\\bpersonal\\b","flags":"","subject":"personal입니다"},"output":true}
+{"fn":"test","input":{"source":"\\bpersonal\\b","flags":"","subject":"impersonal"},"output":false}
+{"fn":"matchAll","input":{"source":"\\d+","flags":"g","subject":"12 ١٢ 34"},"output":[{"index":0,"match":"12","groups":[],"named":null},{"index":6,"match":"34","groups":[],"named":null}]}
+{"fn":"replace","input":{"source":"\\s+","flags":"g","subject":"a\u000bb﻿cd e","rep":"_"},"output":"a_b_cd_e"}
+{"fn":"matchAll","input":{"source":"\\S+","flags":"g","subject":"a\u000bb﻿cd"},"output":[{"index":0,"match":"a","groups":[],"named":null},{"index":2,"match":"b","groups":[],"named":null},{"index":4,"match":"cd","groups":[],"named":null}]}
+{"fn":"matchAll","input":{"source":"\\B..\\B","flags":"g","subject":"abcdef gh"},"output":[{"index":1,"match":"bc","groups":[],"named":null},{"index":3,"match":"de","groups":[],"named":null}]}
+{"fn":"test","input":{"source":"^.+$","flags":"","subject":"ab\u000bc\fd"},"output":true}
+{"fn":"test","input":{"source":"a.b","flags":"","subject":"a\nb"},"output":false}
+{"fn":"test","input":{"source":"a.b","flags":"s","subject":"a\nb"},"output":true}
+{"fn":"replace","input":{"source":"^x","flags":"gm","subject":"x\nx\rx xx","rep":"Y"},"output":"Y\nY\rY Yx"}
+{"fn":"replace","input":{"source":"x$","flags":"gm","subject":"x\nx\rx xx","rep":"Y"},"output":"Y\nY\rY xY"}
+{"fn":"test","input":{"source":"x$","flags":"","subject":"x\n"},"output":false}
+{"fn":"test","input":{"source":"^\\s*$","flags":"","subject":""},"output":true}
+{"fn":"replace","input":{"source":"^#{1,6}\\s+(.+)$","flags":"gm","subject":"# 제목\n본문\n### 작은 제목  \n","rep":"*$1*"},"output":"*제목*\n본문\n*작은 제목  *\n"}
+{"fn":"matchAll","input":{"source":"[^]","flags":"g","subject":"a\nb"},"output":[{"index":0,"match":"a","groups":[],"named":null},{"index":1,"match":"\n","groups":[],"named":null},{"index":2,"match":"b","groups":[],"named":null}]}
+{"fn":"test","input":{"source":"[]","flags":"","subject":"abc"},"output":false}
+{"fn":"matchAll","input":{"source":"[\\w-.]+","flags":"g","subject":"a-b.c d_e"},"output":[{"index":0,"match":"a-b.c","groups":[],"named":null},{"index":6,"match":"d_e","groups":[],"named":null}]}
+{"fn":"exec","input":{"source":"[\\s\\S]*?x","flags":"","subject":"ab\ncx"},"output":{"index":0,"match":"ab\ncx","groups":[],"named":null}}
+{"fn":"matchAll","input":{"source":"[:a-z0-9_+'-]+","flags":"g","subject":"a:b+c'd-e"},"output":[{"index":0,"match":"a:b+c'd-e","groups":[],"named":null}]}
+{"fn":"matchAll","input":{"source":"[\\[\\]{}&&--]","flags":"g","subject":"a[b]c{d}e&f-g"},"output":[{"index":1,"match":"[","groups":[],"named":null},{"index":3,"match":"]","groups":[],"named":null},{"index":5,"match":"{","groups":[],"named":null},{"index":7,"match":"}","groups":[],"named":null},{"index":9,"match":"&","groups":[],"named":null},{"index":11,"match":"-","groups":[],"named":null}]}
+{"fn":"matchAll","input":{"source":"[^\\s>]","flags":"g","subject":" > a"},"output":[{"index":3,"match":"a","groups":[],"named":null}]}
+{"fn":"test","input":{"source":"[㐀-鿿豈-﫿]","flags":"","subject":"한국어"},"output":false}
+{"fn":"test","input":{"source":"[㐀-鿿豈-﫿]","flags":"","subject":"中文"},"output":true}
+{"fn":"test","input":{"source":"[㐀-鿿豈-﫿]","flags":"","subject":"欄"},"output":true}
+{"fn":"test","input":{"source":"[㐀-鿿豈-﫿]","flags":"","subject":"豈"},"output":true}
+{"fn":"test","input":{"source":"[㐀-鿿豈-﫿]","flags":"","subject":"abc"},"output":false}
+{"fn":"test","input":{"source":"[\\u3400-\\u9fff\\uf900-\\ufaff]","flags":"","subject":"한국어"},"output":false}
+{"fn":"test","input":{"source":"[\\u3400-\\u9fff\\uf900-\\ufaff]","flags":"","subject":"中文"},"output":true}
+{"fn":"test","input":{"source":"[\\u3400-\\u9fff\\uf900-\\ufaff]","flags":"","subject":"欄"},"output":true}
+{"fn":"test","input":{"source":"[\\u3400-\\u9fff\\uf900-\\ufaff]","flags":"","subject":"豈"},"output":true}
+{"fn":"test","input":{"source":"[\\u3400-\\u9fff\\uf900-\\ufaff]","flags":"","subject":"abc"},"output":false}
+{"fn":"replace","input":{"source":"[^\\p{L}\\p{N}]+","flags":"gu","subject":"#7 봤는데 이슈 <https://x|PR> 3개 :ok: é ١٢","rep":""},"output":"7봤는데이슈httpsxPR3개oké١٢"}
+{"fn":"test","input":{"source":"\\p{L}","flags":"","subject":"p{L}"},"output":true}
+{"fn":"replace","input":{"source":"^[\\s>]*(:robot_face:|🤖)\\s*","flags":"u","subject":"> 🤖 넵","rep":""},"output":"넵"}
+{"fn":"replace","input":{"source":"<(?:https?|mailto):[^|>]*\\|([^>]*)>","flags":"g","subject":"<https://e.com/a|링크> <mailto:x@y.z|메일> <https://plain>","rep":"$1"},"output":"링크 메일 <https://plain>"}
+{"fn":"replace","input":{"source":"<[@#!][^>]*>","flags":"g","subject":"<@U0FAKE1|kim> <#C0FAKE|chan> <!here>","rep":" "},"output":"     "}
+{"fn":"exec","input":{"source":"(['\"`])([\\s\\S]*)\\1","flags":"","subject":"'abc'"},"output":{"index":0,"match":"'abc'","groups":["'","abc"],"named":null}}
+{"fn":"exec","input":{"source":"(?<year>\\d{4})-(?<month>\\d{2})","flags":"","subject":"on 2026-01 ok"},"output":{"index":3,"match":"2026-01","groups":["2026","01"],"named":{"year":"2026","month":"01"}}}
+{"fn":"replace","input":{"source":"(?<year>\\d{4})-(?<month>\\d{2})","flags":"g","subject":"2026-01 2025-12","rep":"$<month>/$<year> [$&] $2$1 $$ $9 $<nope>"},"output":"01/2026 [2026-01] 012026 $ $9  12/2025 [2025-12] 122025 $ $9 "}
+{"fn":"matchAll","input":{"source":"(a)|(b)","flags":"g","subject":"ab"},"output":[{"index":0,"match":"a","groups":["a",null],"named":null},{"index":1,"match":"b","groups":[null,"b"],"named":null}]}
+{"fn":"replace","input":{"source":"\\*\\*(.+?)\\*\\*","flags":"g","subject":"**굵게** 보통 **또**","rep":"$1"},"output":"굵게 보통 또"}
+{"fn":"replace","input":{"source":"!{2,}","flags":"g","subject":"와!!! 네!!","rep":"!"},"output":"와! 네!"}
+{"fn":"replace","input":{"source":"\\n{3,}","flags":"g","subject":"a\n\n\n\nb","rep":"\n\n"},"output":"a\n\nb"}
+{"fn":"test","input":{"source":"x{","flags":"","subject":"ax{b"},"output":true}
+{"fn":"exec","input":{"source":"a{2}","flags":"","subject":"caab"},"output":{"index":1,"match":"aa","groups":[],"named":null}}
+{"fn":"matchAll","input":{"source":"\\{\\{>(\\w+)\\}\\}","flags":"g","subject":"{{>scope}} {{>doIt}}- x"},"output":[{"index":0,"match":"{{>scope}}","groups":["scope"],"named":null},{"index":11,"match":"{{>doIt}}","groups":["doIt"],"named":null}]}
+{"fn":"matchAll","input":{"source":"\\{\\{#(\\w+)\\}\\}([\\s\\S]*?)\\{\\{\\/\\1\\}\\}","flags":"g","subject":"{{#review}}A{{/review}}{{#actions}}B\n{{/actions}}"},"output":[{"index":0,"match":"{{#review}}A{{/review}}","groups":["review","A"],"named":null},{"index":23,"match":"{{#actions}}B\n{{/actions}}","groups":["actions","B\n"],"named":null}]}
+{"fn":"test","input":{"source":"(?:[lmn]|ng)$","flags":"i","subject":"KIM"},"output":true}
+{"fn":"test","input":{"source":"(?:[lmn]|ng)$","flags":"i","subject":"Lee"},"output":false}
+{"fn":"test","input":{"source":"timed out|ETIMEDOUT|SIGTERM","flags":"i","subject":"Claude TIMED OUT after 360s"},"output":true}
+{"fn":"test","input":{"source":"-----BEGIN [A-Z ]*PRIVATE KEY-----","flags":"","subject":"x -----BEGIN RSA PRIVATE KEY----- FAKE y"},"output":true}
+{"fn":"test","input":{"source":"\\u0041\\x42\\0\\t","flags":"","subject":"AB\u0000\t"},"output":true}
+{"fn":"test","input":{"source":"a\\/b\\.c","flags":"","subject":"a/b.c"},"output":true}
+{"fn":"test","input":{"source":"\\cJ","flags":"","subject":"\n"},"output":true}
+{"fn":"replace","input":{"source":"","flags":"g","subject":"abc","rep":"-"},"output":"-a-b-c-"}
+{"fn":"replace","input":{"source":"x*","flags":"g","subject":"axbxx","rep":"-"},"output":"-a--b--"}
+{"fn":"split","input":{"source":"\\s*,\\s*","flags":"","subject":"a , b,c ,d"},"output":["a","b","c","d"]}
+{"fn":"split","input":{"source":"(,)","flags":"","subject":"a,b"},"output":["a",",","b"]}
+{"fn":"split","input":{"source":"","flags":"","subject":"abc"},"output":["a","b","c"]}
+{"fn":"replace","input":{"source":"\\r\\n?","flags":"mg","subject":"a\r\nb\rc\n","rep":"\n"},"output":"a\nb\nc\n"}

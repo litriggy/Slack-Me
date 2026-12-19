@@ -4,6 +4,9 @@
 #   APP_OUT=<path/X.app>      where to build (relative to mac/); default <WATCHER_NAME>.app
 #   WATCHER_NAME=<name>       executable and CFBundleName; default SlackMeWatcher
 #   WATCHER_BUNDLE_ID=<id>    default app.slackme.watcher. Each install's watcher needs its own, so privacy grants never mix.
+#   SELFTEST=1                a test build: compiled with -D SLACKME_SELFTEST, so it has --self-test and reads
+#                             SLACKME_SLACK_LOG (Sources/main.swift). Without it, as for a watcher that ships, neither is
+#                             compiled in. A test copy needs its own APP_OUT and WATCHER_BUNDLE_ID.
 set -euo pipefail
 cd "$(dirname "$0")"
 WATCHER_NAME="${WATCHER_NAME:-SlackMeWatcher}"
@@ -44,12 +47,15 @@ PLIST
 fi
 mkdir -p "$APP/Contents/MacOS"
 # -file-prefix-map: source paths in the binary come out relative, never the build machine's.
-swiftc Sources/main.swift -Onone -file-prefix-map "$PWD=." -o "$APP/Contents/MacOS/$WATCHER_NAME" -lsqlite3
+# The test machinery (#if SLACKME_SELFTEST) only with SELFTEST=1; any other value leaves it out.
+TEST_FLAGS=""
+if [ "${SELFTEST:-}" = 1 ]; then TEST_FLAGS="-D SLACKME_SELFTEST"; fi
+swiftc Sources/main.swift -Onone $TEST_FLAGS -file-prefix-map "$PWD=." -o "$APP/Contents/MacOS/$WATCHER_NAME" -lsqlite3
 chmod +x "$APP/Contents/MacOS/$WATCHER_NAME"
 # Ad-hoc sign so the bundle has one stable identity for TCC/Full Disk Access across rebuilds.
 codesign --force --deep -s - "$APP"
 codesign -dv "$APP" 2>&1 | head -5
-echo "built: $(cd "$(dirname "$APP")" && pwd)/$(basename "$APP")"
+echo "built: $(cd "$(dirname "$APP")" && pwd)/$(basename "$APP")${TEST_FLAGS:+ (a test build: SELFTEST=1)}"
 echo ""
 echo "⚠️  ad-hoc 서명은 빌드마다 cdhash가 바뀝니다. macOS 권한(Full Disk Access / 다른 앱 데이터 접근)은 해시에 묶여 있어"
 echo "   다시 빌드하면 권한이 풀립니다: 시스템 설정 → 개인정보 보호 및 보안 → 전체 디스크 접근 권한에서"

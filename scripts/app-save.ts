@@ -9,8 +9,7 @@
  * Packs add their own read-only and risky paths for the config blocks they own (packs.ts).
  *   {"kind":"doc","file":"agents"|"chat-decisions"|"decisions"|"profile:<basename>","baseSha":"…","text":"…"}
  *
- * First run (a shared install's setup screen), refused once a config exists (config/slackme.json, or an older install's
- * config/ambient-cs.json):
+ * First run (a shared install's setup screen), refused once a config exists (config/slackme.json):
  *   {"kind":"init","principal":{"name":"…","role":"…","pronoun":"he"|"she"|"they"},"slackUserId":"U…",
  *    "channels":[{"id":"C…","name":"…"}],"repos":["https://github.com/org/repo"],"postMode":"shadow","workspaceUrl":"https://x.slack.com"}
  *   {"kind":"secret","key":"CLAUDE_CODE_OAUTH_TOKEN"|"ANTHROPIC_API_KEY","value":"…"}   → .env (0600); the value is never echoed
@@ -246,7 +245,6 @@ function upsertEnv(values: Record<string, string>): void {
 
 /** A new install's data root from templates/: folders 0700, .env 0600, and the config LAST (its presence = set up). */
 function initInstall(op: InitOp): Out {
-  // Either name counts: an install set up before the rename has config/ambient-cs.json.
   if (CONFIG_NAMES.some((n) => fs.existsSync(path.join(DATA_ROOT, "config", n)))) return { ok: false, error: "이미 설정이 있어요 · 설정 페이지에서 바꿔 주세요" };
   const configFile = path.join(DATA_ROOT, "config", CONFIG_NAMES[0]);
   const name = String(op.principal?.name ?? "").trim();

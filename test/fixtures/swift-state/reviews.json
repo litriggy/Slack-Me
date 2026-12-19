@@ -1,0 +1,184 @@
+{
+  "jobs": [
+    {
+      "repo": "example-org/example-repo",
+      "number": 9,
+      "requester": "UFAKE00002",
+      "channel": "C0FAKECHAN1",
+      "threadTs": "1700000100.000100",
+      "request": "보안 쪽 위주로",
+      "id": "e1f2a3b4",
+      "createdAt": 1700000000000,
+      "status": "queued",
+      "attempts": 0
+    },
+    {
+      "repo": "example-org/example-repo",
+      "number": 7,
+      "requester": "UFAKE00002",
+      "channel": "C0FAKECHAN1",
+      "threadTs": "1700000200.000100",
+      "id": "f2a3b4c5",
+      "createdAt": 1700000000000,
+      "status": "awaiting_approval",
+      "attempts": 1,
+      "result": {
+        "pr": {
+          "title": "Fix the retry loop",
+          "url": "https://github.com/example-org/example-repo/pull/7",
+          "author": "colleague-FAKE",
+          "headSha": "0123456789abcdef0123456789abcdef01234567",
+          "baseSha": "89abcdef0123456789abcdef0123456789abcdef",
+          "base": "main",
+          "additions": 12,
+          "deletions": 3,
+          "isDraft": false,
+          "files": [
+            "src/retry.ts",
+            "test/retry.test.ts"
+          ]
+        },
+        "summaryKo": "재시도 횟수가 한 번 더 돌아요",
+        "summaryEn": "The retry loop runs one extra time.",
+        "findings": [
+          {
+            "path": "src/retry.ts",
+            "line": 42,
+            "severity": "major",
+            "titleKo": "",
+            "bodyEn": "",
+            "whyKo": "",
+            "inline": true,
+            "title_ko": "재시도 한 번 더 돎",
+            "title_en": "Off by one",
+            "body_en": "The loop uses <= where < was meant.",
+            "flow_ko": [
+              "요청 실패",
+              "재시도",
+              "한 번 더"
+            ],
+            "fix_ko": "< 로 바꾸기"
+          }
+        ],
+        "dropped": [
+          {
+            "titleKo": "로그 문구",
+            "reasonKo": "취향 문제",
+            "alreadyRaised": false
+          }
+        ],
+        "resolved": [
+          {
+            "titleKo": "타임아웃 누락",
+            "howKo": "기본값 추가"
+          }
+        ],
+        "approveBlockers": [
+          "라인 코멘트가 있어요"
+        ],
+        "stats": {
+          "agyOk": true,
+          "agyCandidates": 2,
+          "codeReviewOk": true,
+          "truncated": false,
+          "minutes": 4.5
+        },
+        "reviewedAt": 1700000060000
+      },
+      "docAdded": true,
+      "approvalMsgTs": "1700000300.000100",
+      "startedAt": 1700000001000
+    },
+    {
+      "repo": "example-org/example-repo",
+      "number": 5,
+      "requester": "UFAKE00001",
+      "channel": "C0FAKECHAN2",
+      "threadTs": "1700000400.000100",
+      "force": true,
+      "id": "a3b4c5d6",
+      "createdAt": 1700000000000,
+      "status": "posted",
+      "attempts": 1,
+      "result": {
+        "pr": {
+          "title": "Fix the retry loop",
+          "url": "https://github.com/example-org/example-repo/pull/7",
+          "author": "colleague-FAKE",
+          "headSha": "0123456789abcdef0123456789abcdef01234567",
+          "baseSha": "89abcdef0123456789abcdef0123456789abcdef",
+          "base": "main",
+          "additions": 12,
+          "deletions": 3,
+          "isDraft": false,
+          "files": [
+            "src/retry.ts",
+            "test/retry.test.ts"
+          ]
+        },
+        "summaryKo": "재시도 횟수가 한 번 더 돌아요",
+        "summaryEn": "The retry loop runs one extra time.",
+        "findings": [
+          {
+            "path": "src/retry.ts",
+            "line": 42,
+            "severity": "major",
+            "titleKo": "",
+            "bodyEn": "",
+            "whyKo": "",
+            "inline": true,
+            "title_ko": "재시도 한 번 더 돎",
+            "title_en": "Off by one",
+            "body_en": "The loop uses <= where < was meant.",
+            "flow_ko": [
+              "요청 실패",
+              "재시도",
+              "한 번 더"
+            ],
+            "fix_ko": "< 로 바꾸기"
+          }
+        ],
+        "dropped": [
+          {
+            "titleKo": "로그 문구",
+            "reasonKo": "취향 문제",
+            "alreadyRaised": false
+          }
+        ],
+        "resolved": [
+          {
+            "titleKo": "타임아웃 누락",
+            "howKo": "기본값 추가"
+          }
+        ],
+        "approveBlockers": [
+          "라인 코멘트가 있어요"
+        ],
+        "stats": {
+          "agyOk": true,
+          "agyCandidates": 2,
+          "codeReviewOk": true,
+          "truncated": false,
+          "minutes": 4.5
+        },
+        "reviewedAt": 1700000060000
+      },
+      "githubUrl": "https://github.com/example-org/example-repo/pull/5#pullrequestreview-1",
+      "finishedAt": 1700000120000
+    },
+    {
+      "repo": "example-org/example-repo",
+      "number": 11,
+      "requester": "UFAKE00002",
+      "channel": "C0FAKECHAN1",
+      "threadTs": "1700000500.000100",
+      "id": "b4c5d6e7",
+      "createdAt": 1700000000000,
+      "status": "not_posted",
+      "attempts": 1,
+      "note": "shadow 모드라 GitHub에 올리지 않음",
+      "finishedAt": 1700000180000,
+      "shadow": true
+    }
+  ]
+}

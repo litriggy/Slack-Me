@@ -1,0 +1,10 @@
+{"fn":"parse","input":{"src":"A=1\nB = two \nexport C=3\n# comment\nD=4 # trailing\n"},"output":[["A","1"],["B","two"],["C","3"],["D","4"]]}
+{"fn":"parse","input":{"src":"Q1='single # not comment'\nQ2=\"double\\nnewline\\r\"\nQ3=`back`\nQ4='a\\nb'\n"},"output":[["Q1","single # not comment"],["Q2","double\nnewline\r"],["Q3","back"],["Q4","a\\nb"]]}
+{"fn":"parse","input":{"src":"EMPTY=\nSPACE=   \nDUP=1\nDUP=2\n123=num\nA.B-C_D=dots\n"},"output":[["123","num"],["EMPTY",""],["SPACE",""],["DUP","2"],["A.B-C_D","dots"]]}
+{"fn":"parse","input":{"src":"MULTI=\"line1\nline2\"\nAFTER=x\n"},"output":[["MULTI","line1\nline2"],["AFTER","x"]]}
+{"fn":"parse","input":{"src":"CRLF=1\r\nCR=2\rLAST=3"},"output":[["CRLF","1"],["CR","2"],["LAST","3"]]}
+{"fn":"parse","input":{"src":"﻿BOM=1\n  INDENT=2\nnot a line\n=nokey\nKEY:colon value\nKEY2: v2\n"},"output":[["BOM","1"],["INDENT","2"],["KEY2","v2"]]}
+{"fn":"parse","input":{"src":"INLINE=val#notcomment\nINLINE2=val #comment\nQUOTED=\"a\" # c\nUNTERMINATED=\"abc\nNEXT=1\n"},"output":[["INLINE","val"],["INLINE2","val"],["QUOTED","a"],["UNTERMINATED","\"abc"],["NEXT","1"]]}
+{"fn":"parse","input":{"src":"URL=https://x.example/a?b=c&d=e#frag\nJSON={\"a\":1}\nTRAIL=\"x\"y\n"},"output":[["URL","https://x.example/a?b=c&d=e"],["JSON","{\"a\":1}"],["TRAIL","\"x\"y"]]}
+{"fn":"parse","input":{"src":""},"output":[]}
+{"fn":"parse","input":{"src":"OK=1\n\n\n   \nZ= nbsp \n"},"output":[["OK","1"],["Z","nbsp"]]}

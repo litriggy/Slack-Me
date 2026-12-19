@@ -1,9 +1,15 @@
-// SlackMe — a Slack bot that answers as you, as one app: it runs the bot (node src/poll.ts) and the Slack-notification
+// SlackMe — a Slack bot that answers as you, as one app: it runs the bot (node src/poll.ts or slackme-bot) and the Slack-notification
 // watcher (Supervisor.swift), and shows what they do in the menu bar and the dashboard. The views only read files the
 // bot writes; the app never talks to Slack itself. It needs no permissions: Full Disk Access stays with the separate
 // watcher app, so rebuilding this one never resets that grant. (The executable is named by the build; SlackMe here.)
 //
 //   SlackMe [--login]              the app (--login: started by launchd at login, icon only)
+//   SlackMe --paths                print where this copy looks (mode, code and data roots, node, watcher, claude) as JSON
+//   SlackMe --make-icon <dir>      write AppIcon.iconset (build.sh turns it into AppIcon.icns)
+//
+// A test build only (mac/viewer/build.sh SELFTEST=1, compiled with -D SLACKME_SELFTEST); the app that ships has none
+// of these, nor the SLACKME_TEST_* overrides they read (Inputs.swift's Env: any of them makes a test run):
+//   SlackMe --selftest             check the dashboard's date/latency/threshold rules and the install rules (Paths.swift)
 //   SlackMe --tour-snapshot <tour.html> <out.png>
 //                                  render a PR review tour offscreen through the locked-down web view
 //   SlackMe --supervise-test <empty dir>
@@ -12,15 +18,36 @@
 //                                  render the popover once to a PNG and exit
 //   SlackMe --snapshot out.png --view dashboard [--page overview|activity|reviews|actions|status]
 //           [--range today|week|month] [--appearance light|dark] [--height 900] [--section trigger|poll|…]
+//           [--onboarding welcome|watcher|hooks|hub|projects|docs|done]
+//           [--channels-add "<links>[;<links>…]" [--channels-wait <s>]]
 //                                  render the dashboard; SLACKME_TEST_STATE_DIR / SLACKME_TEST_CONFIG / SLACKME_TEST_NOW
-//                                  point it at a fixture (see mac/viewer/fixtures/dashboard)
-//   SlackMe --selftest             check the dashboard's date/latency/threshold rules and the install rules (Paths.swift)
-//   SlackMe --paths                print where this copy looks (mode, code and data roots, node, watcher, claude) as JSON
-//   SlackMe --setup-snapshot <out.png> [--appearance dark]
-//                                  render the first-run setup page (Setup.swift) offscreen for the current data root
-//   SlackMe --make-icon <dir>      write AppIcon.iconset (build.sh turns it into AppIcon.icns)
+//                                  point it at a fixture (see mac/viewer/fixtures/dashboard); --page docs --section
+//                                  imports shows 문서 › 자료; --onboarding draws that step of the first-run guide
+//                                  (its projects step reads only SLACKME_TEST_CLAUDE_PROJECTS, a FAKE folder;
+//                                  SLACKME_TEST_HOOKS=installed|missing, SLACKME_TEST_ONBOARDING_SKIPPED=<steps> and
+//                                  SLACKME_TEST_ONBOARDING_PICK=<folders> draw made-up hook, skip and pick states);
+//                                  --channels-add pastes into 설정 › 채널 and asks this install's slackme-bot for the
+//                                  names (Channels.swift: a scratch build with a stub bot only)
+//   SlackMe --setup-snapshot <out.png> [--appearance dark] [--setup-state manual|running|discover|…[,…]]
+//                                  render the first-run setup page (Setup.swift) offscreen for the current data root;
+//                                  a state runs this install's slackme-bot `onboard` first (a scratch build with a stub);
+//                                  the steps are listed at setupSnapshot
+//   SlackMe --tools-snapshot <out.png> [--tools-view section|sheet] [--tools-step review|probed|edit|failed|command|…]
+//                                  render 설정 › 도구 or its add sheet (ToolsViews.swift) offscreen with FAKE data
+//   SlackMe --tools-e2e <package> [--set k=v]… [--approval a,b] [--edit-set k=v]  (keys as ENV=v lines on stdin;
+//                                  SLACKME_DATA_ROOT under the temp folder) drive 설정 › 도구 through this install's bot
+//   SlackMe --fda-snapshot <out.png> [--appearance dark] [--fda-state ask|checking|done|off|missing]
+//                                  render the Full Disk Access panel (FullDiskAccess.swift) offscreen, never shown
+//   SlackMe --preset-patch <config.json> [--preset saving|recommended|best]
+//                                  print the config patch 시작 would send for that preset (Presets.swift), one JSON line
+//   SlackMe --onboard-test <empty dir>
+//                                  run the setup's onboard runner against stub programs in <dir>, print PASS/FAIL
+//   SlackMe --save-test            send AGENTS.md's current text and an empty config patch through the save tool
+//                                  (changes nothing): the whole save path, end to end
 //   kill -USR1 <pid>               click the menu bar icon (popup) and log it
 //   kill -USR2 <pid>               open/close the dashboard and log the window state
+//   kill -INFO <pid>               draw the app's visible windows into state/viewer-capture-*.png and log it
+// (Without the flag the app ignores these three signals.)
 
 import AppKit
 import SwiftUI
@@ -72,6 +99,7 @@ final class DashboardWindow: NSObject, NSWindowDelegate {
     DispatchQueue.main.async { MainActor.assumeIsolated { appPolicyUpdate() } }  // menu-bar-only unless a tour is open
   }
 
+  #if SLACKME_SELFTEST
   func logState(_ why: String) {
     let w = window
     let content = w?.contentView?.fittingSize.height ?? 0
@@ -79,6 +107,7 @@ final class DashboardWindow: NSObject, NSWindowDelegate {
       "dashboard \(why, privacy: .public): visible=\(w?.isVisible ?? false, privacy: .public) key=\(w?.isKeyWindow ?? false, privacy: .public) policy=\(NSApp.activationPolicy().rawValue, privacy: .public) active=\(NSApp.isActive, privacy: .public) frame=\(NSStringFromRect(w?.frame ?? .zero), privacy: .public) content-fit-height=\(Int(content), privacy: .public)"
     )
   }
+  #endif
 }
 
 /// Menu bar icon + popover in plain AppKit, so the icon's autosave name and first position are ours to set
@@ -92,7 +121,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   let supervisor = Supervisor.live()
   private var item: NSStatusItem?
   private let popover = NSPopover()
+  #if SLACKME_SELFTEST
   private var signals: [DispatchSourceSignal] = []
+  #endif
   private var poweringOff = false
   private lazy var dashboard = DashboardWindow(model: DashboardModel(store: store))
 
@@ -138,7 +169,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // A menu bar app has no windows most of the time: never let AppKit's automatic termination quit it.
     ProcessInfo.processInfo.disableAutomaticTermination("\(AppInfo.name) lives in the menu bar")
 
-    // Test hooks that need no screenshot: USR1 clicks the icon, USR2 opens/closes the dashboard; both log.
+    // USR1, USR2 and INFO are ignored, so a stray one never ends the app. A test build makes them hooks that need no
+    // screenshot: USR1 clicks the icon, USR2 opens/closes the dashboard; both log.
+    for sig in [SIGUSR1, SIGUSR2, SIGINFO] { signal(sig, SIG_IGN) }
+    #if SLACKME_SELFTEST
     onSignal(SIGUSR1) { [weak self] in self?.clickIcon() }
     // SIGINFO: the app draws its own visible windows into state/viewer-capture-*.png (its own pixels, so no
     // screen-recording permission and no prompt) — how the live layout is checked without screencapture.
@@ -148,6 +182,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       if self.dashboard.isVisible { self.dashboard.close() } else { self.dashboard.show() }
       DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { self.dashboard.logState("usr2") }
     }
+    #endif
 
     // Log where the icon ended up: an x left of the notch's right edge means it is hidden under the notch.
     DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
@@ -159,10 +194,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       )
     }
 
-    // Started at login (launchd's --login, or a shared build's login item): icon only. Opened by hand, not set up yet, or
-    // run from a translocated copy (it must say so): show the dashboard too.
+    // Started at login (launchd's --login, or a shared build's login item): icon only. Opened by hand, not set up yet, run
+    // from a translocated copy (it must say so), or with the first-run guide not shown yet: show the dashboard too.
     let atLogin = CommandLine.arguments.contains("--login") || launchedAsLoginItem()
-    if !atLogin || !FileManager.default.fileExists(atPath: configURL.path) || AppPaths.translocated {
+    if !atLogin || !FileManager.default.fileExists(atPath: configURL.path) || AppPaths.translocated || dashboard.model.onboardingOpensWindow {
       // `--page docs|settings|…` opens the dashboard on that page (checking a live page without clicking).
       let a = CommandLine.arguments
       if let i = a.firstIndex(of: "--page"), i + 1 < a.count, let page = Page(arg: a[i + 1]) { dashboard.model.page = page }
@@ -200,6 +235,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     return .terminateLater
   }
 
+  /// A setup's `onboard` run (discover, the browser login) leads its own process group: it stops with the app.
+  func applicationWillTerminate(_ note: Notification) { OnboardRun.stopAll() }
+
   /// The quit Apple event's reason (kAEQuitReason 'why?'): logout, restart or shutdown, with or without the dialog.
   /// Read as both a type and an enumerated code: a miss would put the 종료 question in the way of a logout.
   private func quitForSession() -> Bool {
@@ -221,6 +259,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     dashboard.show()
   }
 
+  #if SLACKME_SELFTEST
   private func onSignal(_ sig: Int32, _ handler: @escaping @MainActor () -> Void) {
     signal(sig, SIG_IGN)
     let s = DispatchSource.makeSignalSource(signal: sig, queue: .main)
@@ -228,6 +267,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     s.resume()
     signals.append(s)
   }
+  #endif
 
   /// Invisible while menu-bar-only; gives the dashboard ⌘W / ⌘R / ⌘Q / ⌘C while it is a regular app.
   private func installMainMenu() {
@@ -281,6 +321,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
   }
 
+  #if SLACKME_SELFTEST
   private func captureWindows() {
     var wrote: [String] = []
     func grab(_ view: NSView?, _ name: String) {
@@ -296,8 +337,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     grab(popover.contentViewController?.view, "popover")
     logger.notice("capture: \(wrote.isEmpty ? "nothing visible" : wrote.joined(separator: ", "), privacy: .public)")
   }
+  #endif
   @objc private func closeDashboard() { dashboard.close() }
 
+  #if SLACKME_SELFTEST
   private func clickIcon() {
     item?.button?.performClick(nil)
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
@@ -309,6 +352,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       )
     }
   }
+  #endif
 
   @objc private func togglePopover(_ sender: Any?) {
     guard let b = item?.button else { return }
@@ -370,23 +414,55 @@ enum Entry {
     let args = CommandLine.arguments
     func arg(_ name: String) -> String? { args.firstIndex(of: name).flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil } }
 
-    if args.contains("--selftest") { exit(selftest() ? 0 : 1) }
     if args.contains("--paths") {
       print(pathsJSON())
       exit(0)
     }
+    if let dir = arg("--make-icon") {
+      try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+      var ok = true
+      for base in [16, 32, 128, 256, 512] {
+        for scale in [1, 2] {
+          let name = scale == 1 ? "icon_\(base)x\(base).png" : "icon_\(base)x\(base)@2x.png"
+          ok = writePNG(IconView(size: CGFloat(base * scale)), to: "\(dir)/\(name)", scale: 1) && ok
+        }
+      }
+      print(ok ? "iconset: \(dir)" : "iconset failed")
+      exit(ok ? 0 : 1)
+    }
+
+    // The test modes: a test build only (mac/viewer/build.sh SELFTEST=1; the header lists them). The app that ships
+    // has none of them, and given one of these arguments it just starts.
+    #if SLACKME_SELFTEST
+    if args.contains("--selftest") { exit(selftest() ? 0 : 1) }
     if let out = arg("--setup-snapshot") {
-      let ok = setupSnapshot(out, dark: arg("--appearance") == "dark")
+      let ok = setupSnapshot(out, dark: arg("--appearance") == "dark", state: arg("--setup-state"))
       print(ok ? "setup snapshot: \(out)" : "setup snapshot failed")
       exit(ok ? 0 : 1)
     }
+    if let out = arg("--tools-snapshot") { exit(toolsSnapshot(out, args) ? 0 : 1) }
+    if let pkg = arg("--tools-e2e") { exit(toolsE2E(pkg, args) ? 0 : 1) }
+    if let out = arg("--fda-snapshot") {
+      let ok = fdaSnapshot(out, dark: arg("--appearance") == "dark", state: arg("--fda-state"))
+      print(ok ? "fda snapshot: \(out)" : "fda snapshot failed")
+      exit(ok ? 0 : 1)
+    }
+    if let file = arg("--preset-patch") {
+      guard let line = presetPatchJSON(file, arg("--preset")) else {
+        print("preset patch: no config at \(file)")
+        exit(1)
+      }
+      print(line)
+      exit(0)
+    }
     if let dir = arg("--supervise-test") { exit(superviseTest(dir) ? 0 : 1) }
+    if let dir = arg("--onboard-test") { exit(onboardTest(dir) ? 0 : 1) }
     if let i = args.firstIndex(of: "--tour-snapshot"), i + 2 < args.count {
       let ok = tourSnapshot(args[i + 1], args[i + 2])
       print(ok ? "tour snapshot: \(args[i + 2])" : "tour snapshot failed")
       exit(ok ? 0 : 1)
     }
-    // Saves nothing: sends the CURRENT text of AGENTS.md and an empty config patch through BotScript → app-save.ts, to
+    // Saves nothing: sends the CURRENT text of AGENTS.md and an empty config patch through BotScript → the save tool, to
     // prove the whole save path (node, script, protocol) without changing a byte.
     if args.contains("--save-test") {
       var replies: [String] = []
@@ -406,19 +482,6 @@ enum Entry {
       exit(replies.count == 3 ? 0 : 1)
     }
 
-    if let dir = arg("--make-icon") {
-      try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
-      var ok = true
-      for base in [16, 32, 128, 256, 512] {
-        for scale in [1, 2] {
-          let name = scale == 1 ? "icon_\(base)x\(base).png" : "icon_\(base)x\(base)@2x.png"
-          ok = writePNG(IconView(size: CGFloat(base * scale)), to: "\(dir)/\(name)", scale: 1) && ok
-        }
-      }
-      print(ok ? "iconset: \(dir)" : "iconset failed")
-      exit(ok ? 0 : 1)
-    }
-
     if let out = arg("--snapshot") {
       Env.snapshot = true
       let store = Store(live: false)
@@ -430,6 +493,10 @@ enum Entry {
         model.overviewTab = arg("--tab") == "errors" ? .errors : .usage
         if let sec = arg("--section") { model.settings.section = sec }  // 설정: principal | trigger | poll | …
         if model.page == .settings { model.settings.refreshToken() }  // live, the row looks when it appears
+        if model.page == .docs, arg("--section") == "imports" { model.docs.openImports() }
+        if let step = arg("--onboarding").flatMap(OnboardingStep.init(rawValue:)) { model.showOnboardingForSnapshot(step) }
+        if let add = arg("--channels-add") { channelsSnapshotAdd(model.settings, add, wait: arg("--channels-wait").flatMap(Double.init) ?? 0) }
+        defer { OnboardRun.stopAll() }
         let scheme: ColorScheme = arg("--appearance") == "dark" ? .dark : .light
         let height = arg("--height").flatMap(Double.init) ?? 900
         let view = DashboardRoot(m: model, snapshot: true).frame(width: 1200, height: height).environment(\.colorScheme, scheme)
@@ -445,6 +512,7 @@ enum Entry {
       print(writePNG(view, to: out) ? "snapshot: \(out) (\(store.events.count) events)" : "snapshot failed")
       return
     }
+    #endif
 
     // One menu bar icon only: a second launch (login item + a manual open) quietly steps aside.
     let me = ProcessInfo.processInfo.processIdentifier

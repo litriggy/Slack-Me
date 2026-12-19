@@ -1,4 +1,4 @@
-// The app runs the whole system. When it starts, it starts the bot (node src/poll.ts) and the Slack-notification
+// The app runs the whole system. When it starts, it starts the bot (node src/poll.ts, or slackme-bot) and the Slack-notification
 // watcher (its watcher app); it restarts either one when it stops; 종료 stops both. One login item instead of three
 // LaunchAgents.
 //
@@ -26,17 +26,56 @@ struct SupervisorNote {
 var supervisorNote: SupervisorNote?
 
 /// How a dev build starts the bot: its checkout's config/bot-launch.json {"node": …, "path": …}, else the newest nvm
-/// node, else Homebrew's. A shared build uses its own node (AppPaths.command).
-struct BotLaunch: Decodable {
+/// node, else Homebrew's. A shared build uses its own node or slackme-bot (AppPaths.botCommand). The Swift bot:
+/// {"engine": "swift", "bin": "<…>/slackme-bot", "path": …} (it runs no Node, so "node" is not needed; one left in an
+/// older file is ignored). No "engine": node, exactly as before (the rollback).
+struct BotLaunch: Decodable, Equatable {
   let node: String
   let path: String
+  /// "swift" runs `bin`; anything else (or absent) runs node src/poll.ts.
+  var engine: String? = nil
+  /// slackme-bot (slackme-save and slackme-guard sit beside it).
+  var bin: String? = nil
+
+  init(node: String, path: String, engine: String? = nil, bin: String? = nil) {
+    self.node = node
+    self.path = path
+    self.engine = engine
+    self.bin = bin
+  }
+
+  private enum Keys: String, CodingKey { case node, path, engine, bin }
+
+  init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: Keys.self)
+    engine = try c.decodeIfPresent(String.self, forKey: .engine)
+    bin = try c.decodeIfPresent(String.self, forKey: .bin)
+    // node and path stay required for the node engine (as before); the Swift engine needs neither.
+    if engine == "swift" {
+      node = try c.decodeIfPresent(String.self, forKey: .node) ?? ""
+      path = try c.decodeIfPresent(String.self, forKey: .path) ?? BotLaunch.defaultPath(home: NSHomeDirectory())
+    } else {
+      node = try c.decode(String.self, forKey: .node)
+      path = try c.decode(String.self, forKey: .path)
+    }
+  }
+
+  /// The PATH a launch without one gets (the nvm fallback's, without a node folder).
+  static func defaultPath(home: String) -> String { "\(home)/.local/bin:/usr/local/bin:/usr/bin:/bin:/opt/homebrew/bin" }
 
   static let file = AppPaths.codeRoot.map { URL(fileURLWithPath: $0).appendingPathComponent("config/bot-launch.json") }
 
-  /// nil: no node anywhere. `fallback`: the configured node is gone (an nvm upgrade) and another one is used.
+  /// The file as configured, nothing filled in.
+  static func configured() -> BotLaunch? {
+    file.flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode(BotLaunch.self, from: $0) }
+  }
+
+  /// nil: no node anywhere. `fallback`: the configured node is gone (an nvm upgrade) and another one is used. The Swift
+  /// engine is returned as configured (it needs no node to start).
   static func resolve() -> (launch: BotLaunch, fallback: Bool)? {
     let fm = FileManager.default
-    let configured = file.flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode(BotLaunch.self, from: $0) }
+    let configured = configured()
+    if let c = configured, c.engine == "swift" { return (c, false) }
     if let c = configured, fm.isExecutableFile(atPath: c.node) { return (c, false) }
     let home = NSHomeDirectory()
     let nvm = home + "/.nvm/versions/node"
@@ -228,6 +267,7 @@ final class Supervisor {
     poll()
   }
 
+  #if SLACKME_SELFTEST
   /// Lets go without stopping anything, as a crash of the app does (--supervise-test).
   func detach() {
     timer?.invalidate()
@@ -241,6 +281,7 @@ final class Supervisor {
     releaseLock()
     mode = .idle
   }
+  #endif
 
   // MARK: - Modes
 
@@ -537,10 +578,8 @@ extension Supervisor {
     return Supervisor(
       SupervisedSetup(
         command: {
-          guard let c = AppPaths.command("src/poll.ts") else {
-            let what = AppPaths.codeRoot == nil ? "봇 코드 (src/poll.ts)"
-              : AppPaths.mode == .bundled ? "node (Contents/MacOS/node)" : "node (config/bot-launch.json, ~/.nvm, Homebrew)"
-            throw SpawnError(what: what, code: ENOENT)
+          guard let c = AppPaths.botCommand() else {
+            throw SpawnError(what: SwiftBot.missing(engine: AppPaths.engine, mode: AppPaths.mode, codeRoot: AppPaths.codeRoot, save: false), code: ENOENT)
           }
           return (c.argv, c.env, c.note)
         },
@@ -548,17 +587,16 @@ extension Supervisor {
         logPath: state + "/" + AppInfo.logName,
         pidFile: state + "/poll.pid",
         lockPath: state + "/supervisor.lock",
-        // Same test as the bot's takeOver(): a node whose command line mentions src/poll.ts (./src/…, absolute paths).
-        isBot: { pid in
-          isAlive(pid) && exePath(pid).map { ($0 as NSString).lastPathComponent == "node" } == true
-            && processArgs(pid)?.contains(where: { $0.contains("src/poll.ts") }) == true
-        },
+        // Same test as the bots' takeover: a node whose command line mentions src/poll.ts (./src/…, absolute paths), or
+        // slackme-bot running (either engine may have written poll.pid).
+        isBot: { pid in isAlive(pid) && isBotProcess(exe: exePath(pid), args: processArgs(pid)) },
         ready: { FileManager.default.fileExists(atPath: configURL.path) && !setupInProgress },
         watcher: { AppPaths.watcherSpec() },
         legacy: legacyAgents(quick:)))
   }
 }
 
+#if SLACKME_SELFTEST
 // MARK: - --supervise-test
 
 /// `SlackMe --supervise-test <empty dir>`: the supervisor against a fake bot (sh with a sleeping child: the same
@@ -675,3 +713,4 @@ func superviseTest(_ dir: String) -> Bool {
   print(lines.joined(separator: "\n"))
   return ok
 }
+#endif

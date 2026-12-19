@@ -1,0 +1,16 @@
+{"fn":"add","input":{"a":"0","b":"0"},"output":"0"}
+{"fn":"add","input":{"a":"1","b":"2"},"output":"3"}
+{"fn":"add","input":{"a":"999999999","b":"1"},"output":"1000000000"}
+{"fn":"add","input":{"a":"123456789012345678901234567890","b":"987654321098765432109876543210"},"output":"1111111110111111111011111111100"}
+{"fn":"add","input":{"a":"-5","b":"3"},"output":"-2"}
+{"fn":"add","input":{"a":"5","b":"-30"},"output":"-25"}
+{"fn":"add","input":{"a":"-1000000000","b":"1000000000"},"output":"0"}
+{"fn":"add","input":{"a":"","b":"7"},"output":"7"}
+{"fn":"add","input":{"a":" 12 ","b":"0x10"},"output":"28"}
+{"fn":"add","input":{"a":"0b101","b":"0o17"},"output":"20"}
+{"fn":"add","input":{"a":"1.5","b":"1"},"output":{"error":"Cannot convert 1.5 to a BigInt"}}
+{"fn":"add","input":{"a":"1e3","b":"1"},"output":{"error":"Cannot convert 1e3 to a BigInt"}}
+{"fn":"add","input":{"a":"-0","b":"0"},"output":"0"}
+{"fn":"add","input":{"a":"+7","b":"1"},"output":"8"}
+{"fn":"add","input":{"a":"abc","b":"1"},"output":{"error":"Cannot convert abc to a BigInt"}}
+{"fn":"add","input":{"a":"-0x10","b":"1"},"output":{"error":"Cannot convert -0x10 to a BigInt"}}

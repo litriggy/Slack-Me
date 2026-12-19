@@ -17,6 +17,12 @@ export const approvalText = {
   rejected: (id: string) => `${tick(`#${id}`)} 취소했어요 실행 안 해요`,
   expired: (id: string, again = true) => `${tick(`#${id}`)} 승인 시간 지나서 취소됐어요${again ? " 필요하면 다시 요청해 주세요" : ""}`,
   failed: (id: string, msg: string) => `${tick(`#${id}`)} 실행 못 했어요 ${noDot(msg)}`,
+  /**
+   * Wave 2 (the Swift bot's ApprovalText.shadowSkipped): in shadow an approved, rejected or owner-requested action never
+   * reaches the pack and its record is left as it is; this goes to state/shadow.log (through post()) in place of the
+   * decision's own text.
+   */
+  shadowSkipped: (id: string) => `${tick(`#${id}`)} shadow 모드라 실행 안 했어요`,
 };
 
 export const answerText = {

@@ -21,7 +21,7 @@ test("fingerprint: letters and digits only, survives links, mentions, emoji, mar
 
 test("legacy marker: posts from before the marker was dropped are still recognised by text", () => {
   assert.ok(hasLegacyMarker(":robot_face: x"));
-  assert.ok(hasLegacyMarker("> :robot_face: *[ambient-cs 자동응답]*"));
+  assert.ok(hasLegacyMarker("> :robot_face: *[자동응답]*"));
   assert.ok(hasLegacyMarker("🤖 안녕"));
   assert.ok(!hasLegacyMarker("넵 확인해볼게요"));
 });

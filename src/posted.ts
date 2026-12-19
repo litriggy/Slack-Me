@@ -26,7 +26,7 @@ type Entry = { at: number; channel: string; ts?: string; fp: string };
 /** The marker every post used to carry. Quotes and formatting may prefix it, and :robot_face: may come back as 🤖. */
 export function hasLegacyMarker(text: string): boolean {
   const head = text.replace(/^[\s>]+/, "").replace(/^[*_~]+/, "");
-  return head.startsWith(":robot_face:") || head.startsWith("🤖") || text.slice(0, 200).includes("[ambient-cs 자동응답]");
+  return head.startsWith(":robot_face:") || head.startsWith("🤖");
 }
 
 /** Letters and digits only, lower-cased, from the start: survives links, mentions, emoji and markup being retyped. */

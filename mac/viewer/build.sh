@@ -12,10 +12,12 @@
 #   WATCHER_NAME=<name>       the watcher app, <name>.app (SlackMeWatcherName); default SlackMeWatcher
 #   CONFIG_NAME, LOG_NAME     the bot's config/<name> and state/<name> (SlackMeConfigName, SlackMeLogName);
 #                             default slackme.json, slackme.log
-#   TOKEN_SYMBOL=<unit>       the unit a pack's amounts are shown in (SlackMeTokenSymbol); default none
+#   TOKEN_SYMBOL=<unit>       the unit approval amounts are shown in (SlackMeTokenSymbol); default none
 #   LEGACY_AGENTS="<l1> <l2>" launchd labels that ran the bot before the app did (SlackMeLegacyAgents); default none
-#   PACK_SETTINGS=<file.json> settings sections an installed pack adds for its config keys, copied to
-#                             Contents/Resources/pack-settings.json (format: Sources/Settings.swift packSections); default none
+#   SELFTEST=1                a test build: compiled with -D SLACKME_SELFTEST, so it has --selftest, the test modes
+#                             (--snapshot, --tools-e2e, …), the SLACKME_TEST_* overrides and the USR1/USR2/INFO hooks
+#                             (App.swift lists them). Without it, as for an app that ships, none of them is compiled in.
+#                             A test copy needs its own BUNDLE_ID and APP_OUT.
 set -euo pipefail
 cd "$(dirname "$0")"
 APP_NAME="${APP_NAME:-SlackMe}"
@@ -28,9 +30,6 @@ CONFIG_NAME="${CONFIG_NAME:-slackme.json}"
 LOG_NAME="${LOG_NAME:-slackme.log}"
 TOKEN_SYMBOL="${TOKEN_SYMBOL:-}"
 LEGACY_AGENTS="${LEGACY_AGENTS:-}"
-PACK_SETTINGS="${PACK_SETTINGS:-}"
-# Checked before anything is built: plutil reads JSON (and refuses a malformed file).
-if [ -n "$PACK_SETTINGS" ]; then plutil -convert xml1 -o /dev/null "$PACK_SETTINGS"; fi
 xml() { local s="${1//&/&amp;}"; s="${s//</&lt;}"; printf '%s' "${s//>/&gt;}"; }
 EXTRA="  <key>SlackMeWatcherName</key><string>$(xml "$WATCHER_NAME")</string>
   <key>SlackMeConfigName</key><string>$(xml "$CONFIG_NAME")</string>
@@ -67,7 +66,10 @@ ${EXTRA}
 PLIST
 plutil -lint "$APP/Contents/Info.plist" >/dev/null
 # -file-prefix-map: source paths in the binary (assertion messages) come out relative, never the build machine's.
-swiftc -parse-as-library -swift-version 5 -Onone -target arm64-apple-macos14 -file-prefix-map "$PWD=." \
+# The test machinery (Sources: #if SLACKME_SELFTEST) only with SELFTEST=1; any other value leaves it out.
+TEST_FLAGS=""
+if [ "${SELFTEST:-}" = 1 ]; then TEST_FLAGS="-D SLACKME_SELFTEST"; fi
+swiftc -parse-as-library -swift-version 5 -Onone -target arm64-apple-macos14 -file-prefix-map "$PWD=." $TEST_FLAGS \
   -framework SwiftUI -framework AppKit -framework WebKit -framework ServiceManagement \
   Sources/*.swift -o "$APP/Contents/MacOS/$APP_NAME"
 # The Dock / Spotlight icon, drawn by the app itself (--make-icon), then packed with iconutil.
@@ -76,9 +78,8 @@ ICON="$(mktemp -d)"
 mkdir -p "$APP/Contents/Resources"
 iconutil -c icns "$ICON/AppIcon.iconset" -o "$APP/Contents/Resources/AppIcon.icns"
 rm -rf "$ICON"
-# A rebuild without PACK_SETTINGS drops a copy an earlier build left.
+# Older builds put a pack's settings sections here; the app no longer reads them.
 rm -f "$APP/Contents/Resources/pack-settings.json"
-if [ -n "$PACK_SETTINGS" ]; then cp "$PACK_SETTINGS" "$APP/Contents/Resources/pack-settings.json"; fi
 codesign --force --deep -s - "$APP" >/dev/null
 touch "$APP"  # nudge LaunchServices to pick up the new icon
-echo "built: $(cd "$(dirname "$APP")" && pwd)/$(basename "$APP")"
+echo "built: $(cd "$(dirname "$APP")" && pwd)/$(basename "$APP")${TEST_FLAGS:+ (a test build: SELFTEST=1)}"

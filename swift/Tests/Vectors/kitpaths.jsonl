@@ -1,0 +1,22 @@
+{"fn":"siteAnchor","input":{"repo":"example-org/Example_Repo","number":7},"output":"example-repo-7"}
+{"fn":"siteAnchor","input":{"repo":"a/b.c-d","number":0},"output":"b-c-d-0"}
+{"fn":"siteAnchor","input":{"repo":"noslash","number":12},"output":"noslash-12"}
+{"fn":"siteAnchor","input":{"repo":"o/---x---","number":3},"output":"x-3"}
+{"fn":"siteAnchor","input":{"repo":"o/한국어","number":4},"output":"-4"}
+{"fn":"siteAnchor","input":{"repo":"o/","number":5},"output":"-5"}
+{"fn":"siteAnchor","input":{"repo":"a/b/c","number":6},"output":"b-6"}
+{"fn":"siteAnchor","input":{"repo":"ORG/My  Repo!!","number":99},"output":"my-repo-99"}
+{"fn":"workProject","input":{"cwd":"{home}/work/app/src","roots":["~/work/app"],"home":"{home}"},"output":"work-app"}
+{"fn":"workProject","input":{"cwd":"{home}/work/app","roots":["~/work/app/"],"home":"{home}"},"output":"work-app"}
+{"fn":"workProject","input":{"cwd":"{home}/work/app-2","roots":["~/work/app"],"home":"{home}"},"output":null}
+{"fn":"workProject","input":{"cwd":"{home}/a/b/c","roots":["~/a","~/a/b"],"home":"{home}"},"output":"a"}
+{"fn":"workProject","input":{"cwd":"{home}/work/app/../app/x","roots":["~/work/app"],"home":"{home}"},"output":"work-app"}
+{"fn":"workProject","input":{"cwd":"{home}","roots":["~/"],"home":"{home}"},"output":"home-public"}
+{"fn":"workProject","input":{"cwd":"/srv/code/x","roots":["/srv/code"],"home":"/home/fake"},"output":"..-..-srv-code"}
+{"fn":"workProject","input":{"cwd":"/srv/code","roots":["/srv/code"],"home":"/srv/code"},"output":"code"}
+{"fn":"workProject","input":{"cwd":"/srv/other","roots":["/srv/code","/nope"],"home":"/home/fake"},"output":null}
+{"fn":"workProject","input":{"cwd":"{home}/x","roots":[],"home":"{home}"},"output":null}
+{"fn":"cloneDir","input":{"repo":"o/r"},"output":"<data>/review/repos/o__r"}
+{"fn":"cloneDir","input":{"repo":"noslash"},"output":"<data>/review/repos/noslash__undefined"}
+{"fn":"cloneDir","input":{"repo":"a/b/c"},"output":"<data>/review/repos/a__b"}
+{"fn":"cloneDir","input":{"repo":"Org/Repo.Name"},"output":"<data>/review/repos/Org__Repo.Name"}

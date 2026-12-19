@@ -141,6 +141,8 @@ export interface ReviewJob {
   request?: string;
   /** The requester asked to run it again: never reuse a cached result. */
   force?: boolean;
+  /** Queued while the bot ran in shadow (wave 2, as the Swift bot): only a shadow worker runs it, never a live one. */
+  shadow?: boolean;
 }
 
 interface ReviewState {
@@ -179,7 +181,8 @@ export interface ReviewRequest {
 
 export type EnqueueResult = { ok: true; job: ReviewJob } | { ok: false; reason: string };
 
-export function enqueueReview(cfg: Config, req: ReviewRequest): EnqueueResult {
+/** shadow: the bot runs in shadow; the job is marked so a live worker never runs or posts it. */
+export function enqueueReview(cfg: Config, req: ReviewRequest, shadow = false): EnqueueResult {
   if (!cfg.review.enabled) return { ok: false, reason: "PR 리뷰 기능이 지금 꺼져 있어요." };
   if (!repoAllowed(req.repo, cfg.review.repos)) {
     const scope = packText("reviewRepoLabel", configTokens(cfg).reviewScope);
@@ -194,7 +197,7 @@ export function enqueueReview(cfg: Config, req: ReviewRequest): EnqueueResult {
   const today = jobs.filter((j) => j.repo.toLowerCase() === req.repo.toLowerCase() && j.number === req.number && Date.now() - j.createdAt < 24 * 3600_000);
   if (today.length >= cfg.review.maxRunsPerPrPerDay)
     return { ok: false, reason: `#${req.number} 는 오늘 이미 ${today.length}번 리뷰했어요. 더 돌리려면 ${tokens().name}에게 말해 주세요.` };
-  const job: ReviewJob = { ...req, id: randomUUID().slice(0, 8), createdAt: Date.now(), status: "queued", attempts: 0 };
+  const job: ReviewJob = { ...req, id: randomUUID().slice(0, 8), createdAt: Date.now(), status: "queued", attempts: 0, ...(shadow ? { shadow: true } : {}) };
   reviewStore.update((s) => {
     s.jobs.push(job);
     s.jobs = s.jobs.slice(-200);

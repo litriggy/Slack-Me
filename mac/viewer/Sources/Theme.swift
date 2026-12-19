@@ -365,3 +365,75 @@ struct HoverLink: View {
     Image(systemName: "arrow.up.right").font(.system(size: 11, weight: .medium)).foregroundStyle(p.mutedFg).opacity(visible ? 1 : 0)
   }
 }
+
+// MARK: - 시작하기's look
+
+/// 시작하기 (Setup.swift) has a look of its own, a quiet developer-tool one: deep ink-navy surfaces in dark, cool
+/// porcelain greys in light, soft blue-grey text, ONE mint accent (a deeper teal in light, for contrast), 1 pt hairlines,
+/// 10 pt cards, monospaced ids, paths and commands. The page injects `palette` (so the shared controls on it — fields,
+/// pills, switches, channel rows — take these colours there only) and `ink` (what only the page draws). The dashboard,
+/// 설정 and the guide keep `Palette.light` / `.dark`.
+struct SetupInk {
+  /// What the shared controls read on this page.
+  let palette: Palette
+  /// The one accent: the step in progress, done marks, the 시작 button.
+  let accent: Color
+  /// Text and glyphs on a solid accent.
+  let onAccent: Color
+  /// A wash of the accent: done badges, the ready 시작 bar.
+  let accentSoft: Color
+  /// Titles, a step above the body ink.
+  let strong: Color
+  /// Callout fills: something to look at, something that failed.
+  let warnSoft: Color
+  let badSoft: Color
+
+  // Light: porcelain greys, slate ink, a deep teal (5:1 on white, white on it 5:1). Secondary and faint text at least as
+  // legible as the dashboard's (6.4:1 and 4.6:1 on a card).
+  static let light = SetupInk(
+    palette: Palette(
+      canvas: hex(0xf6f8f9), surface: hex(0xffffff), fg: hex(0x2a3640), mutedFg: hex(0x55616a), faint: hex(0x6b777f), muted: hex(0xedf1f3),
+      hover: hex(0xf1f4f6), surfaceBorder: hex(0xdfe5e8), border: hex(0xebeff1), sidebar: hex(0xeef1f3), sidebarAccent: hex(0xe3e8eb),
+      primary: hex(0x0a7d67), success: hex(0x2c7a48), warning: hex(0x8f6408), destructive: hex(0xbf4438), brand: hex(0x0a7d67),
+      chart: Palette.light.chart, appShell: hex(0xf1f4f6)),
+    accent: hex(0x0a7d67), onAccent: hex(0xffffff), accentSoft: hex(0xe4f3ee), strong: hex(0x141e26), warnSoft: hex(0xfbf4e4),
+    badSoft: hex(0xfbeceb))
+  // Dark: ink navy, blue-grey text (secondary 6.8:1, faint 4.6:1 on a card), mint (the switches and ticks a deeper
+  // mint, so their white knob still reads).
+  static let dark = SetupInk(
+    palette: Palette(
+      canvas: hex(0x08131d), surface: hex(0x0d1823), fg: hex(0xbfd0db), mutedFg: hex(0x8fa2ae), faint: hex(0x72848f), muted: hex(0x15222d),
+      hover: hex(0x13202b), surfaceBorder: hex(0x1f2d39), border: hex(0x182531), sidebar: hex(0x0b1620), sidebarAccent: hex(0x15222d),
+      primary: hex(0x4fdfbf), success: hex(0x57c99d), warning: hex(0xd8b45f), destructive: hex(0xe5706d), brand: hex(0x25a78a),
+      chart: Palette.dark.chart, appShell: hex(0x07111b)),
+    accent: hex(0x4fdfbf), onAccent: hex(0x06121b), accentSoft: hex(0x0f2a2f), strong: hex(0xe3edf3), warnSoft: hex(0x1f2018),
+    badSoft: hex(0x231a20))
+}
+
+/// The page's type: a 22 pt title, 15 pt steps, 13 pt groups; monospaced for step numbers, ids, paths and commands.
+enum SetupType {
+  static let hero = Font.system(size: 22, weight: .semibold)
+  static let step = Font.system(size: 15, weight: .semibold)
+  static let group = Font.system(size: 13, weight: .semibold)
+  static let number = Font.system(size: 11, weight: .semibold, design: .monospaced)
+  static let mono = Font.system(size: 12, design: .monospaced)
+  static let monoLabel = Font.system(size: 13, design: .monospaced)
+}
+
+private struct SetupInkKey: EnvironmentKey { static let defaultValue = SetupInk.light }
+extension EnvironmentValues {
+  var ink: SetupInk {
+    get { self[SetupInkKey.self] }
+    set { self[SetupInkKey.self] = newValue }
+  }
+}
+
+/// 시작하기's tokens by the color scheme (as Themed does for the rest).
+struct SetupThemed<C: View>: View {
+  @Environment(\.colorScheme) var scheme
+  @ViewBuilder var content: C
+  var body: some View {
+    let ink = scheme == .dark ? SetupInk.dark : SetupInk.light
+    content.environment(\.palette, ink.palette).environment(\.ink, ink)
+  }
+}

@@ -293,7 +293,7 @@ export function inHunk(anchors: Record<string, [number, number][]>, file: string
 /** Diagram steps worth drawing: 2–6 non-empty steps, no stray Chinese characters (a model slip in Korean text). */
 export function cleanFlow(steps?: string[] | null): string[] | undefined {
   const s = (steps ?? []).map((x) => String(x).trim()).filter(Boolean).slice(0, 6);
-  return s.length >= 2 && !s.some((x) => /[㐀-鿿豈-﫿]/.test(x)) ? s : undefined;
+  return s.length >= 2 && !s.some((x) => /[\u3400-\u9fff\uf900-\ufaff]/.test(x)) ? s : undefined;
 }
 
 export function repoAllowed(slug: string, patterns: string[]): boolean {

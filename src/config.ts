@@ -27,8 +27,8 @@ export const REPOS_DIR = path.join(WORKSPACE, "repos");
 export const KNOWLEDGE_DIR = path.join(WORKSPACE, "knowledge");
 /** Overridable for tests only (so they never touch the live bot's state). */
 export const STATE_DIR = process.env.SLACKME_TEST_STATE_DIR || path.join(DATA_ROOT, "state");
-/** config/slackme.json; an install set up before the rename keeps its config/ambient-cs.json. */
-export const CONFIG_NAMES = ["slackme.json", "ambient-cs.json"] as const;
+/** config/slackme.json. */
+export const CONFIG_NAMES = ["slackme.json"] as const;
 export const CONFIG_FILE =
   CONFIG_NAMES.map((n) => path.join(DATA_ROOT, "config", n)).find((f) => fs.existsSync(f)) ?? path.join(DATA_ROOT, "config", CONFIG_NAMES[0]);
 /** Empty HOME for sandboxed `claude` runs (see claude.ts). */

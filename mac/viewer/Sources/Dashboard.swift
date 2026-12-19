@@ -67,17 +67,27 @@ final class DashboardModel: ObservableObject {
   /// 문서 and 설정 keep their own state (an edit in progress survives the 3 s refresh and page switches).
   let docs = DocsModel()
   let settings = SettingsModel()
+  /// The bot's own Claude (SetupClaude.swift): its status and 연결하기, shared by 시작하기, 설정 › 나 and the strip.
+  let link: ClaudeLinkModel
   /// 처음 설정 (Setup.swift): the window shows it instead of the dashboard while the data root has no config, and until
   /// 시작 has saved everything.
-  let setup = SetupModel()
+  let setup: SetupModel
   @Published private(set) var needsSetup = false
+  /// 문서 › 자료 (Imports.swift): adding and deleting imported documents.
+  let imports = ImportsModel()
+  /// 처음 설정 가이드 (Onboarding.swift): shown in place of the dashboard after setup and at the first launch of a build
+  /// that has a config, until it is finished.
+  let onboarding = OnboardingModel()
+  @Published private(set) var showOnboarding = false
+  /// 나중에: put away until the app's next launch.
+  private var onboardingDismissed = false
   /// A shared build: whether macOS opens it at login (looked at whenever the window opens), and what the banner's
   /// button last ran into.
   @Published private(set) var loginItemOff = false
   @Published private(set) var loginItemNote: String?
-  /// No Claude token in .env: a banner points to 설정 › 나 › Claude 토큰. Looked at for a shared build, and after a setup
-  /// here; the owner's checkout shows it only in 설정.
-  @Published private(set) var tokenMissing = false
+  /// The bot has neither its own Claude login nor a token (SetupAssist.needsConnect): the strip offers 연결하기. Looked at
+  /// for a shared build, and after a setup here; the owner's checkout shows it only in 설정.
+  @Published private(set) var claudeMissing = false
   private var setupDoneHere = false
   /// The app's supervisor (nil in snapshots): applies a saved config by restarting the bot when it is idle.
   weak var supervisor: Supervisor? {
@@ -89,6 +99,9 @@ final class DashboardModel: ObservableObject {
 
   init(store: Store) {
     self.store = store
+    let link = ClaudeLinkModel()
+    self.link = link
+    setup = SetupModel(link: link)
     refresh()
     wireSettings()
   }
@@ -106,9 +119,18 @@ final class DashboardModel: ObservableObject {
       guard let self else { return }
       self.settings.markSaved()
       self.supervisor?.restartWhenIdle("Claude 토큰 저장")
-      self.tokenMissing = self.settings.tokenSet == false
+      self.checkClaude()
     }
+    // A login of the bot's own: applied the same way once the bot runs (during setup nothing runs yet).
+    link.onLogin = { [weak self] in
+      guard let self, !self.needsSetup else { return }
+      self.settings.markSaved()
+      self.supervisor?.restartWhenIdle("Claude 연결")
+    }
+    link.onChange = { [weak self] in self?.recomputeClaude() }
     docs.confirmConfig = { [weak self] old, new in self?.settings.confirmRaw(old: old, new: new) ?? .proceed([]) }
+    imports.onChanged = { [weak self] in self?.refresh() }
+    settings.onTutorial = { [weak self] in self?.openOnboarding() }
     setup.supervisor = supervisor
     // Setup is done once the config exists, token or not: a token that did not save is asked for here instead.
     setup.onDone = { [weak self] tokenError in
@@ -118,16 +140,23 @@ final class DashboardModel: ObservableObject {
       if let e = tokenError { self.settings.noteToken(e) }
       self.setupDoneHere = true
       self.refresh()
-      self.checkToken()
+      self.checkClaude()
       self.checkLoginItem()
     }
   }
 
-  func checkToken() {
-    guard AppPaths.mode == .bundled || setupDoneHere, !needsSetup, !AppPaths.translocated else { return tokenMissing = false }
+  /// The strip's rule (SetupAssist.needsConnect) for a shared build and after a setup here. The bot is asked
+  /// (`onboard status`) only when .env has no token: when the window opens, after a token save and after a login, never on
+  /// the 3 s refresh.
+  func checkClaude() {
     settings.refreshToken()
-    tokenMissing = settings.tokenSet == false
+    if claudeStripShown && settings.tokenSet == false { link.refresh() }
+    recomputeClaude()
   }
+
+  private var claudeStripShown: Bool { (AppPaths.mode == .bundled || setupDoneHere) && !needsSetup && !AppPaths.translocated }
+
+  private func recomputeClaude() { claudeMissing = claudeStripShown && SetupAssist.needsConnect(tokenSet: settings.tokenSet, link: link.state) }
 
   func checkLoginItem() {
     guard AppPaths.mode == .bundled, !needsSetup, !AppPaths.translocated else { return loginItemOff = false }
@@ -152,12 +181,53 @@ final class DashboardModel: ObservableObject {
     probe = Probe.read()
     store.reload()
     refreshedAt = Env.now
+    if !showOnboarding && onboardingDue { showOnboarding = true }
   }
+
+  /// The guide shows by itself (OnboardingFlow.shouldShow).
+  var onboardingDue: Bool {
+    OnboardingFlow.shouldShow(
+      configExists: FileManager.default.fileExists(atPath: configURL.path), needsSetup: needsSetup, translocated: AppPaths.translocated,
+      testRun: Env.isTestRun() || Env.snapshot, finished: onboarding.progress.finished, dismissed: onboardingDismissed)
+  }
+
+  /// Its first showing opens the window even when the app started at login.
+  var onboardingOpensWindow: Bool { OnboardingFlow.opensWindow(shouldShow: onboardingDue, seen: onboarding.progress.seen) }
+
+  /// 설정 › 처음 설정 다시 보기.
+  func openOnboarding() {
+    onboarding.restart()
+    onboardingDismissed = false
+    showOnboarding = true
+  }
+
+  /// 나중에: the place reached is kept; it shows again at the app's next launch.
+  func closeOnboarding() {
+    onboardingDismissed = true
+    showOnboarding = false
+  }
+
+  /// 완료.
+  func finishOnboarding() {
+    onboarding.go(.done)
+    onboarding.next(skip: false)
+    showOnboarding = false
+  }
+
+  #if SLACKME_SELFTEST
+  /// `--snapshot … --onboarding <step>`; SLACKME_TEST_HOOKS=installed|missing draws a made-up hook state (live, the save
+  /// tool reports it).
+  func showOnboardingForSnapshot(_ step: OnboardingStep) {
+    onboarding.showForSnapshot(step)
+    if let h = Env.test("HOOKS") { settings.hooks = HooksStatus.snapshotFake(installed: h == "installed") }
+    showOnboarding = true
+  }
+  #endif
 
   /// Refresh every 3 s only while the window is open.
   func start() {
     refresh()
-    checkToken()
+    checkClaude()
     checkLoginItem()
     timer?.invalidate()
     timer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in Task { @MainActor in self?.refresh() } }
@@ -195,6 +265,8 @@ struct DashboardRoot: View {
         TranslocatedPage()
       } else if m.needsSetup {
         SetupPage(s: m.setup, snapshot: snapshot)
+      } else if m.showOnboarding {
+        OnboardingPage(m: m, o: m.onboarding, s: m.settings, snapshot: snapshot)
       } else {
         DashboardBody(m: m, snapshot: snapshot)
       }
@@ -229,11 +301,8 @@ struct DashboardBody: View {
               }
               Hairline()
             }
-            if m.tokenMissing {
-              Banner(icon: "key", text: "Claude 토큰이 아직 없어요 · 설정 › 나 › Claude 토큰", button: "설정 열기") {
-                m.settings.section = "principal"
-                m.page = .settings
-              }
+            if m.claudeMissing {
+              ClaudeStrip(m: m, link: m.link)
               Hairline()
             }
             if m.loginItemOff {
@@ -242,7 +311,7 @@ struct DashboardBody: View {
             }
             // Offscreen: pin the page to the top and crop the overflow (what the live ScrollView shows before scrolling).
             if m.page == .docs {
-              DocsPage(d: m.docs)  // fills the card and scrolls itself
+              DocsPage(d: m.docs, m: m, snapshot: snapshot)  // fills the card and scrolls itself
             } else if m.page == .reviews, let t = m.tour {
               TourWebView(file: t.file)  // the PR's tour in place of the list (scrolls itself)
             } else if snapshot {
@@ -278,6 +347,29 @@ struct DashboardBody: View {
     }
     .padding(24)
     .frame(maxWidth: .infinity, alignment: .topLeading)
+  }
+}
+
+/// Claude 연결 필요: 연결하기 runs the bot's login (the browser) right here; 토큰으로 opens 설정 › 나. A bot that cannot log in
+/// from here (no `onboard`) only points to the token, as before.
+struct ClaudeStrip: View {
+  @ObservedObject var m: DashboardModel
+  @ObservedObject var link: ClaudeLinkModel
+  var body: some View {
+    let settings = { () -> Void in
+      m.settings.section = "principal"
+      m.page = .settings
+    }
+    if link.loggingIn {
+      Banner(icon: "key", text: "브라우저가 열리면 승인해 주세요 · 봇의 Claude를 연결하는 중이에요", button: "취소", action: { link.cancelLogin() }, spinning: true)
+    } else if link.canLogin {
+      let failed = link.loginNote.flatMap { $0.1 == .bad ? $0.0 : nil }
+      Banner(
+        icon: "key", text: failed.map { "연결하지 못했어요 · \($0)" } ?? "봇의 Claude 연결이 필요해요 · 연결해야 답을 써요", button: "Claude 연결하기",
+        action: { link.login() }, secondary: ("토큰으로", settings))
+    } else {
+      Banner(icon: "key", text: "봇의 Claude 연결이 필요해요 · 설정 › 나 › Claude 연결에서 토큰을 넣어 주세요", button: "설정 열기", action: settings)
+    }
   }
 }
 
@@ -407,7 +499,7 @@ struct SpacePanel: View {
       case .dashboard: dashboardItems
       case .activity: activityItems
       case .status: statusItems
-      case .docs: DocsPanelItems(d: m.docs)
+      case .docs: DocsPanelItems(d: m.docs, imported: m.files.docs.count, pending: m.files.docs.filter { $0.status == "pending" }.count)
       case .settings: SettingsPanelItems(s: m.settings)
       }
       Spacer(minLength: 0)
@@ -519,7 +611,7 @@ struct PageHeader: View {
     HStack(spacing: 8) {
       Image(systemName: m.page.icon).font(.system(size: 14)).foregroundStyle(p.mutedFg)
       switch m.page {
-      case .docs: DocsHeader(d: m.docs)
+      case .docs: DocsHeader(d: m.docs, i: m.imports)
       case .settings: SettingsHeader(s: m.settings, m: m)
       case .reviews where m.tour != nil: TourHeader(m: m)
       default: headerTail

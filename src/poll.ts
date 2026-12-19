@@ -4,10 +4,9 @@
  * every MCP read/post and every answer is its own short `claude -p` run.
  */
 import { selfCheckGuards } from "./hookcmd.ts";
-import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { loadConfig, postMode, STATE_DIR } from "./config.ts";
+import { DATA_ROOT, loadConfig, postMode, STATE_DIR } from "./config.ts";
 import { Core } from "./core.ts";
 import { type DigestItem, digestMessages } from "./knowledge.ts";
 import { type FetchedMessage, getReactions, readMessage, readRecent, readThread, searchChannels } from "./mcpfetch.ts";
@@ -26,44 +25,25 @@ import { startSignalServer } from "./signal.ts";
 import { JsonStore, log } from "./state.ts";
 import { isDmChannel, ownerAnsweredAfter, threadReason, triggerReason, type TriggerReason } from "./trigger.ts";
 import { hasLegacyMarker, isBotPost, isOwnPost, rememberPost } from "./posted.ts";
+import { takeOver } from "./takeover.ts";
 
 /**
- * Single instance. Two pollers sharing state/ would double-answer and could race on approvals, so a
- * new process takes over: it stops whatever poll.ts the pid file names, then records itself.
+ * Single instance per data root. Two pollers sharing state/ would double-answer and could race on approvals, so a new
+ * process takes over (src/takeover.ts): it stops the bot the pid file names — only one PROVABLY serving this data root —
+ * then records itself. A bot whose data root cannot be told is left running, and this one does not start (exit 1).
  */
 const PID_FILE = path.join(STATE_DIR, "poll.pid");
-function takeOver(): void {
-  try {
-    const old = Number(fs.readFileSync(PID_FILE, "utf8").trim());
-    if (old && old !== process.pid) {
-      const cmd = execFileSync("ps", ["-o", "command=", "-p", String(old)]).toString();
-      if (cmd.includes("src/poll.ts")) {
-        process.kill(old, "SIGTERM");
-        const until = Date.now() + 5000;
-        while (Date.now() < until) {
-          try { process.kill(old, 0); } catch { break; } // gone
-          execFileSync("sleep", ["0.2"]);
-        }
-        try { process.kill(old, "SIGKILL"); } catch { /* already exited */ }
-        console.log(new Date().toISOString(), "[boot]", `이전 poll.ts(${old})를 종료하고 이어받음`);
-      }
-    }
-  } catch {
-    /* no pid file, or the old process is already gone */
-  }
-  fs.mkdirSync(STATE_DIR, { recursive: true });
-  fs.writeFileSync(PID_FILE, String(process.pid));
-}
-takeOver();
+if (takeOver({ pidFile: PID_FILE, dataRoot: DATA_ROOT, log: (m) => log("boot", m) }).refuse) process.exit(1);
 
 const cfg = loadConfig();
-// Shadow — decided before anything can act: nothing leaves the machine. Slack posts go to state/shadow.log (post()),
-// pack actions are dry runs (DRY_RUN for Core) and the review worker never posts to GitHub or the review site.
+// Shadow — decided before anything can act: nothing leaves the machine. Slack posts go to state/shadow.log (post()), pack
+// actions never run and approvals stay as they are (Core's shadow; DRY_RUN is still set for the texts that show it), and
+// the review worker never posts to GitHub, the review site or the Docs write-up, nor touches the live bot's review jobs.
 const guardProblems = selfCheckGuards();
 for (const g of guardProblems) log("boot", `가드 점검 실패: ${g}`);
 const SHADOW = postMode(cfg) === "shadow" || guardProblems.length > 0;
 if (SHADOW) process.env.DRY_RUN = "1";
-const core = new Core(cfg, undefined, undefined, "markdown");
+const core = new Core(cfg, undefined, undefined, "markdown", SHADOW);
 const model = cfg.trigger.posterModel;
 
 interface PollState {
@@ -366,7 +346,7 @@ const reviewDeps = {
 };
 const reviewWorker = startReviewWorker(reviewDeps);
 core.onReviewRequest = (req) => {
-  const r = enqueueReview(cfg, req);
+  const r = enqueueReview(cfg, req, SHADOW);
   activity({ kind: "review", repo: req.repo, number: req.number, channel: req.channel, threadTs: req.threadTs, requester: req.requester, status: r.ok ? "queued" : "declined", note: r.ok ? (req.force ? "다시 돌리기" : undefined) : r.reason });
   if (!r.ok) return r;
   reviewWorker.wake();

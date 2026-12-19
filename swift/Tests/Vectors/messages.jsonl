@@ -1,0 +1,69 @@
+{"fn":"noDot","input":["a"],"output":"a"}
+{"fn":"noDot","input":["a."],"output":"a"}
+{"fn":"noDot","input":["a. "],"output":"a"}
+{"fn":"noDot","input":[" a。。"],"output":"a"}
+{"fn":"noDot","input":["a.b."],"output":"a.b"}
+{"fn":"noDot","input":["..."],"output":""}
+{"fn":"noDot","input":[""],"output":""}
+{"fn":"noDot","input":["a!."],"output":"a!"}
+{"fn":"emo","input":["white_check_mark"],"output":":white_check_mark:"}
+{"fn":"tick","input":["#1"],"output":"`#1`"}
+{"fn":"approvalText.policyBlocked","input":[["하루 한도 초과","허용 목록에 없음."]],"output":"정책에 걸려서 실행 못 해요\n1) 하루 한도 초과\n2) 허용 목록에 없음"}
+{"fn":"approvalText.policyBlocked","input":[["한도 초과."]],"output":"정책에 걸려서 실행 못 해요 한도 초과"}
+{"fn":"approvalText.policyBlocked","input":[[]],"output":"정책에 걸려서 실행 못 해요"}
+{"fn":"approvalText.policyBlocked","input":[["a。"," b. ","c"]],"output":"정책에 걸려서 실행 못 해요\n1) a\n2) b\n3) c"}
+{"fn":"approvalText.notExecuted","input":["1"],"output":"`#1` 실행 못 했어요"}
+{"fn":"approvalText.rejected","input":["1"],"output":"`#1` 취소했어요 실행 안 해요"}
+{"fn":"approvalText.expired","input":["1"],"output":"`#1` 승인 시간 지나서 취소됐어요 필요하면 다시 요청해 주세요"}
+{"fn":"approvalText.expired","input":["1",false],"output":"`#1` 승인 시간 지나서 취소됐어요"}
+{"fn":"approvalText.failed","input":["1","request timed out."],"output":"`#1` 실행 못 했어요 request timed out"}
+{"fn":"approvalText.notExecuted","input":["a1b2c3d4"],"output":"`#a1b2c3d4` 실행 못 했어요"}
+{"fn":"approvalText.rejected","input":["a1b2c3d4"],"output":"`#a1b2c3d4` 취소했어요 실행 안 해요"}
+{"fn":"approvalText.expired","input":["a1b2c3d4"],"output":"`#a1b2c3d4` 승인 시간 지나서 취소됐어요 필요하면 다시 요청해 주세요"}
+{"fn":"approvalText.expired","input":["a1b2c3d4",false],"output":"`#a1b2c3d4` 승인 시간 지나서 취소됐어요"}
+{"fn":"approvalText.failed","input":["a1b2c3d4","request timed out."],"output":"`#a1b2c3d4` 실행 못 했어요 request timed out"}
+{"fn":"approvalText.notExecuted","input":["-"],"output":"`#-` 실행 못 했어요"}
+{"fn":"approvalText.rejected","input":["-"],"output":"`#-` 취소했어요 실행 안 해요"}
+{"fn":"approvalText.expired","input":["-"],"output":"`#-` 승인 시간 지나서 취소됐어요 필요하면 다시 요청해 주세요"}
+{"fn":"approvalText.expired","input":["-",false],"output":"`#-` 승인 시간 지나서 취소됐어요"}
+{"fn":"approvalText.failed","input":["-","request timed out."],"output":"`#-` 실행 못 했어요 request timed out"}
+{"fn":"answerText.error","input":[],"output":"답변을 못 만들었어요 잠시 후에 다시 불러 주세요"}
+{"fn":"answerText.reviewDeclined","input":["PR 리뷰 기능이 지금 꺼져 있어요."],"output":"PR 리뷰 기능이 지금 꺼져 있어요"}
+{"fn":"answerText.reviewDeclined","input":["x"],"output":"x"}
+{"fn":"answerText.reviewDeclined","input":["`a/b` 는 아니에요."],"output":"`a/b` 는 아니에요"}
+{"fn":"reviewSummary","input":[{"number":7,"findings":[{"severity":"minor","titleKo":"이슈 1.","path":"src/app/a1.ts","line":1},{"severity":"major","titleKo":"이슈 2.","path":"src/app/a2.ts","line":2},{"severity":"blocking","titleKo":"이슈 3.","path":"src/app/a3.ts","line":3},{"severity":"major","titleKo":"이슈 4.","path":"src/app/a4.ts","line":4},{"severity":"minor","titleKo":"이슈 5.","path":"src/app/a5.ts","line":5},{"severity":"major","titleKo":"이슈 6.","path":"src/app/a6.ts","line":6},{"severity":"minor","titleKo":"이슈 7.","path":"src/app/a7.ts","line":7}],"openRaised":1,"resolved":["로그 정리"],"cleanLead":"","pageUrl":"https://example.com/review","control":"제가 :white_check_mark: 누르면 GitHub에 라인 코멘트로 올라가요 :x:면 안 올리고 24시간 지나면 만료돼요"}],"output":"#7 봤는데 실질적인 이슈 7개 있어요\n1) 이슈 3 · 중요 (`src/app/a3.ts:3`)\n2) 이슈 2 (`src/app/a2.ts:2`)\n3) 이슈 4 (`src/app/a4.ts:4`)\n4) 이슈 6 (`src/app/a6.ts:6`)\n5) 이슈 1 · 사소 (`src/app/a1.ts:1`)\n외 2개는 리뷰 페이지에 있어요\n전에 단 지적 1개도 아직 남아 있어요\n지난 리뷰 지적 1개는 고쳐졌어요 (로그 정리)\n리뷰 페이지 https://example.com/review\n제가 :white_check_mark: 누르면 GitHub에 라인 코멘트로 올라가요 :x:면 안 올리고 24시간 지나면 만료돼요"}
+{"fn":"reviewSummary","input":[{"number":7,"findings":[{"severity":"minor","titleKo":"이슈 1.","path":"src/app/a1.ts","line":1},{"severity":"major","titleKo":"이슈 2.","path":"src/app/a2.ts","line":2},{"severity":"blocking","titleKo":"이슈 3.","path":"src/app/a3.ts","line":3},{"severity":"major","titleKo":"이슈 4.","path":"src/app/a4.ts","line":4},{"severity":"minor","titleKo":"이슈 5.","path":"src/app/a5.ts","line":5},{"severity":"major","titleKo":"이슈 6.","path":"src/app/a6.ts","line":6},{"severity":"minor","titleKo":"이슈 7.","path":"src/app/a7.ts","line":7}],"openRaised":0,"resolved":[],"cleanLead":"","control":""}],"output":"#7 봤는데 실질적인 이슈 7개 있어요\n1) 이슈 3 · 중요 (`src/app/a3.ts:3`)\n2) 이슈 2 (`src/app/a2.ts:2`)\n3) 이슈 4 (`src/app/a4.ts:4`)\n4) 이슈 6 (`src/app/a6.ts:6`)\n5) 이슈 1 · 사소 (`src/app/a1.ts:1`)\n외 2개"}
+{"fn":"reviewSummary","input":[{"number":5,"findings":[],"openRaised":0,"resolved":[],"cleanLead":"변경이 작고 테스트가 있어요","control":""}],"output":"#5 봤는데 문제없어 보여요\n변경이 작고 테스트가 있어요"}
+{"fn":"reviewSummary","input":[{"number":5,"findings":[],"openRaised":2,"resolved":["a","b","c"],"cleanLead":"무시됨","pageUrl":"https://p","control":"끝"}],"output":"#5 봤는데 새로 찾은 건 없고 전에 단 지적 2개가 아직 남아 있어요\n지난 리뷰 지적 3개는 고쳐졌어요 (a / b)\n리뷰 페이지 https://p\n끝"}
+{"fn":"reviewSummary","input":[{"number":9,"findings":[{"severity":"minor","titleKo":"이슈 1.","path":"src/app/a1.ts"},{"severity":"blocking","titleKo":"이슈 2.","path":"src/app/a2.ts","line":2}],"openRaised":0,"resolved":[],"cleanLead":"x","control":"제가 :white_check_mark: 누르면 GitHub에 라인 코멘트로 올라가요 :x:면 안 올리고 24시간 지나면 만료돼요"}],"output":"#9 봤는데 실질적인 이슈 2개 있어요\n1) 이슈 2 · 중요 (`src/app/a2.ts:2`)\n2) 이슈 1 · 사소 (`src/app/a1.ts`)\n제가 :white_check_mark: 누르면 GitHub에 라인 코멘트로 올라가요 :x:면 안 올리고 24시간 지나면 만료돼요"}
+{"fn":"reviewText.control","input":["APPROVE",{"approveEmoji":"ok","rejectEmoji":"no","ttlHours":1.5}],"output":"제가 :ok: 누르면 GitHub에서 승인돼요 :no:면 안 올리고 1.5시간 지나면 만료돼요"}
+{"fn":"reviewText.control","input":["COMMENT",{"approveEmoji":"ok","rejectEmoji":"no","ttlHours":1.5}],"output":"제가 :ok: 누르면 GitHub에 라인 코멘트로 올라가요 :no:면 안 올리고 1.5시간 지나면 만료돼요"}
+{"fn":"reviewText.notPosting","input":["차단 사유."],"output":"GitHub엔 안 올려요 (차단 사유)"}
+{"fn":"reviewText.alreadyOnGithub","input":[null],"output":"이 커밋 리뷰는 이미 GitHub에 올라가 있어요"}
+{"fn":"reviewText.sameCommitPosted","input":[3,null],"output":"#3은 같은 커밋으로 이미 GitHub에 올렸어요"}
+{"fn":"reviewText.approved","input":[null],"output":"GitHub에서 승인 드렸습니다"}
+{"fn":"reviewText.commented","input":[2,null,null],"output":"GitHub에 코멘트 2개 올렸어요"}
+{"fn":"reviewText.commented","input":[2,null,true],"output":"GitHub에 코멘트 2개 올렸어요 (라인 위치가 거부돼서 본문에 모았어요)"}
+{"fn":"reviewText.commented","input":[2,null,false],"output":"GitHub에 코멘트 2개 올렸어요"}
+{"fn":"reviewText.sameCommitReviewed","input":[4,"abc1234",{"posted":true},null],"output":"#4은 같은 커밋(`abc1234`)으로 이미 리뷰했어요 GitHub에도 올라가 있어요"}
+{"fn":"reviewText.sameCommitReviewed","input":[4,"abc1234",{"posted":true},"https://page"],"output":"#4은 같은 커밋(`abc1234`)으로 이미 리뷰했어요 GitHub에도 올라가 있어요\n리뷰 페이지 https://page"}
+{"fn":"reviewText.sameCommitReviewed","input":[4,"abc1234",{"posted":false},null],"output":"#4은 같은 커밋(`abc1234`)으로 이미 리뷰했어요 앞 스레드에서 승인 기다리는 중이에요"}
+{"fn":"reviewText.sameCommitReviewed","input":[4,"abc1234",{"posted":false},"https://page"],"output":"#4은 같은 커밋(`abc1234`)으로 이미 리뷰했어요 앞 스레드에서 승인 기다리는 중이에요\n리뷰 페이지 https://page"}
+{"fn":"reviewText.alreadyOnGithub","input":["https://g/1"],"output":"이 커밋 리뷰는 이미 GitHub에 올라가 있어요 https://g/1"}
+{"fn":"reviewText.sameCommitPosted","input":[3,"https://g/1"],"output":"#3은 같은 커밋으로 이미 GitHub에 올렸어요 https://g/1"}
+{"fn":"reviewText.approved","input":["https://g/1"],"output":"GitHub에서 승인 드렸습니다 https://g/1"}
+{"fn":"reviewText.commented","input":[2,"https://g/1",null],"output":"GitHub에 코멘트 2개 올렸어요 https://g/1"}
+{"fn":"reviewText.commented","input":[2,"https://g/1",true],"output":"GitHub에 코멘트 2개 올렸어요 (라인 위치가 거부돼서 본문에 모았어요) https://g/1"}
+{"fn":"reviewText.commented","input":[2,"https://g/1",false],"output":"GitHub에 코멘트 2개 올렸어요 https://g/1"}
+{"fn":"reviewText.sameCommitReviewed","input":[4,"abc1234",{"posted":true,"url":"https://g/1"},null],"output":"#4은 같은 커밋(`abc1234`)으로 이미 리뷰했어요 GitHub에도 올라가 있어요 https://g/1"}
+{"fn":"reviewText.sameCommitReviewed","input":[4,"abc1234",{"posted":true,"url":"https://g/1"},"https://page"],"output":"#4은 같은 커밋(`abc1234`)으로 이미 리뷰했어요 GitHub에도 올라가 있어요 https://g/1\n리뷰 페이지 https://page"}
+{"fn":"reviewText.sameCommitReviewed","input":[4,"abc1234",{"posted":false,"url":"https://g/1"},null],"output":"#4은 같은 커밋(`abc1234`)으로 이미 리뷰했어요 앞 스레드에서 승인 기다리는 중이에요"}
+{"fn":"reviewText.sameCommitReviewed","input":[4,"abc1234",{"posted":false,"url":"https://g/1"},"https://page"],"output":"#4은 같은 커밋(`abc1234`)으로 이미 리뷰했어요 앞 스레드에서 승인 기다리는 중이에요\n리뷰 페이지 https://page"}
+{"fn":"reviewText.postFailed","input":[],"output":"GitHub에 리뷰를 못 올렸어요 확인이 필요해요"}
+{"fn":"reviewText.interruptedTwice","input":[3],"output":"#3 리뷰가 두 번 중간에 끊겼어요 다시 요청해 주세요"}
+{"fn":"reviewText.failed","input":[3,"시간 초과."],"output":"#3 리뷰를 끝내지 못했어요 시간 초과"}
+{"fn":"reviewText.internalError","input":[],"output":"중간에 오류가 났어요"}
+{"fn":"reviewText.expired","input":[3],"output":"#3 리뷰 게시는 승인 시간 지나서 취소됐어요 필요하면 다시 요청해 주세요"}
+{"fn":"reviewText.rejected","input":[3],"output":"넵 #3 리뷰는 GitHub에 안 올릴게요"}
+{"fn":"reviewText.leakBlocked","input":[3],"output":"#3 리뷰 결과에 민감해 보이는 게 있어서 여기엔 안 올렸어요"}
+{"fn":"reviewText.skipped","input":["건너뜀."],"output":"건너뜀"}

@@ -41,7 +41,6 @@ test("app-save init: a new install from templates, private permissions, config l
   assert.equal(r.ok, true, r.error);
   assert.ok(r.changed?.includes("config/slackme.json"));
   for (const f of ["config/slackme.json", ".env", "workspace/AGENTS.md", "profile/owner-preferences.md"]) assert.ok(fs.existsSync(path.join(data, f)), f);
-  assert.ok(!fs.existsSync(path.join(data, "config/ambient-cs.json")), "new installs get the new name only");
   assert.equal(mode(".env"), "600");
   assert.equal(mode("config/slackme.json"), "600");
   assert.equal(mode("state"), "700");
@@ -62,17 +61,6 @@ test("app-save init: a new install from templates, private permissions, config l
   const text = fs.readFileSync(path.join(data, "config/slackme.json"), "utf8");
   for (const id of text.match(/\b[UCGDT]0[A-Z0-9]{6,}\b/g) ?? []) assert.ok(["U0FAKEUSER1", "C0FAKECHAN1"].includes(id), id);
   assert.equal(save({ kind: "init", principal: { name: "x" }, slackUserId: "U0FAKEUSER1" }).ok, false, "never overwrites a config");
-});
-
-test("app-save init: an install set up before the rename (config/ambient-cs.json) is never set up again", () => {
-  const old = fs.mkdtempSync(path.join(os.tmpdir(), "acs old "));
-  fs.mkdirSync(path.join(old, "config"));
-  fs.writeFileSync(path.join(old, "config", "ambient-cs.json"), "{}\n", { mode: 0o600 });
-  const r = save({ kind: "init", principal: { name: "민준" }, slackUserId: "U0FAKEUSER1" }, envFor(old));
-  assert.equal(r.ok, false);
-  assert.ok(!fs.existsSync(path.join(old, "config", "slackme.json")));
-  assert.deepEqual(fs.readdirSync(path.join(old, "config")), ["ambient-cs.json"], "no second config");
-  for (const f of [".env", "workspace", "profile"]) assert.ok(!fs.existsSync(path.join(old, f)), `${f} not created`);
 });
 
 test("app-save secret: token into .env 0600, never echoed; bad keys and shapes refused", () => {

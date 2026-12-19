@@ -1,6 +1,7 @@
 SlackMe 설치 안내
 
 내 Slack 계정으로, 내 말투를 배워서 동료 질문에 답해 주는 봇이에요. 이 앱 하나에 다 들어 있어요.
+봇은 맥에서 바로 도는 프로그램이라 Node.js 같은 것을 따로 설치하지 않아도 돼요.
 
 필요한 것
 - Apple Silicon 맥(M1 이상), macOS 14 이상
@@ -11,10 +12,15 @@ SlackMe 설치 안내
 1. 압축을 풀고 SlackMe.app을 응용 프로그램 폴더로 옮겨요. 옮긴 다음에 열어야 해요.
 2. 터미널에 한 줄 붙여 넣어요 (인터넷에서 받은 앱이라 macOS가 걸어 둔 표시를 지워요):
    xattr -dr com.apple.quarantine /Applications/SlackMe.app
-3. SlackMe를 열면 시작하기 화면이 나와요.
-   - 이름, Slack 멤버 ID(Slack 내 프로필 → ⋮ → 멤버 ID 복사)
-   - Claude 토큰: 터미널에서 claude setup-token 을 실행하고 나온 토큰을 붙여 넣어요
-   - 지켜볼 채널 링크(선택), 코드 레포(선택)
+3. SlackMe를 열면 시작하기 화면이 나와요. 설정은 Claude가 해요.
+   - 'Claude에게 맡기기'를 눌러요. Claude가 내 Slack 프로필(이름, 멤버 ID)과 최근 대화가 많은 채널,
+     이 맥의 코드 레포를 찾아 칸을 채워요(1분쯤 걸려요). Claude는 읽기만 하고, 결과는 이 맥에만 저장돼요.
+   - 채워진 내용을 확인해요. 채널과 레포는 체크를 켜고 끄고, 더 넣을 것은 '직접 추가'에 적어요.
+   - '봇의 Claude'가 '연결 필요'이면 'Claude 연결하기'를 눌러요. 브라우저가 열리면 승인해 주세요.
+     또는 '다른 방법: 토큰 붙여 넣기'를 열고, 터미널에서 claude setup-token 을 실행해 나온 토큰을 붙여 넣어요.
+   - Slack 커넥터를 쓰지 않거나 직접 쓰고 싶으면 '직접 입력할게요'를 눌러 이름,
+     Slack 멤버 ID(Slack 내 프로필 → ⋮ → 멤버 ID 복사), 채널 링크, 코드 레포를 적어요.
+   - 다 됐으면 시작을 눌러요.
 4. 처음에는 연습 모드예요. 답을 쓰기만 하고 Slack에 보내지 않아요.
    대시보드의 활동에서 어떤 답을 썼는지 보고, 괜찮으면 설정에서 '실제로 보내기'로 바꿔요.
 
@@ -25,3 +31,21 @@ SlackMe 설치 안내
 - 메뉴 막대의 SlackMe 아이콘에서 대시보드를 열어요. 앱을 끄면 봇도 꺼져요.
 - 설정의 '즉시 깨우기'를 켜면 macOS 전체 디스크 접근 권한이 필요해요(설정 화면의 버튼이 안내해요).
   새 버전으로 바꿀 때마다 그 권한을 한 번 다시 줘야 해요: 목록에서 SlackMeWatcher를 지웠다가 다시 추가.
+- 답은 Claude Code로 써요. codex나 agy(Antigravity)는 답에 쓰지 않아요.
+  agy가 설치돼 있으면 PR 리뷰의 1차 검토에만 쓰고, 없으면 그 단계를 건너뛰어요.
+
+작업 기록 (선택, 처음에는 꺼져 있어요)
+- 내 Claude Code 작업 세션에서 결정·결과·과정을 세션마다 정리해 두는 기능이에요. 설정 › 작업 기록에서 켜고,
+  기록할 프로젝트 폴더를 적어요. 그 폴더 아래의 세션만 읽어요.
+- 기록을 답의 근거로도 쓸지, 나만 볼지 고를 수 있어요.
+- 세션이 끝날 때 기록을 넘겨 주는 Claude Code 훅이 필요해요. 같은 화면의 설치 버튼을 누르면
+  ~/.claude/settings.json 에 넣을 항목을 먼저 그대로 보여 주고, 확인을 눌러야만 바꿔요(다른 설정은 그대로).
+
+Slack 연결 방식
+- 기본은 claude.ai의 Slack 커넥터예요. 토큰이 필요 없어요.
+- Slack 사용자 토큰(xoxp-로 시작)으로 직접 연결할 수도 있어요(실험적).
+  1. 대시보드 › 문서 › 설정 원본 (JSON)에 "backends": {"slack": "webapi"} 를 넣어요.
+  2. ~/Library/Application Support/SlackMe/.env 파일에 SLACK_USER_TOKEN=xoxp-… 한 줄을 넣어요.
+     토큰은 시작하기에서 넣은 내 멤버 ID의 것이어야 해요(봇이 켜질 때 확인해요).
+  토큰에 필요한 권한: search:read, channels:history, groups:history, im:history, mpim:history,
+  users:read, reactions:read, chat:write. 회사에 따라 직접 만든 Slack 앱을 막아 둔 곳도 있어요.

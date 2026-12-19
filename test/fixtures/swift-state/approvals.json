@@ -1,0 +1,87 @@
+{
+  "approvals": [
+    {
+      "intent": {
+        "type": "fake_ping",
+        "n": 1
+      },
+      "summary": "ping 1",
+      "amount": "1 FAKE",
+      "channel": "C0FAKECHAN1",
+      "threadTs": "1700000000.000100",
+      "requestMsgTs": "1700000000.000100",
+      "approvalMsgTs": "1700000000.000200",
+      "requester": "UFAKE00002",
+      "id": "a1b2c3d4",
+      "createdAt": 1700000000000,
+      "expiresAt": 1700001800000,
+      "status": "pending",
+      "key": "{\"n\":1,\"type\":\"fake_ping\"}"
+    },
+    {
+      "intent": {
+        "type": "fake_ping",
+        "n": 2
+      },
+      "summary": "ping 2",
+      "amount": "2 FAKE",
+      "channel": "C0FAKECHAN1",
+      "threadTs": "1700000001.000100",
+      "requestMsgTs": "1700000001.000100",
+      "approvalMsgTs": "",
+      "requester": "UFAKE00001",
+      "id": "b2c3d4e5",
+      "createdAt": 1700000001000,
+      "expiresAt": 1700001801000,
+      "status": "done",
+      "key": "{\"n\":2,\"type\":\"fake_ping\"}",
+      "result": "r2"
+    },
+    {
+      "intent": {
+        "type": "fake_ping",
+        "n": 3
+      },
+      "summary": "ping 3",
+      "amount": "3 FAKE",
+      "channel": "C0FAKECHAN1",
+      "threadTs": "1700000002.000100",
+      "requestMsgTs": "1700000002.000100",
+      "approvalMsgTs": "",
+      "requester": "UFAKE00001",
+      "id": "c3d4e5f6",
+      "createdAt": 1700000002000,
+      "expiresAt": 1700001802000,
+      "status": "failed",
+      "key": "{\"n\":3,\"type\":\"fake_ping\"}",
+      "result": "unlucky number",
+      "late": {
+        "at": 1700000009000,
+        "ok": true,
+        "spent": "3",
+        "text": "pinged 3 after all"
+      }
+    },
+    {
+      "intent": {
+        "type": "fake_ping",
+        "n": 4
+      },
+      "summary": "ping 4",
+      "amount": "4 FAKE",
+      "channel": "C0FAKECHAN1",
+      "threadTs": "1700000003.000100",
+      "requestMsgTs": "1700000003.000100",
+      "approvalMsgTs": "",
+      "requester": "UFAKE00001",
+      "id": "d4e5f6a7",
+      "createdAt": 1700000003000,
+      "expiresAt": 1700001803000,
+      "status": "executing",
+      "key": "{\"n\":4,\"type\":\"fake_ping\"}"
+    }
+  ],
+  "spent": {
+    "2023-11-14": "2000000000000000000"
+  }
+}

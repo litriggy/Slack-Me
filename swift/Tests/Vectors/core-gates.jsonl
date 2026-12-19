@@ -1,0 +1,33 @@
+{"fn":"parseVerdict","input":{"raw":"in_scope"},"output":"in_scope"}
+{"fn":"parseVerdict","input":{"raw":"personal"},"output":"personal"}
+{"fn":"parseVerdict","input":{"raw":"off_topic"},"output":"off_topic"}
+{"fn":"parseVerdict","input":{"raw":"in_scope but also personal"},"output":"personal"}
+{"fn":"parseVerdict","input":{"raw":"I think yes"},"output":"off_topic"}
+{"fn":"parseVerdict","input":{"raw":""},"output":"off_topic"}
+{"fn":"parseVerdict","input":{"raw":"  IN_SCOPE \n"},"output":"in_scope"}
+{"fn":"parseVerdict","input":{"raw":"in_scope."},"output":"in_scope"}
+{"fn":"parseVerdict","input":{"raw":"in_scopex"},"output":"off_topic"}
+{"fn":"parseVerdict","input":{"raw":"Off_Topic"},"output":"off_topic"}
+{"fn":"parseVerdict","input":{"raw":"not personal"},"output":"personal"}
+{"fn":"parseVerdict","input":{"raw":"personally"},"output":"off_topic"}
+{"fn":"parseVerdict","input":{"raw":"in_scope\npersonal"},"output":"personal"}
+{"fn":"parseVerdict","input":{"raw":"verdict: in_scope"},"output":"off_topic"}
+{"fn":"parseVerdict","input":{"raw":"in_scope off_topic"},"output":"off_topic"}
+{"fn":"parseRoute","input":{"raw":"{\"route\":\"quick\",\"ack\":\"넵, 바로 볼게요!\"}"},"output":{"route":"quick","ack":"넵, 바로 볼게요!"}}
+{"fn":"parseRoute","input":{"raw":"sure: {\"route\":\"deep\",\"ack\":\"  코드 보고   정리할게요 \"}"},"output":{"route":"deep","ack":"코드 보고 정리할게요"}}
+{"fn":"parseRoute","input":{"raw":"nonsense"},"output":{"route":"deep","ack":""}}
+{"fn":"parseRoute","input":{"raw":"{}"},"output":{"route":"deep","ack":""}}
+{"fn":"parseRoute","input":{"raw":"{\"route\":\"quick\"}"},"output":{"route":"quick","ack":""}}
+{"fn":"parseRoute","input":{"raw":"{\"route\":\"QUICK\",\"ack\":5}"},"output":{"route":"deep","ack":"5"}}
+{"fn":"parseRoute","input":{"raw":"{\"route\":\"quick\",\"ack\":null}"},"output":{"route":"quick","ack":""}}
+{"fn":"parseRoute","input":{"raw":"{\"ack\":[1,2]}"},"output":{"route":"deep","ack":"1,2"}}
+{"fn":"parseRoute","input":{"raw":"{\"ack\":{\"a\":1}}"},"output":{"route":"deep","ack":"[object Object]"}}
+{"fn":"parseRoute","input":{"raw":"{\"ack\":true}"},"output":{"route":"deep","ack":"true"}}
+{"fn":"parseRoute","input":{"raw":"x { \"route\": \"quick\", \"ack\": \"a\" } y }"},"output":{"route":"deep","ack":""}}
+{"fn":"parseRoute","input":{"raw":"}{"},"output":{"route":"deep","ack":""}}
+{"fn":"parseRoute","input":{"raw":"{"},"output":{"route":"deep","ack":""}}
+{"fn":"parseRoute","input":{"raw":"}"},"output":{"route":"deep","ack":""}}
+{"fn":"parseRoute","input":{"raw":""},"output":{"route":"deep","ack":""}}
+{"fn":"parseRoute","input":{"raw":"{\"route\":\"quick\",\"ack\":\"가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가\"}"},"output":{"route":"quick","ack":"가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가"}}
+{"fn":"parseRoute","input":{"raw":"{\"route\":\"quick\",\"ack\":\"a\\n\\tb\\u00a0c\\u3000d\"}"},"output":{"route":"quick","ack":"a b c d"}}
+{"fn":"parseRoute","input":{"raw":"```json\n{\"route\":\"quick\",\"ack\":\"넵 바로 할게요\"}\n```"},"output":{"route":"quick","ack":"넵 바로 할게요"}}

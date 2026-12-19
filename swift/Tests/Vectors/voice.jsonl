@@ -1,0 +1,8 @@
+{"fn":"voiceShuffle","input":{"texts":["aa","ba","ca","da","ea","fa","ga","ha","ia","ja"],"n":10,"seed":1765800000000},"output":["fa","ia","ba","aa","ha","ca","da","ga","ja","ea"]}
+{"fn":"voiceShuffle","input":{"texts":["aa","ba","ca","da","ea","fa","ga","ha","ia","ja","ka","la","ma","na","oa","pa","qa","ra","sa","ta","ua","va","wa","xa","ya","za"],"n":5,"seed":1},"output":["za","ra","la","wa","ya"]}
+{"fn":"voiceShuffle","input":{"texts":["aa","ba","ca","da","ea","fa","ga","ha","ia","ja","ka","la","ma","na","oa","pa","qa","ra","sa","ta","ua","va","wa","xa","ya","za"],"n":26,"seed":0},"output":["za","ra","la","wa","ya","pa","ga","qa","ja","na","fa","sa","ta","xa","ia","ba","ma","ea","ha","ka","da","va","ua","oa","ca","aa"]}
+{"fn":"voiceShuffle","input":{"texts":["aa","ba","ca"],"n":10,"seed":2147483646},"output":["ba","ca","aa"]}
+{"fn":"voiceShuffle","input":{"texts":["aa","ba","ca","da","ea","fa","ga","ha","ia","ja","ka","la","ma","na","oa","pa","qa","ra","sa","ta","ua","va","wa","xa","ya","za"],"n":26,"seed":-12345.7},"output":["ba","da","oa","ea","xa","aa","fa","ka","na","ma","qa","ja","la","ca","ya","va","ga","sa","pa","ra","wa","ia","ta","za","ua","ha"]}
+{"fn":"voiceShuffle","input":{"texts":["aa"],"n":1,"seed":42},"output":["aa"]}
+{"fn":"voiceShuffle","input":{"texts":[],"n":10,"seed":7},"output":[]}
+{"fn":"voiceShuffle","input":{"texts":["aa","ba","ca","da","ea","fa","ga","ha","ia","ja","ka","la","ma","na","oa","pa","qa","ra","sa","ta"],"n":20,"seed":6442450946},"output":["ga","pa","sa","ja","ta","ia","da","fa","ea","ra","ka","na","qa","ba","ha","la","ca","oa","ma","aa"]}
