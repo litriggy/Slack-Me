@@ -277,9 +277,6 @@ struct RexHostsControl: View {
 
   var body: some View {
     VStack(alignment: .trailing, spacing: 8) {
-      if AppPaths.engine != .swift {
-        Text("Swift 봇에서 쓸 수 있어요 (config/bot-launch.json engine)").font(TS.caption).foregroundStyle(p.mutedFg).multilineTextAlignment(.trailing)
-      }
       VStack(spacing: 0) {
         if hosts.isEmpty {
           Text("아직 없어요").font(TS.caption).foregroundStyle(p.mutedFg).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).padding(.vertical, 9)

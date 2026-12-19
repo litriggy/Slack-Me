@@ -1,45 +1,27 @@
-// The Swift bot (slackme-bot) beside the TypeScript one (plan §1): which engine an install runs, how the app starts it
-// and its save tool (slackme-save), which running process counts as a bot, and the files only the Swift bot writes
-// (state/backends.json, state/session-memory.json). A config/bot-launch.json without "engine" means node: the rollback
-// path, exactly as before. Everything here is pure (every input passed in) so --selftest pins it.
+// The bot (slackme-bot): how the app starts it and its save tool (slackme-save), which running process counts as a
+// bot, and two files the bot writes for the app (state/backends.json, state/session-memory.json). Everything here is
+// pure (every input passed in) so --selftest pins it.
 
 import Foundation
 
-enum BotEngine: String { case node, swift }
-
-/// The process is a bot: node with src/poll.ts on its command line (./src/…, absolute paths), or slackme-bot running
-/// (no command, or `run`; `--data-root <dir>` may stand anywhere, as slackme-bot reads it); `slackme-bot ask …` and other
-/// one-off commands are not.
+/// The process is a bot: slackme-bot running (no command, or `run`; `--data-root <dir>` may stand anywhere, as
+/// slackme-bot reads it); `slackme-bot ask …` and other one-off commands are not.
 func isBotProcess(exe: String?, args: [String]?) -> Bool {
-  guard let exe else { return false }
-  switch (exe as NSString).lastPathComponent {
-  case "node": return args?.contains(where: { $0.contains("src/poll.ts") }) == true
-  case "slackme-bot":
-    guard let args else { return false }
-    var rest = Array(args.dropFirst())
-    while let i = rest.firstIndex(where: { $0 == "--data-root" || $0.hasPrefix("--data-root=") }) {
-      rest.removeSubrange(i..<min(rest.count, rest[i] == "--data-root" ? i + 2 : i + 1))
-    }
-    return rest.first.map { $0 == "run" } ?? true
-  default: return false
+  guard let exe, (exe as NSString).lastPathComponent == "slackme-bot", let args else { return false }
+  var rest = Array(args.dropFirst())
+  while let i = rest.firstIndex(where: { $0 == "--data-root" || $0.hasPrefix("--data-root=") }) {
+    rest.removeSubrange(i..<min(rest.count, rest[i] == "--data-root" ? i + 2 : i + 1))
   }
+  return rest.first.map { $0 == "run" } ?? true
 }
 
-/// An executable a bot runs as (poll.pid naming anything else is a stale pid reused by another program).
+/// The executable a bot runs as (poll.pid naming anything else is a stale pid reused by another program).
 func isBotExecutable(_ exe: String?) -> Bool {
   guard let exe else { return false }
-  return ["node", "slackme-bot"].contains((exe as NSString).lastPathComponent)
+  return (exe as NSString).lastPathComponent == "slackme-bot"
 }
 
 enum SwiftBot {
-  /// Bundled: slackme-bot when the app carries it, else node. Dev: bot-launch.json "engine": "swift", else node.
-  static func engine(mode: AppMode, bundledBot: String?, devLaunch: BotLaunch?) -> BotEngine {
-    switch mode {
-    case .bundled: return bundledBot != nil ? .swift : .node
-    case .dev: return devLaunch?.engine == "swift" ? .swift : .node
-    }
-  }
-
   /// slackme-bot's command: [bin, "run", "--data-root", <data root>] in the code root, with the bot's environment,
   /// SLACKME_CODE_ROOT and SLACKME_DATA_ROOT. The data root is always named, dev too (the checkout's own data included):
   /// slackme-bot run refuses to start without one, so it never falls back to its code root, and on the command line it is
@@ -48,33 +30,32 @@ enum SwiftBot {
   static func botCommand(
     mode: AppMode, codeRoot: String?, dataRoot: String, base: [String: String], bundledBot: String?, devLaunch: BotLaunch?,
     claude: String?, home: String, isExecutable: (String) -> Bool
-  ) -> NodeCommand? {
+  ) -> BotCommand? {
     guard let codeRoot, let bin = binary(mode: mode, bundledBot: bundledBot, devLaunch: devLaunch), isExecutable(bin) else { return nil }
     let env = environment(mode: mode, codeRoot: codeRoot, dataRoot: dataRoot, base: base, bin: bin, devLaunch: devLaunch, claude: claude, home: home)
-    return NodeCommand(argv: [bin, "run", "--data-root", dataRoot], cwd: codeRoot, env: env, note: nil)
+    return BotCommand(argv: [bin, "run", "--data-root", dataRoot], cwd: codeRoot, env: env)
   }
 
   /// slackme-save beside slackme-bot, run the same way. nil: none there.
   static func saveCommand(
     mode: AppMode, codeRoot: String?, dataRoot: String, base: [String: String], bundledBot: String?, devLaunch: BotLaunch?,
     claude: String?, home: String, isExecutable: (String) -> Bool
-  ) -> NodeCommand? {
+  ) -> BotCommand? {
     guard let codeRoot, let bin = binary(mode: mode, bundledBot: bundledBot, devLaunch: devLaunch) else { return nil }
     let save = (bin as NSString).deletingLastPathComponent + "/slackme-save"
     guard isExecutable(save) else { return nil }
-    return NodeCommand(argv: [save], cwd: codeRoot, env: environment(mode: mode, codeRoot: codeRoot, dataRoot: dataRoot, base: base, bin: bin, devLaunch: devLaunch, claude: claude, home: home), note: nil)
+    return BotCommand(argv: [save], cwd: codeRoot, env: environment(mode: mode, codeRoot: codeRoot, dataRoot: dataRoot, base: base, bin: bin, devLaunch: devLaunch, claude: claude, home: home))
   }
 
   /// `slackme-bot onboard <sub> --data-root <data root>` (status, discover, login: the setup page's), run like the bot
-  /// (same binary, code root and environment). nil without the Swift engine or its binary: the node bot has no such
-  /// command, and the setup page then offers the manual path only.
+  /// (same binary, code root and environment). nil without the binary: the setup page then offers the manual path only.
   static func onboardCommand(
-    _ sub: String, engine: BotEngine, mode: AppMode, codeRoot: String?, dataRoot: String, base: [String: String], bundledBot: String?,
+    _ sub: String, mode: AppMode, codeRoot: String?, dataRoot: String, base: [String: String], bundledBot: String?,
     devLaunch: BotLaunch?, claude: String?, home: String, isExecutable: (String) -> Bool
-  ) -> NodeCommand? {
-    guard engine == .swift, let codeRoot, let bin = binary(mode: mode, bundledBot: bundledBot, devLaunch: devLaunch), isExecutable(bin) else { return nil }
+  ) -> BotCommand? {
+    guard let codeRoot, let bin = binary(mode: mode, bundledBot: bundledBot, devLaunch: devLaunch), isExecutable(bin) else { return nil }
     let env = environment(mode: mode, codeRoot: codeRoot, dataRoot: dataRoot, base: base, bin: bin, devLaunch: devLaunch, claude: claude, home: home)
-    return NodeCommand(argv: [bin, "onboard", sub, "--data-root", dataRoot], cwd: codeRoot, env: env, note: nil)
+    return BotCommand(argv: [bin, "onboard", sub, "--data-root", dataRoot], cwd: codeRoot, env: env)
   }
 
   static func binary(mode: AppMode, bundledBot: String?, devLaunch: BotLaunch?) -> String? {
@@ -89,7 +70,7 @@ enum SwiftBot {
   ) -> [String: String] {
     var env: [String: String]
     switch mode {
-    case .bundled: env = botEnvironment(base, path: AppPaths.bundledPATH(node: bin, claude: claude, home: home))
+    case .bundled: env = botEnvironment(base, path: AppPaths.bundledPATH(bin: bin, claude: claude, home: home))
     case .dev: env = botEnvironment(base, path: devLaunch?.path ?? BotLaunch.defaultPath(home: home))
     }
     env[AppPaths.dataRootKey] = dataRoot
@@ -98,13 +79,11 @@ enum SwiftBot {
   }
 
   /// What is missing when no bot command could be made (the supervisor's and the editor's message).
-  static func missing(engine: BotEngine, mode: AppMode, codeRoot: String?, save: Bool) -> String {
-    if codeRoot == nil { return save ? "봇 코드를 찾지 못했어요 · 앱을 다시 받아 주세요" : "봇 코드 (src/poll.ts)" }
-    switch (engine, mode) {
-    case (.swift, .bundled): return save ? "앱 안의 slackme-save를 찾지 못했어요 · 앱을 다시 받아 주세요" : "slackme-bot (Contents/MacOS)"
-    case (.swift, .dev): return save ? "slackme-save를 찾지 못했어요 (config/bot-launch.json bin 옆)" : "slackme-bot (config/bot-launch.json bin)"
-    case (.node, .bundled): return save ? "앱 안의 node를 찾지 못했어요 · 앱을 다시 받아 주세요" : "node (Contents/MacOS/node)"
-    case (.node, .dev): return save ? "node를 찾지 못했어요 (config/bot-launch.json)" : "node (config/bot-launch.json, ~/.nvm, Homebrew)"
+  static func missing(mode: AppMode, codeRoot: String?, save: Bool) -> String {
+    if codeRoot == nil { return save ? "봇 코드를 찾지 못했어요 · 앱을 다시 받아 주세요" : "봇 코드 (앱의 Contents/Resources/bot, 또는 체크아웃의 swift/)" }
+    switch mode {
+    case .bundled: return save ? "앱 안의 slackme-save를 찾지 못했어요 · 앱을 다시 받아 주세요" : "slackme-bot (Contents/MacOS)"
+    case .dev: return save ? "slackme-save를 찾지 못했어요 (config/bot-launch.json bin 옆)" : "slackme-bot (config/bot-launch.json bin)"
     }
   }
 }
@@ -361,21 +340,24 @@ struct HooksStatus: Equatable {
 }
 
 #if SLACKME_SELFTEST
-/// The Swift-only parts of the install rules (`--selftest`). Made-up paths only.
+/// How the app starts the bot (`--selftest`). Made-up paths only.
 func swiftBotSelftest(_ check: (String, Bool) -> Void) {
   let repo = "/home/o/repo", home = "/home/o", bin = "/home/o/repo/swift/.build/release/slackme-bot"
   let base = ["HOME": home, "PATH": "/old", "SLACKME_TEST_NOW": "x", "XPC_SERVICE_NAME": "v"]
-  let none = try? JSONDecoder().decode(BotLaunch.self, from: Data(#"{"node":"/n/node","path":"/n:/usr/bin"}"#.utf8))
-  let swift = try? JSONDecoder().decode(BotLaunch.self, from: Data(#"{"engine":"swift","bin":"/home/o/repo/swift/.build/release/slackme-bot","path":"/n:/usr/bin"}"#.utf8))
-  check("bot-launch.json: no engine key is node (the rollback path)", none?.engine == nil && SwiftBot.engine(mode: .dev, bundledBot: nil, devLaunch: none) == .node)
-  check("bot-launch.json: engine swift with bin, node not required", swift?.bin == bin && swift?.node == "" && SwiftBot.engine(mode: .dev, bundledBot: nil, devLaunch: swift) == .swift)
-  check("bundled: slackme-bot in the app is the Swift engine, else node",
-    SwiftBot.engine(mode: .bundled, bundledBot: "/A.app/Contents/MacOS/slackme-bot", devLaunch: nil) == .swift && SwiftBot.engine(mode: .bundled, bundledBot: nil, devLaunch: swift) == .node)
+  let swift = try? JSONDecoder().decode(BotLaunch.self, from: Data(#"{"bin":"/home/o/repo/swift/.build/release/slackme-bot","path":"/n:/usr/bin"}"#.utf8))
+  let older = try? JSONDecoder().decode(BotLaunch.self, from: Data(#"{"engine":"swift","node":"/n/node","bin":"/b/slackme-bot"}"#.utf8))
+  let empty = try? JSONDecoder().decode(BotLaunch.self, from: Data(#"{"node":"/n/node","path":"/n:/usr/bin"}"#.utf8))
+  check("bot-launch.json: bin and path", swift == BotLaunch(path: "/n:/usr/bin", bin: bin))
+  check("bot-launch.json: an older file's engine and node are ignored; no path → the default PATH",
+    older == BotLaunch(path: BotLaunch.defaultPath(home: NSHomeDirectory()), bin: "/b/slackme-bot"))
+  check("bot-launch.json without bin: no bot (dev); bundled: the app's slackme-bot, whatever the file says",
+    SwiftBot.binary(mode: .dev, bundledBot: nil, devLaunch: empty) == nil && SwiftBot.binary(mode: .dev, bundledBot: nil, devLaunch: nil) == nil
+      && SwiftBot.binary(mode: .bundled, bundledBot: "/A.app/Contents/MacOS/slackme-bot", devLaunch: swift) == "/A.app/Contents/MacOS/slackme-bot")
   let exec: (String) -> Bool = { $0.hasSuffix("/slackme-bot") || $0.hasSuffix("/slackme-save") }
   let dev = SwiftBot.botCommand(mode: .dev, codeRoot: repo, dataRoot: repo, base: base, bundledBot: nil, devLaunch: swift, claude: nil, home: home, isExecutable: exec)
   check("swift launch (dev): [bin, run, --data-root, root] in the checkout, its PATH, the code and data roots (named even when the data is the checkout)",
-    dev == NodeCommand(
-      argv: [bin, "run", "--data-root", repo], cwd: repo, env: ["HOME": home, "PATH": "/n:/usr/bin", "SLACKME_CODE_ROOT": repo, "SLACKME_DATA_ROOT": repo], note: nil))
+    dev == BotCommand(
+      argv: [bin, "run", "--data-root", repo], cwd: repo, env: ["HOME": home, "PATH": "/n:/usr/bin", "SLACKME_CODE_ROOT": repo, "SLACKME_DATA_ROOT": repo]))
   let elsewhere = SwiftBot.botCommand(mode: .dev, codeRoot: repo, dataRoot: "/d r", base: base, bundledBot: nil, devLaunch: swift, claude: nil, home: home, isExecutable: exec)
   check("swift launch (dev), data elsewhere: that data root on the command line and in the environment",
     elsewhere?.argv == [bin, "run", "--data-root", "/d r"] && elsewhere?.env["SLACKME_DATA_ROOT"] == "/d r")
@@ -386,29 +368,28 @@ func swiftBotSelftest(_ check: (String, Bool) -> Void) {
     SwiftBot.botCommand(mode: .dev, codeRoot: repo, dataRoot: repo, base: base, bundledBot: nil, devLaunch: swift, claude: nil, home: home, isExecutable: { _ in false }) == nil
       && SwiftBot.saveCommand(mode: .dev, codeRoot: repo, dataRoot: repo, base: base, bundledBot: nil, devLaunch: swift, claude: nil, home: home, isExecutable: { $0.hasSuffix("bot") }) == nil)
   let b = SwiftBot.botCommand(mode: .bundled, codeRoot: "/A.app/Contents/Resources/bot", dataRoot: "/d", base: base, bundledBot: "/A.app/Contents/MacOS/slackme-bot", devLaunch: nil, claude: "/home/o/.local/bin/claude", home: home, isExecutable: exec)
-  check("swift launch (bundled): the app's slackme-bot, data root always (command line and environment), its folder first on PATH",
+  check("swift launch (bundled): the app's slackme-bot, data root always (command line and environment); PATH: its folder, claude's, the usual places",
     b?.argv == ["/A.app/Contents/MacOS/slackme-bot", "run", "--data-root", "/d"] && b?.env["SLACKME_DATA_ROOT"] == "/d"
-      && b?.env["SLACKME_CODE_ROOT"] == "/A.app/Contents/Resources/bot" && b?.env["PATH"]?.hasPrefix("/A.app/Contents/MacOS:/home/o/.local/bin:") == true
-      && b?.env["SLACKME_TEST_NOW"] == nil)
+      && b?.env["SLACKME_CODE_ROOT"] == "/A.app/Contents/Resources/bot"
+      && b?.env["PATH"] == "/A.app/Contents/MacOS:/home/o/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+      && b?.env["HOME"] == home && b?.env["SLACKME_TEST_NOW"] == nil && b?.env["XPC_SERVICE_NAME"] == nil)
   check("the app's own Swift launch counts as a bot (dev and bundled)",
     [dev, elsewhere, b].allSatisfy { c in c.map { isBotProcess(exe: $0.argv[0], args: $0.argv) } == true })
-  check("bots: node + src/poll.ts, slackme-bot (run, --data-root anywhere)",
-    isBotProcess(exe: "/n/node", args: ["/n/node", "--import", "tsx", "src/poll.ts"]) && isBotProcess(exe: bin, args: [bin])
+  check("bots: slackme-bot (run, --data-root anywhere)",
+    isBotProcess(exe: bin, args: [bin])
       && isBotProcess(exe: bin, args: [bin, "run"]) && isBotProcess(exe: bin, args: [bin, "--data-root", "/d r", "run"])
       && isBotProcess(exe: bin, args: [bin, "--data-root=/d"]) && isBotProcess(exe: bin, args: [bin, "--data-root", "/d"]))
-  check("not bots: a one-off slackme-bot command (with or without a data root), node elsewhere, another program",
+  check("not bots: a one-off slackme-bot command (with or without a data root), its arguments unreadable, another program",
     !isBotProcess(exe: bin, args: [bin, "ask", "x"]) && !isBotProcess(exe: bin, args: [bin, "--data-root", "/d", "ask", "x"])
-      && !isBotProcess(exe: bin, args: [bin, "probe", "--data-root=/d"]) && !isBotProcess(exe: "/n/node", args: ["/n/node", "x.js"])
-      && !isBotProcess(exe: "/bin/sh", args: ["sh", "src/poll.ts"]) && !isBotProcess(exe: nil, args: nil))
-  check("poll.pid alive: node or slackme-bot only", isBotExecutable(bin) && isBotExecutable("/n/node") && !isBotExecutable("/usr/bin/vim"))
+      && !isBotProcess(exe: bin, args: [bin, "probe", "--data-root=/d"]) && !isBotProcess(exe: bin, args: nil)
+      && !isBotProcess(exe: "/n/node", args: ["/n/node", "--import", "tsx", "src/poll.ts"]) && !isBotProcess(exe: "/bin/sh", args: ["sh", "slackme-bot"])
+      && !isBotProcess(exe: nil, args: nil))
+  check("poll.pid alive: slackme-bot only", isBotExecutable(bin) && !isBotExecutable("/n/node") && !isBotExecutable("/usr/bin/vim") && !isBotExecutable(nil))
   func action(_ status: String) -> Look? {
     Event(id: 0, json: ["t": "2026-12-15T00:00:00.000Z", "kind": "action", "status": status, "note": "approved", "text": "Grant access"]).map(look)
   }
   check("activity: an action only recorded under shadow is 기록만, not a failure; a real failure stays red",
     action("shadow").map { $0.badge == "기록만" && $0.tone == .faint && $0.word == nil } == true && action("failed")?.tone == .bad)
-  let res = "/A.app/Contents/Resources"
-  check("code root: a Swift bundle without src/poll.ts is bundled",
-    AppPaths.resolveCodeRoot(resources: res, repo: repo, exists: { $0 == res + "/bot/templates/config.json" || $0 == "/A.app/Contents/MacOS/slackme-bot" }) == (.bundled, res + "/bot"))
 
   // backends.json exactly as agent A's doctor writes it (v1).
   let doctor = BackendsFile.parse(

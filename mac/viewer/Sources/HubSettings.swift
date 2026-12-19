@@ -25,10 +25,10 @@ extension SettingsModel {
     return Hub.root(dir: dir, home: AppPaths.home)
   }
 
-  /// Whether the AGENTS.md line should be offered: the Swift bot, the folder on (the bot keeps its copy only then), and
+  /// Whether the AGENTS.md line should be offered: the folder on (the bot keeps its copy only then), and
   /// AGENTS.md without the line (an older one, e.g. naming the owner's folder, is offered to be replaced).
   var offersHubPointer: Bool {
-    guard AppPaths.engine == .swift, savedHubRoot != nil else { return false }
+    guard savedHubRoot != nil else { return false }
     let text = FileManager.default.contents(atPath: DocFile.find("rules").path).map { String(decoding: $0, as: UTF8.self) } ?? ""
     return Hub.pointerAdded(to: text) != nil
   }
@@ -156,9 +156,7 @@ struct HubRows: View {
   }
 
   @ViewBuilder var status: some View {
-    if AppPaths.engine != .swift {
-      Text("Swift 봇에서 쓸 수 있어요 (config/bot-launch.json engine)").font(TS.caption).foregroundStyle(p.mutedFg).multilineTextAlignment(.trailing)
-    } else if let h = m.files.hub {
+    if let h = m.files.hub {
       VStack(alignment: .trailing, spacing: 4) {
         Text("마지막 정리 \(ago(msDate(h.lastRunAt), now: m.now)) · 프로젝트 \(h.projects.filter { $0.label != Hub.teamLabel }.count)개").font(TS.label).foregroundStyle(p.fg)
         ForEach(Array(h.projects.enumerated()), id: \.offset) { _, pr in

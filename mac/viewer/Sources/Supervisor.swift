@@ -1,4 +1,4 @@
-// The app runs the whole system. When it starts, it starts the bot (node src/poll.ts, or slackme-bot) and the Slack-notification
+// The app runs the whole system. When it starts, it starts the bot (slackme-bot) and the Slack-notification
 // watcher (its watcher app); it restarts either one when it stops; 종료 stops both. One login item instead of three
 // LaunchAgents.
 //
@@ -25,42 +25,28 @@ struct SupervisorNote {
 }
 var supervisorNote: SupervisorNote?
 
-/// How a dev build starts the bot: its checkout's config/bot-launch.json {"node": …, "path": …}, else the newest nvm
-/// node, else Homebrew's. A shared build uses its own node or slackme-bot (AppPaths.botCommand). The Swift bot:
-/// {"engine": "swift", "bin": "<…>/slackme-bot", "path": …} (it runs no Node, so "node" is not needed; one left in an
-/// older file is ignored). No "engine": node, exactly as before (the rollback).
+/// How a dev build starts the bot: its checkout's config/bot-launch.json {"bin": "<checkout>/swift/.build/release/slackme-bot",
+/// "path": …}; without "path", defaultPath. Keys an older file still has ("engine", "node") are ignored. A shared build
+/// runs its own slackme-bot (AppPaths.botCommand) and reads no such file.
 struct BotLaunch: Decodable, Equatable {
-  let node: String
   let path: String
-  /// "swift" runs `bin`; anything else (or absent) runs node src/poll.ts.
-  var engine: String? = nil
   /// slackme-bot (slackme-save and slackme-guard sit beside it).
   var bin: String? = nil
 
-  init(node: String, path: String, engine: String? = nil, bin: String? = nil) {
-    self.node = node
+  init(path: String, bin: String? = nil) {
     self.path = path
-    self.engine = engine
     self.bin = bin
   }
 
-  private enum Keys: String, CodingKey { case node, path, engine, bin }
+  private enum Keys: String, CodingKey { case path, bin }
 
   init(from decoder: Decoder) throws {
     let c = try decoder.container(keyedBy: Keys.self)
-    engine = try c.decodeIfPresent(String.self, forKey: .engine)
     bin = try c.decodeIfPresent(String.self, forKey: .bin)
-    // node and path stay required for the node engine (as before); the Swift engine needs neither.
-    if engine == "swift" {
-      node = try c.decodeIfPresent(String.self, forKey: .node) ?? ""
-      path = try c.decodeIfPresent(String.self, forKey: .path) ?? BotLaunch.defaultPath(home: NSHomeDirectory())
-    } else {
-      node = try c.decode(String.self, forKey: .node)
-      path = try c.decode(String.self, forKey: .path)
-    }
+    path = try c.decodeIfPresent(String.self, forKey: .path) ?? BotLaunch.defaultPath(home: NSHomeDirectory())
   }
 
-  /// The PATH a launch without one gets (the nvm fallback's, without a node folder).
+  /// The PATH a launch without one gets.
   static func defaultPath(home: String) -> String { "\(home)/.local/bin:/usr/local/bin:/usr/bin:/bin:/opt/homebrew/bin" }
 
   static let file = AppPaths.codeRoot.map { URL(fileURLWithPath: $0).appendingPathComponent("config/bot-launch.json") }
@@ -68,23 +54,6 @@ struct BotLaunch: Decodable, Equatable {
   /// The file as configured, nothing filled in.
   static func configured() -> BotLaunch? {
     file.flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode(BotLaunch.self, from: $0) }
-  }
-
-  /// nil: no node anywhere. `fallback`: the configured node is gone (an nvm upgrade) and another one is used. The Swift
-  /// engine is returned as configured (it needs no node to start).
-  static func resolve() -> (launch: BotLaunch, fallback: Bool)? {
-    let fm = FileManager.default
-    let configured = configured()
-    if let c = configured, c.engine == "swift" { return (c, false) }
-    if let c = configured, fm.isExecutableFile(atPath: c.node) { return (c, false) }
-    let home = NSHomeDirectory()
-    let nvm = home + "/.nvm/versions/node"
-    let versions = ((try? fm.contentsOfDirectory(atPath: nvm)) ?? []).filter { $0.hasPrefix("v") }
-      .sorted { $0.compare($1, options: .numeric) == .orderedDescending }
-    let candidates = versions.map { "\(nvm)/\($0)/bin/node" } + ["/opt/homebrew/bin/node", "/usr/local/bin/node"]
-    guard let node = candidates.first(where: { fm.isExecutableFile(atPath: $0) }) else { return nil }
-    let dir = (node as NSString).deletingLastPathComponent
-    return (BotLaunch(node: node, path: "\(dir):\(home)/.local/bin:/usr/local/bin:/usr/bin:/bin:/opt/homebrew/bin"), configured != nil)
   }
 }
 
@@ -128,8 +97,8 @@ struct WatcherSpec {
 
 /// What a Supervisor runs; the real app's comes from Supervisor.live(), --supervise-test builds a fake one.
 struct SupervisedSetup {
-  /// The bot's argv and env, resolved at every start; `note` is logged (e.g. a node fallback).
-  var command: () throws -> (argv: [String], env: [String: String], note: String?)
+  /// The bot's argv and env, resolved at every start.
+  var command: () throws -> (argv: [String], env: [String: String])
   var cwd: String
   var logPath: String
   var pidFile: String
@@ -346,7 +315,6 @@ final class Supervisor {
     if let pid = readPidFile(), setup.isBot(pid) { return adopt(pid) }
     do {
       let c = try setup.command()
-      if let note = c.note { say(note) }
       let pid = try spawnInOwnGroup(c.argv, cwd: setup.cwd, env: c.env, logPath: setup.logPath)
       botPid = pid
       botLeadsGroup = true
@@ -579,16 +547,15 @@ extension Supervisor {
       SupervisedSetup(
         command: {
           guard let c = AppPaths.botCommand() else {
-            throw SpawnError(what: SwiftBot.missing(engine: AppPaths.engine, mode: AppPaths.mode, codeRoot: AppPaths.codeRoot, save: false), code: ENOENT)
+            throw SpawnError(what: SwiftBot.missing(mode: AppPaths.mode, codeRoot: AppPaths.codeRoot, save: false), code: ENOENT)
           }
-          return (c.argv, c.env, c.note)
+          return (c.argv, c.env)
         },
         cwd: AppPaths.codeRoot ?? "/",
         logPath: state + "/" + AppInfo.logName,
         pidFile: state + "/poll.pid",
         lockPath: state + "/supervisor.lock",
-        // Same test as the bots' takeover: a node whose command line mentions src/poll.ts (./src/…, absolute paths), or
-        // slackme-bot running (either engine may have written poll.pid).
+        // Same test as the bot's own takeover: slackme-bot running (`run`, not a one-off command).
         isBot: { pid in isAlive(pid) && isBotProcess(exe: exePath(pid), args: processArgs(pid)) },
         ready: { FileManager.default.fileExists(atPath: configURL.path) && !setupInProgress },
         watcher: { AppPaths.watcherSpec() },
@@ -600,7 +567,7 @@ extension Supervisor {
 // MARK: - --supervise-test
 
 /// `SlackMe --supervise-test <empty dir>`: the supervisor against a fake bot (sh with a sleeping child: the same
-/// group layout as node with claude -p) in `dir`. Checks start, crash (group swept, restarted after the backoff),
+/// group layout as slackme-bot with claude -p) in `dir`. Checks start, crash (group swept, restarted after the backoff),
 /// restart, a second app (lock), takeover by a restarted app, legacy mode and stop. Never touches the real bot.
 @MainActor
 func superviseTest(_ dir: String) -> Bool {
@@ -614,14 +581,16 @@ func superviseTest(_ dir: String) -> Bool {
     while Date() < end && !until() { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
   }
   let pidFile = dir + "/poll.pid", log = dir + "/bot.log"
+  // sh's $0: what marks a fake bot on its command line.
+  let fakeBot = "slackme-fake-bot"
   // Writes poll.pid as the bot does, keeps a child in its group (like claude -p), then waits.
   let script = "echo $$ > '\(pidFile)'; echo \"fake bot $$ up\"; sleep 300 & wait"
   var ready = true
   func setup(legacy: String? = nil) -> SupervisedSetup {
     SupervisedSetup(
-      command: { (["/bin/sh", "-c", script, "src/poll.ts"], ["PATH": "/usr/bin:/bin"], nil) },
+      command: { (["/bin/sh", "-c", script, fakeBot], ["PATH": "/usr/bin:/bin"]) },
       cwd: dir, logPath: log, pidFile: pidFile, lockPath: dir + "/supervisor.lock",
-      isBot: { pid in isAlive(pid) && processArgs(pid)?.contains("src/poll.ts") == true },
+      isBot: { pid in isAlive(pid) && processArgs(pid)?.contains(fakeBot) == true },
       ready: { ready }, watcher: { nil }, legacy: { _ in legacy })
   }
 
@@ -671,13 +640,13 @@ func superviseTest(_ dir: String) -> Bool {
   wait(5) { a.botPid != nil && a.botPid != p2 }
   check("restart: a new bot", a.botPid != nil && a.botPid != p2 && !isAlive(p2))
 
-  // A bot started by hand runs takeOver() (src/poll.ts): SIGTERM the pid in poll.pid, wait until it is gone, write its
+  // A bot started by hand runs its takeover (TakeOver.run): SIGTERM the pid in poll.pid, wait until it is gone, write its
   // own pid. The app must keep that one, not start a third that would fight it.
   let old = a.botPid ?? 0
   let hand =
     "old=$(cat '\(pidFile)'); kill -TERM $old; while kill -0 $old 2>/dev/null; do sleep 0.2; done; "
     + "echo $$ > '\(pidFile)'; echo \"hand bot $$ up\"; sleep 300 & wait"
-  let h = (try? spawnInOwnGroup(["/bin/sh", "-c", hand, "src/poll.ts"], cwd: dir, env: ["PATH": "/usr/bin:/bin"], logPath: log)) ?? 0
+  let h = (try? spawnInOwnGroup(["/bin/sh", "-c", hand, fakeBot], cwd: dir, env: ["PATH": "/usr/bin:/bin"], logPath: log)) ?? 0
   wait(6) { a.botPid == h }
   wait(3)  // past the 1 s respawn: nothing else may start
   check("a hand-started bot is kept, not fought (\(h))", a.botPid == h && isAlive(h) && !isAlive(old))

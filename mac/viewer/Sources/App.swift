@@ -1,10 +1,10 @@
-// SlackMe — a Slack bot that answers as you, as one app: it runs the bot (node src/poll.ts or slackme-bot) and the Slack-notification
+// SlackMe — a Slack bot that answers as you, as one app: it runs the bot (slackme-bot) and the Slack-notification
 // watcher (Supervisor.swift), and shows what they do in the menu bar and the dashboard. The views only read files the
 // bot writes; the app never talks to Slack itself. It needs no permissions: Full Disk Access stays with the separate
 // watcher app, so rebuilding this one never resets that grant. (The executable is named by the build; SlackMe here.)
 //
 //   SlackMe [--login]              the app (--login: started by launchd at login, icon only)
-//   SlackMe --paths                print where this copy looks (mode, code and data roots, node, watcher, claude) as JSON
+//   SlackMe --paths                print where this copy looks (mode, code and data roots, bot, save tool, watcher, claude) as JSON
 //   SlackMe --make-icon <dir>      write AppIcon.iconset (build.sh turns it into AppIcon.icns)
 //
 // A test build only (mac/viewer/build.sh SELFTEST=1, compiled with -D SLACKME_SELFTEST); the app that ships has none
@@ -463,7 +463,7 @@ enum Entry {
       exit(ok ? 0 : 1)
     }
     // Saves nothing: sends the CURRENT text of AGENTS.md and an empty config patch through BotScript → the save tool, to
-    // prove the whole save path (node, script, protocol) without changing a byte.
+    // prove the whole save path (slackme-save, its protocol) without changing a byte.
     if args.contains("--save-test") {
       var replies: [String] = []
       let doc = DocFile.find("rules")

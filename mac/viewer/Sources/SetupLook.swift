@@ -87,7 +87,7 @@ extension SetupModel {
   var stages: [(stage: SetupStage, state: SetupStageState)] {
     let st = link.status
     let ready = SetupSteps.ready(
-      status: st, waiting: st == nil && link.state == .unknown && assistAvailable, claude: claude, bot: st == nil ? node : SetupCheck(ok: true, value: ""))
+      status: st, waiting: st == nil && link.state == .unknown && assistAvailable, claude: claude, bot: st == nil ? bot : SetupCheck(ok: true, value: ""))
     let loginFailed = link.loginNote.map { $0.1 == .bad } ?? false
     var out: [(SetupStage, SetupStageState)] = [(.ready, ready)]
     if showAssist { out.append((.assist, SetupSteps.assist(phase, manual: manual))) }

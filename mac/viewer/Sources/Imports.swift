@@ -477,10 +477,8 @@ final class ImportsModel: ObservableObject {
   /// After an import or a delete: the dashboard re-reads state/docs.
   var onChanged: (() -> Void)?
 
-  var available: Bool { AppPaths.engine == .swift }
-
   func pick() {
-    guard available, reading == nil else { return }
+    guard reading == nil else { return }
     NSApp.activate(ignoringOtherApps: true)
     let panel = NSOpenPanel()
     panel.canChooseFiles = true
@@ -495,7 +493,7 @@ final class ImportsModel: ObservableObject {
 
   /// Reads the file off the main thread, then opens the sheet.
   func load(_ url: URL) {
-    guard available, reading == nil, draft == nil else { return }
+    guard reading == nil, draft == nil else { return }
     reading = url.lastPathComponent
     note = nil
     DispatchQueue.global(qos: .userInitiated).async { [weak self] in
@@ -518,14 +516,14 @@ final class ImportsModel: ObservableObject {
 
   /// A sheet with what the clipboard holds as text (or nothing), to paste or type into.
   func paste() {
-    guard available, draft == nil else { return }
+    guard draft == nil else { return }
     sheetError = nil
     draft = ImportDraft.pasted(NSPasteboard.general.string(forType: .string) ?? "", projects: WorkProjects.current())
   }
 
   /// A sheet for a link: the clipboard's when it holds one, else an empty field to paste or type into.
   func addLink() {
-    guard available, reading == nil, draft == nil else { return }
+    guard reading == nil, draft == nil else { return }
     sheetError = nil
     draft = ImportDraft.link(NSPasteboard.general.string(forType: .string), projects: WorkProjects.current())
   }
@@ -610,7 +608,7 @@ struct ImportsPage: View {
     } else {
       ScrollView { content }
         .onDrop(of: [UTType.fileURL], isTargeted: $targeted) { providers in
-          guard i.available, let first = providers.first else { return false }
+          guard let first = providers.first else { return false }
           _ = first.loadObject(ofClass: URL.self) { url, _ in
             guard let url else { return }
             DispatchQueue.main.async { MainActor.assumeIsolated { i.load(url) } }
@@ -623,9 +621,7 @@ struct ImportsPage: View {
 
   var content: some View {
     VStack(alignment: .leading, spacing: 16) {
-      if !i.available {
-        notice("lock", "Swift 봇에서 쓸 수 있어요 (config/bot-launch.json engine)", nil)
-      } else if AppConfig.value(["hub", "enabled"]) as? Bool != true {
+      if AppConfig.value(["hub", "enabled"]) as? Bool != true {
         notice("folder.badge.questionmark", "지식 폴더가 꺼져 있어요 · 넣은 자료는 켜면 요약해요", ("설정 열기", { m.settings.section = "hub"; m.page = .settings }))
       }
       dropCard
@@ -659,7 +655,6 @@ struct ImportsPage: View {
           TextButton(text: "글 붙여넣기", icon: "doc.on.clipboard") { i.paste() }
           TextButton(text: "링크 넣기", icon: "link") { i.addLink() }
         }
-        .disabled(!i.available).opacity(i.available ? 1 : 0.4)
       }
       Text("md · txt · pdf · docx · rtf · html · Notion · Confluence 링크 · 봇이 요약해서 프로젝트 폴더에 넣어요 · 원본은 이 맥의 state/docs에만 남아요")
         .font(TS.caption).foregroundStyle(p.mutedFg).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
@@ -714,7 +709,7 @@ struct ImportsPage: View {
       StatusText(text: st.0, level: st.1)
       if summary != nil { TextButton(text: "요약 열기", icon: "doc.text") { i.open(e, previous: previous) } }
       if link != nil { IconButton(icon: "arrow.up.right.square", help: "원본 링크 열기 (브라우저)") { i.openLink(e) } }
-      IconButton(icon: "trash", help: e.isLink ? "지우기 (읽어 온 글과 요약)" : "지우기 (원본과 요약)") { i.delete(e) }.disabled(!i.available)
+      IconButton(icon: "trash", help: e.isLink ? "지우기 (읽어 온 글과 요약)" : "지우기 (원본과 요약)") { i.delete(e) }
     }
     .padding(.horizontal, 16).padding(.vertical, 10)
     .contextMenu {

@@ -69,9 +69,8 @@ final class SetupModel: ObservableObject {
   /// A Claude token already in this data root's .env (a setup that stopped half way).
   @Published private(set) var envToken = false
   @Published private(set) var claude: SetupCheck?
-  @Published private(set) var node: SetupCheck?
-  /// What the bot row checks: node, or slackme-bot for the Swift engine.
-  @Published private(set) var botLabel = "node"
+  /// slackme-bot, there and executable.
+  @Published private(set) var bot: SetupCheck?
   @Published private(set) var checking = false
   @Published private(set) var busy: String?
   @Published private(set) var error: String?
@@ -124,7 +123,7 @@ final class SetupModel: ObservableObject {
 
   // Pasted channel links are read by ChannelRules.link (Channels.swift).
 
-  /// A workspace link's address in the shape app-save.ts accepts (https:// + team or team.enterprise under Slack's
+  /// A workspace link's address in the shape slackme-save accepts (https:// + team or team.enterprise under Slack's
   /// domain); nil for Slack's own app. and www. hosts (as the bot's onboard channel teamUrl) and anything else. Matched
   /// by the domain's labels: no address is written out.
   nonisolated static func workspaceURL(host: String) -> String? {
@@ -332,24 +331,21 @@ final class SetupModel: ObservableObject {
 
   // MARK: - 점검
 
-  /// The claude CLI and what runs the bot (node, or slackme-bot for the Swift engine), off the main thread (claude
-  /// --version can take seconds).
+  /// The claude CLI and the bot (slackme-bot), off the main thread (claude --version can take seconds).
   func runChecks() {
     guard !checking else { return }
     checking = true
-    let swift = AppPaths.engine == .swift
-    botLabel = swift ? "slackme-bot" : "node"
     let cmd = AppPaths.botCommand()
     let env = cmd?.env ?? ProcessInfo.processInfo.environment
-    let (claudePath, nodePath, bundled) = (AppPaths.claude(), cmd?.argv.first, AppPaths.mode == .bundled)
+    let (claudePath, botPath, bundled) = (AppPaths.claude(), cmd?.argv.first, AppPaths.mode == .bundled)
     DispatchQueue.global(qos: .userInitiated).async { [weak self] in
       let c = SetupModel.checkClaude(claudePath, env: env)
-      // The Swift bot is checked by being there and executable: it is never run from here.
-      let n = swift ? SetupModel.checkBot(nodePath, bundled: bundled) : SetupModel.checkNode(nodePath, env: env, bundled: bundled)
+      // The bot is checked by being there and executable: it is never run from here.
+      let b = SetupModel.checkBot(botPath, bundled: bundled)
       DispatchQueue.main.async {
         MainActor.assumeIsolated {
           self?.claude = c
-          self?.node = n
+          self?.bot = b
           self?.checking = false
         }
       }
@@ -364,16 +360,6 @@ final class SetupModel: ObservableObject {
     }
     guard let r = runQuick(path, ["--version"], env: env, timeout: 15), r.status == 0, let line = firstLine(r.out) else {
       return SetupCheck(ok: false, value: "실행 안 됨", detail: "\(shortPath(path)) · 터미널에서 claude --version으로 확인해 주세요")
-    }
-    return SetupCheck(ok: true, value: line, detail: shortPath(path))
-  }
-
-  nonisolated static func checkNode(_ path: String?, env: [String: String], bundled: Bool) -> SetupCheck {
-    guard let path else {
-      return SetupCheck(ok: false, value: "찾지 못함", detail: bundled ? "앱 안에 node가 없어요 · 앱을 다시 받아 주세요" : "config/bot-launch.json, nvm, Homebrew 어디에도 없어요")
-    }
-    guard let r = runQuick(path, ["--version"], env: env, timeout: 10), r.status == 0, let line = firstLine(r.out) else {
-      return SetupCheck(ok: false, value: "실행 안 됨", detail: shortPath(path))
     }
     return SetupCheck(ok: true, value: line, detail: shortPath(path))
   }
@@ -400,7 +386,7 @@ func scrubToken(_ text: String, _ secret: String) -> String {
 
 /// Whether a dotenv file gives CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY a non-empty value, read by the app's one
 /// .env reader (ToolRules.envKeys: key names only, no value copied out, kept or shown, the bytes zeroed after). The app
-/// never writes .env (app-save.ts "secret" does).
+/// never writes .env (slackme-save's "secret" does).
 func claudeTokenSet(_ envFile: String) -> Bool {
   !ToolRules.envKeys(file: envFile).isDisjoint(with: ["CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"])
 }
@@ -568,7 +554,7 @@ private struct SetupScreen: View {
     } else if link.state == .unknown && s.assistAvailable {
       ReadyRow(label: "GitHub", optional: true, line: nil) { EmptyView() }
     } else {
-      CheckRow(label: s.botLabel, check: s.node, pending: s.checking)
+      CheckRow(label: "slackme-bot", check: s.bot, pending: s.checking)
     }
   }
 

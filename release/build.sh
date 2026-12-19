@@ -117,7 +117,7 @@ codesign --verify --deep --strict "$APP"
 [ "$(plutil -extract CFBundleIdentifier raw "$APP/Contents/Info.plist")" = "$BUNDLE_ID" ] || { echo "app bundle id is not $BUNDLE_ID"; exit 1; }
 [ "$(plutil -extract CFBundleIdentifier raw "$HELPER/Contents/Info.plist")" = "$BUNDLE_ID.watcher" ] || { echo "helper bundle id is not $BUNDLE_ID.watcher"; exit 1; }
 
-echo "== 6/8 the selftests (test build), then the app as shipped: Swift engine, bundled code root, binaries run (scratch data root and HOME)"
+echo "== 6/8 the selftests (test build), then the app as shipped: bundled code root and bot, binaries run (scratch data root and HOME)"
 # Never `slackme-bot` without a command: that is `run`, the bot itself. No SLACKME_CODE_ROOT: each binary finds
 # Contents/Resources/bot from its own path, as in the app.
 SMOKE="$SCRATCH/smoke"
@@ -136,13 +136,13 @@ smoke "$MACOS/SlackMe" --paths > "$SMOKE/paths.json"
 python3 -I - "$SMOKE/paths.json" "$APP" "$SMOKE/data" <<'PY' || { cat "$SMOKE/paths.json"; echo "the app does not run the bundled Swift bot"; exit 1; }
 import json, os, sys
 p, app, data = json.load(open(sys.argv[1])), os.path.realpath(sys.argv[2]), os.path.realpath(sys.argv[3])
-want = {"mode": "bundled", "engine": "swift", "codeRoot": app + "/Contents/Resources/bot", "dataRoot": data,
+want = {"mode": "bundled", "codeRoot": app + "/Contents/Resources/bot", "dataRoot": data,
         "bot": app + "/Contents/MacOS/slackme-bot", "save": app + "/Contents/MacOS/slackme-save"}
-got = {k: os.path.realpath(p[k]) if k not in ("mode", "engine") and isinstance(p.get(k), str) else p.get(k) for k in want}
+got = {k: os.path.realpath(p[k]) if k != "mode" and isinstance(p.get(k), str) else p.get(k) for k in want}
 args = p.get("botArgs") or []
 if got != want or args[:2] != ["run", "--data-root"] or len(args) != 3 or os.path.realpath(args[2]) != data:
     sys.exit(f"--paths: {got} {args}")
-print("app: bundled code root, Swift engine; slackme-bot run --data-root <data root>, slackme-save, both from Contents/MacOS")
+print("app: bundled code root; slackme-bot run --data-root <data root>, slackme-save, both from Contents/MacOS")
 PY
 # With the data-root option the app passes (slackme-bot reads it before any command).
 smoke "$MACOS/slackme-bot" help --data-root "$SMOKE/data" | grep -q '^usage: slackme-bot' || { echo "slackme-bot help failed"; exit 1; }

@@ -104,7 +104,6 @@ struct ToolsSettingsView: View {
 
   /// Why packages cannot be added here (nil: they can).
   var notice: String? {
-    if !t.fx.botReady() { return ToolRules.swiftOnly }
     switch t.listState {
     case .unsupported: return ToolRules.unsupported
     case .failed(let why): return "도구 목록을 읽지 못했어요 · \(why)"
@@ -119,7 +118,7 @@ struct ToolsSettingsView: View {
       Text("도구 패키지를 여기에 끌어다 놓아요").font(TS.body).foregroundStyle(canAdd ? p.fg : p.mutedFg)
       HStack(spacing: 8) {
         TextButton(text: "파일 고르기…", icon: "folder.badge.plus") { pick() }.disabled(!canAdd).opacity(canAdd ? 1 : 0.4)
-        TextButton(text: "고급: 명령으로 추가", icon: "terminal") { t.openCommand() }.disabled(!t.fx.botReady()).opacity(t.fx.botReady() ? 1 : 0.4)
+        TextButton(text: "고급: 명령으로 추가", icon: "terminal") { t.openCommand() }
           .help("패키지 없이 이 맥의 MCP 서버(stdio)를 실행 파일과 인수로 추가해요")
       }
       Text(".slackmetool 폴더나 그 .zip · 추가하기 전에 실행할 명령과 도구를 보여 줘요 · 인터넷에서 받은 프로그램은 허용해야 실행해요")
@@ -676,7 +675,6 @@ func toolsSnapshot(_ out: String, _ args: [String]) -> Bool {
     let model = DashboardModel(store: Store(live: false))
     model.page = .settings
     model.settings.section = "tools"
-    model.settings.tools.fx.botReady = { true }
     // One FAKE tool whose guide the bot keeps, with 답변 규칙 lacking its line: its card shows the quiet note.
     model.settings.tools.fx.guideInstalled = { $0 == "fake-docs" }
     model.settings.tools.fx.agents = { Data("# 답변 규칙 (FAKE)\n".utf8) }
@@ -755,7 +753,6 @@ func toolsE2E(_ pkg: String, _ args: [String]) -> Bool {
     return true
   }
   m.fx.applied = {}
-  check("botReady (the Swift bot)", m.fx.botReady())
   m.refresh()
   check("list read", wait(60) { m.listState != .loading && m.listState != .idle } && m.listState == .ok)
   let lineBefore = !m.pointerMissing

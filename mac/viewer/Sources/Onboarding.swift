@@ -77,7 +77,6 @@ struct OnboardingProgress: Equatable {
 struct OnboardingFacts: Equatable {
   /// The 상태 page's 알림 감시 level; nil: this install runs no watcher, or 즉시 깨우기 is off.
   var watcher: Level?
-  var swift = true
   var hooksInstalled: Bool?
   var hubOn = false
   var projects = 0
@@ -117,15 +116,15 @@ enum OnboardingFlow {
   }
 
   /// A step's mark in the list: done by its live state, else skipped or still to do; none for steps without a state (or
-  /// not for this install: no watcher, the node engine).
+  /// not for this install: no watcher).
   static func mark(_ s: OnboardingStep, _ p: OnboardingProgress, _ f: OnboardingFacts) -> StepMark {
     let done: Bool?
     switch s {
     case .welcome, .done: return .none
     case .docs: return f.docs > 0 ? .done : .none
     case .watcher: done = f.watcher.map { $0 == .ok }
-    case .hooks: done = f.swift ? f.hooksInstalled == true : nil
-    case .hub: done = f.swift ? f.hubOn : nil
+    case .hooks: done = f.hooksInstalled == true
+    case .hub: done = f.hubOn
     case .projects: done = f.projects > 0
     }
     guard let done else { return .none }
@@ -232,7 +231,6 @@ final class OnboardingModel: ObservableObject {
     var f = OnboardingFacts()
     let w = AppPaths.watcherSpec()
     f.watcher = w == nil || w?.enabled == false ? nil : m.row("watcher")?.level
-    f.swift = AppPaths.engine == .swift
     f.hooksInstalled = s.hooks?.installed
     f.hubOn = s.savedHubRoot != nil
     f.projects = WorkProjects.current().count
@@ -607,49 +605,45 @@ private struct OnboardingScreen: View {
         para("봇이 작업 프로젝트마다 결정·작업 기록·설계 문서와 회의록 요약·이어가기 메모를 한 폴더에 모아요. Claude Code로 작업할 때 이 폴더를 참고해요. 직접 넣은 파일은 코드 작업에서만 써요 · Slack 답변에는 봇이 정리한 것만 들어가요. 비밀값이나 비공개어가 든 파일은 넣지 않아요.")
       }
       Hairline()
-      if AppPaths.engine != .swift {
-        part { statusRow("Swift 봇에서 쓸 수 있어요 · 건너뛰어도 돼요", .neutral) }
-      } else {
-        part(spacing: 10) {
-          statusRow(saved.map { "켜져 있어요 · \(shortPath($0))" } ?? "꺼져 있어요", saved != nil ? .ok : .neutral)
-          // The presets leave the owner's own notes out (Presets.swift): said here, where the folder is turned on.
-          if !["memory", "dualBrain", "plans", "notes", "recaps"].contains(where: { jsonGet(s.original, ["hub", "collect", $0]) as? Bool ?? true }) {
-            statusRow("내 Claude 메모·계획·노트·압축 요약은 모으지 않아요 · 설정 › 지식 폴더에서 켤 수 있어요", .neutral)
+      part(spacing: 10) {
+        statusRow(saved.map { "켜져 있어요 · \(shortPath($0))" } ?? "꺼져 있어요", saved != nil ? .ok : .neutral)
+        // The presets leave the owner's own notes out (Presets.swift): said here, where the folder is turned on.
+        if !["memory", "dualBrain", "plans", "notes", "recaps"].contains(where: { jsonGet(s.original, ["hub", "collect", $0]) as? Bool ?? true }) {
+          statusRow("내 Claude 메모·계획·노트·압축 요약은 모으지 않아요 · 설정 › 지식 폴더에서 켤 수 있어요", .neutral)
+        }
+      }
+      Hairline()
+      part(spacing: 14) {
+        VStack(alignment: .leading, spacing: 8) {
+          HStack(spacing: 8) {
+            Text(dir).font(SetupType.monoLabel).foregroundStyle(p.fg).lineLimit(1).truncationMode(.middle)
+              .padding(.horizontal, 10).frame(height: 30)
+              .background(p.canvas, in: RoundedRectangle(cornerRadius: 7))
+              .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(p.surfaceBorder, lineWidth: 1))
+            TextButton(text: "다른 폴더 고르기…", icon: "folder") { o.chooseHub(s) }
+            if dir != Hub.defaultDir { TextButton(text: "기본 위치") { o.hubDir = Hub.defaultDir } }
+          }
+          HubVerdict(verdict: verdict, exists: hubFolderExists(dir))
+        }
+        bullets(Hub.rules)
+        if !here || o.hubNote != nil {
+          HStack(spacing: 10) {
+            if !here {
+              OutlineButton(text: o.hubSaving ? "저장 중…" : saved == nil ? "이 위치로 켜기" : "이 위치로 바꾸기", icon: "checkmark") { o.saveHub(s) }
+                .disabled(!verdict.usable || o.hubSaving).opacity(verdict.usable && !o.hubSaving ? 1 : 0.4)
+            }
+            if let n = o.hubNote { Text(n.0).font(TS.caption).foregroundStyle(p.attention(n.1) ?? p.mutedFg).fixedSize(horizontal: false, vertical: true) }
           }
         }
+      }
+      if s.offersHubPointer || s.hubPointerNote != nil {
         Hairline()
-        part(spacing: 14) {
-          VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-              Text(dir).font(SetupType.monoLabel).foregroundStyle(p.fg).lineLimit(1).truncationMode(.middle)
-                .padding(.horizontal, 10).frame(height: 30)
-                .background(p.canvas, in: RoundedRectangle(cornerRadius: 7))
-                .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(p.surfaceBorder, lineWidth: 1))
-              TextButton(text: "다른 폴더 고르기…", icon: "folder") { o.chooseHub(s) }
-              if dir != Hub.defaultDir { TextButton(text: "기본 위치") { o.hubDir = Hub.defaultDir } }
-            }
-            HubVerdict(verdict: verdict, exists: hubFolderExists(dir))
+        part(spacing: 8) {
+          HStack(spacing: 10) {
+            if s.offersHubPointer { OutlineButton(text: "답변 규칙에 폴더 안내 넣기", icon: "text.badge.plus") { s.addHubPointer() } }
+            if let n = s.hubPointerNote { Text(n.0).font(TS.caption).foregroundStyle(p.attention(n.1) ?? p.mutedFg) }
           }
-          bullets(Hub.rules)
-          if !here || o.hubNote != nil {
-            HStack(spacing: 10) {
-              if !here {
-                OutlineButton(text: o.hubSaving ? "저장 중…" : saved == nil ? "이 위치로 켜기" : "이 위치로 바꾸기", icon: "checkmark") { o.saveHub(s) }
-                  .disabled(!verdict.usable || o.hubSaving).opacity(verdict.usable && !o.hubSaving ? 1 : 0.4)
-              }
-              if let n = o.hubNote { Text(n.0).font(TS.caption).foregroundStyle(p.attention(n.1) ?? p.mutedFg).fixedSize(horizontal: false, vertical: true) }
-            }
-          }
-        }
-        if s.offersHubPointer || s.hubPointerNote != nil {
-          Hairline()
-          part(spacing: 8) {
-            HStack(spacing: 10) {
-              if s.offersHubPointer { OutlineButton(text: "답변 규칙에 폴더 안내 넣기", icon: "text.badge.plus") { s.addHubPointer() } }
-              if let n = s.hubPointerNote { Text(n.0).font(TS.caption).foregroundStyle(p.attention(n.1) ?? p.mutedFg) }
-            }
-            CodeText(text: "답변 모델이 봇이 정리한 사본(knowledge/hub)을 찾도록 AGENTS.md에 한 줄을 넣어요 (보여 주고 물어본 뒤에만)", color: p.faint)
-          }
+          CodeText(text: "답변 모델이 봇이 정리한 사본(knowledge/hub)을 찾도록 AGENTS.md에 한 줄을 넣어요 (보여 주고 물어본 뒤에만)", color: p.faint)
         }
       }
     }
@@ -878,10 +872,8 @@ func onboardingSelftest(_ check: (String, Bool) -> Void) {
     OnboardingFlow.mark(.watcher, skipped, f) == .done
       && OnboardingFlow.mark(.watcher, skipped, { var x = f; x.watcher = .warn; return x }()) == .skipped
       && OnboardingFlow.mark(.watcher, OnboardingProgress(), { var x = f; x.watcher = .bad; return x }()) == .todo)
-  check("guide marks: no watcher in this install, or the node engine: nothing to mark",
-    OnboardingFlow.mark(.watcher, OnboardingProgress(), OnboardingFacts()) == .none
-      && OnboardingFlow.mark(.hooks, OnboardingProgress(), { var x = f; x.swift = false; return x }()) == .none
-      && OnboardingFlow.mark(.hub, OnboardingProgress(), { var x = f; x.swift = false; x.hubOn = true; return x }()) == .none)
+  check("guide marks: no watcher in this install: nothing to mark",
+    OnboardingFlow.mark(.watcher, OnboardingProgress(), OnboardingFacts()) == .none)
   check("guide marks: hooks, folder, projects by their live state",
     OnboardingFlow.mark(.hooks, OnboardingProgress(), { var x = f; x.hooksInstalled = true; return x }()) == .done
       && OnboardingFlow.mark(.hooks, OnboardingProgress(), f) == .todo

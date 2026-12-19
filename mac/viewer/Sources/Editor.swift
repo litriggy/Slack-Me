@@ -1,6 +1,5 @@
 // 문서: the bot's rules and knowledge as plain-text files, edited in place. The app READS files itself but never writes
-// one: every save goes through the bot's own save tool (BotScript: scripts/app-save.ts, or slackme-save for the Swift
-// bot — the same protocol), which checks that the file did not change
+// one: every save goes through the bot's own save tool (BotScript: slackme-save), which checks that the file did not change
 // since it was opened, refuses read-only files, blocks private terms and secrets in what the answering model can read,
 // backs up the previous version to state/edits/ and writes atomically.
 
@@ -11,13 +10,12 @@ import SwiftUI
 // MARK: - The bot's save script
 
 enum BotScript {
-  /// Runs the bot's save tool in the code root with the bot's environment (AppPaths.saveCommand: `node --import tsx
-  /// scripts/app-save.ts`, or slackme-save beside slackme-bot), sends `request` on stdin and hands back its one-line JSON
-  /// reply on the main thread.
+  /// Runs the bot's save tool (AppPaths.saveCommand: slackme-save beside slackme-bot) in the code root with the bot's
+  /// environment, sends `request` on stdin and hands back its one-line JSON reply on the main thread.
   static func run(_ request: [String: Any], _ done: @escaping @MainActor ([String: Any]) -> Void) {
     func fail(_ why: String) { DispatchQueue.main.async { MainActor.assumeIsolated { done(["ok": false, "error": why]) } } }
     guard let c = AppPaths.saveCommand() else {
-      return fail(SwiftBot.missing(engine: AppPaths.engine, mode: AppPaths.mode, codeRoot: AppPaths.codeRoot, save: true))
+      return fail(SwiftBot.missing(mode: AppPaths.mode, codeRoot: AppPaths.codeRoot, save: true))
     }
     guard let body = try? JSONSerialization.data(withJSONObject: request) else { return fail("요청을 만들지 못했어요") }
     let p = Process()
@@ -62,7 +60,7 @@ enum BotScript {
       }
     }
     do { try p.run() } catch { return fail("저장 스크립트를 실행하지 못했어요: \(error.localizedDescription)") }
-    // Off the main thread: a body bigger than the pipe buffer would block until node reads it.
+    // Off the main thread: a body bigger than the pipe buffer would block until slackme-save reads it.
     let stdin = input.fileHandleForWriting
     DispatchQueue.global(qos: .userInitiated).async {
       stdin.write(body)
@@ -91,7 +89,7 @@ struct DocFile: Identifiable, Equatable {
   let access: Access
   /// When an edit takes effect.
   let applies: String
-  /// The name scripts/app-save.ts knows the file by (nil: read-only here; the config goes through kind "config").
+  /// The name slackme-save knows the file by (nil: read-only here; the config goes through kind "config").
   var saveKey: String? = nil
   var json: Bool { path.hasSuffix(".json") }
 
@@ -104,7 +102,7 @@ struct DocFile: Identifiable, Equatable {
       sessionsAudience: AppConfig.string(["sessionMemory", "audience"]))
   }
 
-  /// Pure (--selftest pins it). app-save.ts finds a profile file by its NAME in ownerProfileFiles, so each name is listed
+  /// Pure (--selftest pins it). slackme-save finds a profile file by its NAME in ownerProfileFiles, so each name is listed
   /// once; owner-preferences.md is always 내 선호, and the first other one is the style-and-decisions source.
   /// `sessionsAudience` "owner": the session records stay in the state folder (app-only), else knowledge/ (plan §11.F).
   /// WIRE(wave2): the owner-only path is agent D's (state/session-memory/owner-sessions.md assumed here).
@@ -203,14 +201,14 @@ final class DocsModel: ObservableObject {
     } else {
       missing = true
       loaded = ""
-      sha = sha256Hex(Data())  // app-save.ts reads a missing file as empty
+      sha = sha256Hex(Data())  // slackme-save reads a missing file as empty
     }
     text = loaded
   }
 
   func save() {
     guard pane == .file, dirty, editable, !saving else { return }
-    // Frozen here: the text sent is what counts as saved, whatever is typed while node runs.
+    // Frozen here: the text sent is what counts as saved, whatever is typed while slackme-save runs.
     let f = file, sent = text, base = sha
     if f.json {
       guard let new = try? JSONSerialization.jsonObject(with: Data(sent.utf8)) else {
@@ -453,9 +451,9 @@ struct DocsHeader: View {
       HStack(spacing: 8) {
         Text("설계 문서·회의록").font(TS.bodyMedium).foregroundStyle(p.fg)
         Spacer()
-        TextButton(text: "파일 넣기", icon: "doc.badge.plus") { i.pick() }.disabled(!i.available || i.reading != nil)
-        TextButton(text: "글 붙여넣기", icon: "doc.on.clipboard") { i.paste() }.disabled(!i.available)
-        TextButton(text: "링크 넣기", icon: "link") { i.addLink() }.disabled(!i.available || i.reading != nil)
+        TextButton(text: "파일 넣기", icon: "doc.badge.plus") { i.pick() }.disabled(i.reading != nil)
+        TextButton(text: "글 붙여넣기", icon: "doc.on.clipboard") { i.paste() }
+        TextButton(text: "링크 넣기", icon: "link") { i.addLink() }.disabled(i.reading != nil)
       }
     } else {
       fileHeader

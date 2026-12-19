@@ -1,8 +1,8 @@
 // 설정 › 작업 기록: what is not a config value. The Claude Code hook that queues coding sessions (slackme-save's
 // claude-hooks op: status, then install or remove only after the exact entries were shown and accepted), the bot's own
 // record of its runs (state/session-memory.json: last run, sessions, the warning of lead decision L1), and the AGENTS.md
-// pointer line (offered, never written silently; plan §11.F). The hook and the records belong to the Swift bot: with the
-// node engine the row says so and offers nothing. Test runs (fixtures, snapshots) never run the save tool from here.
+// pointer line (offered, never written silently; plan §11.F). Test runs (fixtures, snapshots) never run the save tool
+// from here.
 
 import AppKit
 import SwiftUI
@@ -10,7 +10,7 @@ import SwiftUI
 extension SettingsModel {
   /// claude-hooks status (reads ~/.claude/settings.json through slackme-save; never its contents, only states).
   func refreshHooks() {
-    guard AppPaths.engine == .swift, !Env.isTestRun(), !Env.snapshot else { return }
+    guard !Env.isTestRun(), !Env.snapshot else { return }
     BotScript.run(["kind": "claude-hooks", "action": "status"]) { [weak self] reply in
       guard let self else { return }
       self.hooks = HooksStatus.parse(reply)
@@ -141,38 +141,34 @@ struct HookControls: View {
 
   var body: some View {
     let align: TextAlignment = leading ? .leading : .trailing
-    if AppPaths.engine != .swift {
-      Text("Swift 봇에서 쓸 수 있어요 (config/bot-launch.json engine)").font(TS.caption).foregroundStyle(p.mutedFg).multilineTextAlignment(align)
-    } else {
-      VStack(alignment: leading ? .leading : .trailing, spacing: 8) {
-        if let h = s.hooks {
-          HStack(spacing: 6) {
-            Image(systemName: h.installed ? "checkmark.circle" : "exclamationmark.circle").font(.system(size: 12))
-              .foregroundStyle(h.installed ? p.mutedFg : p.warning)
-            Text(h.summary).font(TS.label).foregroundStyle(h.installed ? p.fg : p.warning).lineLimit(3).multilineTextAlignment(align)
-          }
-          if h.warnings.contains("disableAllHooks") {
-            Text("Claude Code 설정에서 모든 훅이 꺼져 있어요 (disableAllHooks)").font(TS.caption).foregroundStyle(p.warning)
-          }
-          if !h.binaryExists { Text("slackme-guard가 없어요 · \(shortPath(h.binary))").font(TS.caption).foregroundStyle(p.warning) }
-          if !h.installed && !h.canInstall {
-            Text("저장 도구가 SessionStart 항목을 알려 주지 않아 설치를 미뤄요 · 봇을 새로 받은 뒤 다시 확인해 주세요").font(TS.caption).foregroundStyle(p.warning)
-              .multilineTextAlignment(align).fixedSize(horizontal: false, vertical: true)
-          }
-          HStack(spacing: 8) {
-            if !h.installed && h.canInstall { TextButton(text: h.installLabel, icon: "plus.circle") { s.changeHooks("install") } }
-            if h.events.values.contains(where: { $0 != "none" }) { TextButton(text: "빼기", icon: "minus.circle") { s.changeHooks("remove") } }
-            IconButton(icon: "arrow.clockwise", help: "다시 확인") { s.refreshHooks() }
-          }
-          .disabled(s.hooksBusy).opacity(s.hooksBusy ? 0.4 : 1)
-        } else {
-          Text("확인 중…").font(TS.label).foregroundStyle(p.mutedFg)
+    VStack(alignment: leading ? .leading : .trailing, spacing: 8) {
+      if let h = s.hooks {
+        HStack(spacing: 6) {
+          Image(systemName: h.installed ? "checkmark.circle" : "exclamationmark.circle").font(.system(size: 12))
+            .foregroundStyle(h.installed ? p.mutedFg : p.warning)
+          Text(h.summary).font(TS.label).foregroundStyle(h.installed ? p.fg : p.warning).lineLimit(3).multilineTextAlignment(align)
         }
-        if s.hooksBusy {
-          Text("바꾸는 중…").font(TS.caption).foregroundStyle(p.mutedFg)
-        } else if let n = s.hooksNote {
-          Text(n.0).font(TS.caption).foregroundStyle(p.attention(n.1) ?? p.mutedFg).multilineTextAlignment(align).fixedSize(horizontal: false, vertical: true)
+        if h.warnings.contains("disableAllHooks") {
+          Text("Claude Code 설정에서 모든 훅이 꺼져 있어요 (disableAllHooks)").font(TS.caption).foregroundStyle(p.warning)
         }
+        if !h.binaryExists { Text("slackme-guard가 없어요 · \(shortPath(h.binary))").font(TS.caption).foregroundStyle(p.warning) }
+        if !h.installed && !h.canInstall {
+          Text("저장 도구가 SessionStart 항목을 알려 주지 않아 설치를 미뤄요 · 봇을 새로 받은 뒤 다시 확인해 주세요").font(TS.caption).foregroundStyle(p.warning)
+            .multilineTextAlignment(align).fixedSize(horizontal: false, vertical: true)
+        }
+        HStack(spacing: 8) {
+          if !h.installed && h.canInstall { TextButton(text: h.installLabel, icon: "plus.circle") { s.changeHooks("install") } }
+          if h.events.values.contains(where: { $0 != "none" }) { TextButton(text: "빼기", icon: "minus.circle") { s.changeHooks("remove") } }
+          IconButton(icon: "arrow.clockwise", help: "다시 확인") { s.refreshHooks() }
+        }
+        .disabled(s.hooksBusy).opacity(s.hooksBusy ? 0.4 : 1)
+      } else {
+        Text("확인 중…").font(TS.label).foregroundStyle(p.mutedFg)
+      }
+      if s.hooksBusy {
+        Text("바꾸는 중…").font(TS.caption).foregroundStyle(p.mutedFg)
+      } else if let n = s.hooksNote {
+        Text(n.0).font(TS.caption).foregroundStyle(p.attention(n.1) ?? p.mutedFg).multilineTextAlignment(align).fixedSize(horizontal: false, vertical: true)
       }
     }
   }

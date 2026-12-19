@@ -223,8 +223,8 @@ enum ToolReply<T> {
 
 extension AppPaths {
   /// `slackme-bot tool …` (ToolOp.argv), run like `onboard` (the same binary, code root and environment); nil without
-  /// the Swift bot.
-  static func toolCommand(_ op: ToolOp) -> NodeCommand? {
+  /// the bot.
+  static func toolCommand(_ op: ToolOp) -> BotCommand? {
     guard var c = onboardCommand("status"), let bin = c.argv.first else { return nil }
     c.argv = [bin] + op.argv(dataRoot: dataRoot)
     return c
@@ -233,7 +233,6 @@ extension AppPaths {
 
 enum ToolRules {
   static let unsupported = "이 봇은 아직 도구 패키지를 못 다뤄요 · 봇을 새 버전으로 바꾸면 쓸 수 있어요"
-  static let swiftOnly = "Swift 봇에서 쓸 수 있어요 (config/bot-launch.json engine)"
   static let tooLong = "너무 오래 걸려서 멈췄어요 · 다시 해 보세요"
   static let quarantineQuestion = "인터넷에서 받은 프로그램이에요 · 실행을 허용할까요?"
   static let fixFirst = "이 패키지는 고칠 곳이 있어서 추가할 수 없어요 · 만든 사람에게 고친 패키지를 받아 주세요"
@@ -1008,8 +1007,6 @@ struct ToolEffects {
   var applied: @MainActor () -> Void
   var envKeys: @MainActor () -> Set<String>
   var isExecutable: (String) -> Bool
-  /// This install runs the Swift bot (mcpServers and `tool` are its own).
-  var botReady: @MainActor () -> Bool
   /// A small text file from a package or its install (ToolRules.readSmall).
   var readFile: (String) -> String? = ToolRules.readSmall
   /// AGENTS.md (답변 규칙) as it is on disk; nil: none yet.
@@ -1022,7 +1019,7 @@ struct ToolEffects {
   /// Nothing runs, nothing is saved, every question is answered 취소 (offscreen pictures).
   static let inert = ToolEffects(
     run: { _, _ in {} }, config: { [:] }, saveServer: { _, _, _, _ in }, deleteServer: { _, _ in }, saveSecret: { _, _ in }, confirm: { _, _, _ in false },
-    applied: {}, envKeys: { [] }, isExecutable: { _ in false }, botReady: { true }, readFile: { _ in nil })
+    applied: {}, envKeys: { [] }, isExecutable: { _ in false }, readFile: { _ in nil })
 
   static let live = ToolEffects(
     run: { op, done in
@@ -1048,7 +1045,6 @@ struct ToolEffects {
     // Which keys are set, never a value; a test run reads none of the install's.
     envKeys: { Env.isTestRun() ? [] : ToolRules.envKeys(file: AppPaths.dataRoot + "/.env") },
     isExecutable: { FileManager.default.isExecutableFile(atPath: ToolRules.expand($0, home: AppPaths.home)) },
-    botReady: { AppPaths.engine == .swift },
     agents: { Env.isTestRun() ? nil : FileManager.default.contents(atPath: DocFile.find("rules").path) },
     saveDoc: { req, done in BotScript.run(req, done) },
     guideInstalled: { id in !Env.isTestRun() && FileManager.default.fileExists(atPath: ToolRules.guideFile(dataRoot: AppPaths.dataRoot, id: id)) })
@@ -1115,8 +1111,8 @@ final class ToolsModel: ObservableObject {
     fx.applied = { [weak s] in s?.onSaved?() }
   }
 
-  /// Packages can be added: the Swift bot, and one that has `tool`.
-  var available: Bool { fx.botReady() && listState != .unsupported }
+  /// Packages can be added: the bot has `tool`.
+  var available: Bool { listState != .unsupported }
 
   func cards() -> [ToolCard] {
     ToolRules.cards(list: list, servers: ToolRules.servers(fx.config()), envKeys: keys, isExecutable: fx.isExecutable, keyFailed: keyFailed, guides: guides)
@@ -1163,7 +1159,6 @@ final class ToolsModel: ObservableObject {
       let r = FileManager.default.contents(atPath: f).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
       return listed(r ?? ["ok": false, "error": "SLACKME_TEST_TOOLS_LIST를 읽지 못했어요"])
     }
-    guard fx.botReady() else { return listState = .unsupported }
     if listState != .ok { listState = .loading }
     start(.list, in: listSlot) { [weak self] reply in self?.listed(reply) }
   }
@@ -1740,7 +1735,7 @@ func toolsSelftest(_ check: (String, Bool) -> Void) {
       events.append("applied")
       applied += 1
     },
-    envKeys: { envSet }, isExecutable: { $0.hasPrefix("/tmp/FAKE/") }, botReady: { true },
+    envKeys: { envSet }, isExecutable: { $0.hasPrefix("/tmp/FAKE/") },
     readFile: { path in
       readPaths.append(path)
       switch path {

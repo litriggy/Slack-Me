@@ -114,7 +114,7 @@ final class Store: ObservableObject {
   }
 
   /// The bot's state, from the SAME source as the dashboard (Probe + health.json → statusBoard), so the popover and the
-  /// dashboard can never disagree (they did: kill(pid, 0) alone vs node check + health; and in snapshots one was stubbed).
+  /// dashboard can never disagree (they did: kill(pid, 0) alone vs the executable check + health; and in snapshots one was stubbed).
   @Published var botLevel: Level = .neutral
   @Published var botText = "확인 중"
   /// The data root has a config; until setup writes one, nothing runs and the popover points to the setup page.

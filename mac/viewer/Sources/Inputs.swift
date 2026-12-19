@@ -82,8 +82,7 @@ func allPids() -> [pid_t] {
   return list.prefix(Int(max(got, 0))).filter { $0 > 0 }
 }
 
-/// Bots running on this Mac, any install's: node with src/poll.ts on its command line, or slackme-bot running (the
-/// supervisor's isBot test).
+/// Bots running on this Mac, any install's: slackme-bot running (the supervisor's isBot test).
 func runningBots() -> [pid_t] {
   allPids().filter { pid in isBotProcess(exe: exePath(pid), args: processArgs(pid)) }
 }
@@ -111,7 +110,7 @@ struct Probe {
       let up = !Env.assumeDown
       return Probe(pollerPid: pid, pollerAlive: up, watcherAlive: up, signalAuth: up, watcherRead: watcherReadState(), watcherEnabled: enabled)
     }
-    // poll.pid must name a live bot process (node or slackme-bot): after a crash the pid can be reused by something else.
+    // poll.pid must name a live bot process (slackme-bot): after a crash the pid can be reused by something else.
     let alive = pid.map { kill($0, 0) == 0 && isBotExecutable(exePath($0)) } ?? false
     // This install's watcher only: its exact path and data root (isOurWatcher).
     let watcher = !scanWatcher || spec.map { !ourWatchers($0).isEmpty } == true

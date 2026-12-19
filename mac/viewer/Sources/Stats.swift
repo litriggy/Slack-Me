@@ -602,9 +602,9 @@ func selftest() -> Bool {
     ["HOME": "/h", "SSH_AUTH_SOCK": "/s", "SLACKME_TEST_STATE_DIR": "/x", "XPC_SERVICE_NAME": "v", "PATH": "/old"], path: "/new")
   check("bot env: own PATH, no test overrides, no job name", env == ["HOME": "/h", "SSH_AUTH_SOCK": "/s", "PATH": "/new"])
   check("process args of this process", processArgs(getpid())?.contains("--selftest") == true)
-  let launch = try? JSONDecoder().decode(BotLaunch.self, from: Data(#"{"node":"/n/node","path":"/n:/usr/bin"}"#.utf8))
-  check("bot-launch.json shape", launch?.node == "/n/node" && launch?.path == "/n:/usr/bin")
-  let down = Probe(pollerPid: nil, pollerAlive: false, watcherAlive: true, signalAuth: false, supervisor: SupervisorNote(value: "봇 시작 실패", level: .bad, detail: "node"))
+  let launch = try? JSONDecoder().decode(BotLaunch.self, from: Data(#"{"bin":"/b/slackme-bot","path":"/n:/usr/bin"}"#.utf8))
+  check("bot-launch.json shape", launch?.bin == "/b/slackme-bot" && launch?.path == "/n:/usr/bin")
+  let down = Probe(pollerPid: nil, pollerAlive: false, watcherAlive: true, signalAuth: false, supervisor: SupervisorNote(value: "봇 시작 실패", level: .bad, detail: "slackme-bot"))
   let downBoard = statusBoard(Files(), down, [], now: now, cal: cal)
   check("a failed start shows on the bot row and its own row", downBoard.rows.first?.detail == "봇 시작 실패" && downBoard.rows.contains { $0.id == "supervisor" && $0.level == .bad })
   func watcherRow(_ r: WatcherRead?) -> StatusRow? {

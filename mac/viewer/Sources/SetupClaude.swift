@@ -10,7 +10,7 @@
 //   slackme-bot onboard channel  --data-root <D> <link-or-id> …   the names of pasted channels (Channels.swift; 90 s)
 //
 // Each prints ONE JSON line on stdout and exits 0 (a soft failure is "ok": false with "error"); progress goes to stderr.
-// A slackme-bot without `onboard` (an older build) or the node engine leaves the manual path, exactly as before.
+// A slackme-bot without `onboard` (an older build), or none at all, leaves the manual path.
 
 import AppKit
 import SwiftUI
@@ -136,7 +136,7 @@ enum OnboardLogin {
 enum ClaudeLinkState: Equatable {
   /// Not asked yet, or the first answer is on its way.
   case unknown
-  /// This bot has no `onboard` (an older build, the node engine): only a token in .env counts, as before.
+  /// This bot has no `onboard` (an older build, or no binary): only a token in .env counts.
   case unsupported
   /// `onboard status` answered with an error (or not at all).
   case failed(String)
@@ -542,7 +542,7 @@ final class OnboardRun {
   /// Each stderr line goes to `progress` as it comes. nil: nothing started (`done` still gets why).
   @discardableResult
   static func start(
-    _ kind: Kind, command: NodeCommand?, timeout: Double? = nil, progress: @escaping @MainActor (String) -> Void = { _ in },
+    _ kind: Kind, command: BotCommand?, timeout: Double? = nil, progress: @escaping @MainActor (String) -> Void = { _ in },
     done: @escaping @MainActor ([String: Any]) -> Void
   ) -> OnboardRun? {
     func later(_ reply: [String: Any]) { DispatchQueue.main.async { MainActor.assumeIsolated { done(reply) } } }
@@ -1109,22 +1109,22 @@ func setupClaudeSelftest(_ check: (String, Bool) -> Void) {
 
   // The command the page runs, beside the bot's.
   let home = "/home/o", repo = "/home/o/repo", bin = "/home/o/repo/swift/.build/release/slackme-bot"
-  let swiftLaunch = BotLaunch(node: "", path: "/n:/usr/bin", engine: "swift", bin: bin)
+  let swiftLaunch = BotLaunch(path: "/n:/usr/bin", bin: bin)
   let exec: (String) -> Bool = { $0.hasSuffix("/slackme-bot") }
-  func onboard(_ engine: BotEngine, _ mode: AppMode, bundled: String? = nil, launch: BotLaunch? = nil, isExec: @escaping (String) -> Bool = exec) -> NodeCommand? {
+  func onboard(_ mode: AppMode, bundled: String? = nil, launch: BotLaunch? = nil, isExec: @escaping (String) -> Bool = exec) -> BotCommand? {
     SwiftBot.onboardCommand(
-      "discover", engine: engine, mode: mode, codeRoot: mode == .dev ? repo : "/A.app/Contents/Resources/bot", dataRoot: "/d r", base: ["HOME": home, "SLACKME_TEST_NOW": "x"],
+      "discover", mode: mode, codeRoot: mode == .dev ? repo : "/A.app/Contents/Resources/bot", dataRoot: "/d r", base: ["HOME": home, "SLACKME_TEST_NOW": "x"],
       bundledBot: bundled, devLaunch: launch, claude: "/home/o/.local/bin/claude", home: home, isExecutable: isExec)
   }
-  let dev = onboard(.swift, .dev, launch: swiftLaunch)
-  let shipped = onboard(.swift, .bundled, bundled: "/A.app/Contents/MacOS/slackme-bot")
+  let dev = onboard(.dev, launch: swiftLaunch)
+  let shipped = onboard(.bundled, bundled: "/A.app/Contents/MacOS/slackme-bot")
   check("onboard command: the bot's binary, `onboard <sub> --data-root <data root>`, its code root and environment",
     dev?.argv == [bin, "onboard", "discover", "--data-root", "/d r"] && dev?.cwd == repo && dev?.env["SLACKME_DATA_ROOT"] == "/d r" && dev?.env["PATH"] == "/n:/usr/bin"
       && dev?.env["SLACKME_TEST_NOW"] == nil && shipped?.argv.first == "/A.app/Contents/MacOS/slackme-bot"
       && shipped?.env["PATH"]?.hasPrefix("/A.app/Contents/MacOS:/home/o/.local/bin:") == true)
-  check("onboard command: none for the node engine or without the binary (the manual path)",
-    onboard(.node, .dev, launch: swiftLaunch) == nil && onboard(.swift, .dev, launch: swiftLaunch, isExec: { _ in false }) == nil
-      && onboard(.swift, .bundled, bundled: nil) == nil)
+  check("onboard command: none without the binary (the manual path)",
+    onboard(.dev, launch: swiftLaunch, isExec: { _ in false }) == nil && onboard(.dev, launch: BotLaunch(path: "/n")) == nil
+      && onboard(.bundled, bundled: nil) == nil)
   check("onboard command: a one-off run is never taken for a running bot", dev.map { !isBotProcess(exe: $0.argv[0], args: $0.argv) } == true)
 }
 
@@ -1152,8 +1152,8 @@ func onboardTest(_ dir: String) -> Bool {
     chmod(path, 0o755)
     return path
   }
-  func command(_ exe: String, _ kind: OnboardRun.Kind) -> NodeCommand {
-    NodeCommand(argv: [exe, "onboard", kind.rawValue, "--data-root", dir + "/data r"], cwd: dir, env: ["PATH": "/usr/bin:/bin"], note: nil)
+  func command(_ exe: String, _ kind: OnboardRun.Kind) -> BotCommand {
+    BotCommand(argv: [exe, "onboard", kind.rawValue, "--data-root", dir + "/data r"], cwd: dir, env: ["PATH": "/usr/bin:/bin"])
   }
   final class Got {
     var reply: [String: Any]?
@@ -1254,7 +1254,7 @@ func onboardTest(_ dir: String) -> Bool {
   let channelArgs = stub("channel-args", #"printf '{"ok":true,"args":"%s"}\n' "$*""#)
   let g12 = Got()
   OnboardRun.start(
-    .channel, command: NodeCommand(argv: [channelArgs, "onboard", "channel", "--data-root", dir + "/data r", "\(ws)/archives/C0FAKECHAN1", "C0FAKECHAN2"], cwd: dir, env: ["PATH": "/usr/bin:/bin"], note: nil)
+    .channel, command: BotCommand(argv: [channelArgs, "onboard", "channel", "--data-root", dir + "/data r", "\(ws)/archives/C0FAKECHAN1", "C0FAKECHAN2"], cwd: dir, env: ["PATH": "/usr/bin:/bin"])
   ) { g12.reply = $0 }
   check("channel: the pasted inputs reach the program after the data root, in order",
     finish(g12)?["args"] as? String == "onboard channel --data-root \(dir)/data r \(ws)/archives/C0FAKECHAN1 C0FAKECHAN2")
@@ -1274,7 +1274,7 @@ func onboardTest(_ dir: String) -> Bool {
   final class Heard { var answers: [String: ChannelAnswer]? }
   func lookup(_ exe: String) -> ChannelLookup {
     let l = ChannelLookup()
-    l.command = { NodeCommand(argv: [exe, "onboard", "channel", "--data-root", dir + "/data r"] + $0, cwd: dir, env: ["PATH": "/usr/bin:/bin"], note: nil) }
+    l.command = { BotCommand(argv: [exe, "onboard", "channel", "--data-root", dir + "/data r"] + $0, cwd: dir, env: ["PATH": "/usr/bin:/bin"]) }
     return l
   }
   let both = [ChannelLink(input: "\(ws)/archives/C0FAKECHAN1", id: "C0FAKECHAN1", workspace: ws), ChannelLink(input: "C0FAKECHAN2", id: "C0FAKECHAN2", workspace: nil)]
@@ -1310,7 +1310,7 @@ func onboardTest(_ dir: String) -> Bool {
 
   let g9 = Got()
   let missing = OnboardRun.start(.status, command: nil) { g9.reply = $0 }
-  check("no command (the node engine): nothing runs, unsupported", missing == nil && finish(g9, 2)?["unsupported"] as? Bool == true)
+  check("no command (no bot binary): nothing runs, unsupported", missing == nil && finish(g9, 2)?["unsupported"] as? Bool == true)
   return ok
 }
 #endif

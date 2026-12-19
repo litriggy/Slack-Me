@@ -166,7 +166,7 @@ enum ChannelRules {
   // A pasted token is read exactly as `slackme-bot onboard channel` reads its inputs (OnboardChannel.parse, and
   // Onboard.parse's refusal of an input starting with "--", in swift/Sources/SlackMeCore/Onboard), so the app takes
   // what the bot takes and refuses what it refuses. Ported, not asked: the bot is asked only for names once the row is
-  // there, and an older or node bot cannot be asked at all. The patterns are the bot's, with the semantics its JSRegex
+  // there, and an older bot cannot be asked at all. The patterns are the bot's, with the semantics its JSRegex
   // gives them (JavaScript's): `$` is the very end, `.` stops at a line break, \d is 0-9, \s and trim are JavaScript's
   // white space.
 
@@ -472,9 +472,9 @@ final class ChannelLookup: ObservableObject {
   @Published private(set) var state: [String: State] = [:]
   /// A snapshot step that runs a stub bot.
   static var allowInTests = false
-  /// `slackme-bot onboard channel --data-root <D> <inputs…>`; nil: this bot cannot be asked (the node engine), or a test
-  /// run. --onboard-test and the selftest give their own.
-  var command: ([String]) -> NodeCommand? = { inputs in
+  /// `slackme-bot onboard channel --data-root <D> <inputs…>`; nil: no bot binary, or a test run. --onboard-test and the
+  /// selftest give their own.
+  var command: ([String]) -> BotCommand? = { inputs in
     guard ChannelLookup.allowInTests || !(Env.isTestRun() || Env.snapshot), var c = AppPaths.onboardCommand("channel") else { return nil }
     c.argv += inputs
     return c
@@ -1195,7 +1195,7 @@ func channelsSelftest(_ check: (String, Bool) -> Void) {
   lookup.command = { _ in nil }
   var heard: [String: ChannelAnswer] = [:]
   lookup.find([sent[0], sent[1]]) { heard = $0 }
-  check("lookup: no command (an older or node bot) → every row not found at once, nothing run",
+  check("lookup: no command (no bot binary) → every row not found at once, nothing run",
     heard.count == 2 && heard.values.allSatisfy { $0.name == nil } && lookup.state["C0FAKECHAN1"] == .failed(nil) && !lookup.looking)
   lookup.forget("C0FAKECHAN1")
   check("lookup: a removed row's state goes", lookup.state["C0FAKECHAN1"] == nil && lookup.state["C0FAKECHAN2"] == .failed(nil))
