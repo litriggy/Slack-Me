@@ -1,9 +1,9 @@
 import Foundation
 
-// outbox.ts: every message the core decides to post is recorded in state/outbox.json. The send guard lets a send
-// through ONLY if channel, thread and text match an unused entry exactly — so even a model fooled by text inside Slack
-// cannot post anything else. Entries keep the TS fields {channel, threadTs, sha, createdAt, used}; the file is
-// rewritten byte for byte as TS rewrites it (unknown fields and expired entries included, until the next seal).
+// Every message the core decides to post is recorded in state/outbox.json. The send guard lets a send through ONLY if
+// channel, thread and text match an unused entry exactly — so even a model fooled by text inside Slack cannot post
+// anything else. Entries are {channel, threadTs, sha, createdAt, used}; a rewrite keeps unknown fields, and expired
+// entries stay until the next seal.
 
 /// A text the core decided to post, sealed into the outbox. ONLY `Outbox.seal` creates one (the initializer is internal
 /// to SlackMeKit); posters never seal (SEAMS L4), they post what they are given.

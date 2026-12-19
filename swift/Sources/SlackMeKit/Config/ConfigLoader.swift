@@ -51,7 +51,7 @@ public enum ConfigLoader {
     }
     var issues: [ConfigIssue] = []
     let out = zParseValue(raw, schema, path: [], issues: &issues)
-    // Swift-only blocks: validated with the same rules (TS ignores them).
+    // The newer blocks, validated with the same rules once the rest passed.
     var backends = Config.Backends()
     var sessionMemory = Config.SessionMemory()
     var hub = Config.Hub()

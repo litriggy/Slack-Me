@@ -189,10 +189,10 @@ public struct Config: Sendable {
     }
   }
 
-  // MARK: Swift-only top-level blocks (plan §3, §10, §11). TS keeps them as unknown keys and never reads them.
+  // MARK: The newer top-level blocks (ConfigLoader validates them once the rest passed).
 
-  /// The model CLIs. Gemini CLI is NOT supported (owner, plan §10): Antigravity (agy) is the only Gemini-family
-  /// backend, so there is no gemini id, detection row, config key or importer anywhere.
+  /// The model CLIs. Gemini CLI is NOT supported (the owner's decision): Antigravity (agy) is the only Gemini-family
+  /// backend, so there is no gemini id, detection row or config key anywhere.
   public enum BackendID: String, Sendable, CaseIterable { case claude, codex, agy }
   /// The Slack transport: the claude.ai connector (default for new installs, plan §10) or the Web API (user token).
   public enum SlackTransport: String, Sendable, CaseIterable { case connector, webapi }

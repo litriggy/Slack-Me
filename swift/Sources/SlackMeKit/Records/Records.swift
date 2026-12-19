@@ -1,7 +1,6 @@
-// Records the TS bot also reads and writes (state/approvals.json, state/reviews.json). Rollback-readable by TS: same
-// field names and JSON types. Decoding is lenient like TS (`JSON.parse(...) as T`): a missing or mistyped field reads
-// as its default instead of failing the whole file, and fields this code does not know are kept in `extra` and
-// written back, so a Swift write never drops what TS (or a newer version) put there.
+// Records in state/approvals.json and state/reviews.json (the app reads them too). Decoding is lenient: a missing or
+// mistyped field reads as its default instead of failing the whole file, and fields this code does not know are kept
+// in `extra` and written back, so a write never drops what another version of the bot put there.
 
 /// Lenient field access over a raw object.
 public struct RecordReader {

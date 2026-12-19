@@ -1,20 +1,18 @@
-// The app-save protocol (scripts/app-save.ts) for `slackme-save`: the ONLY writer for the app's editor and settings
-// page. ONE JSON request on stdin → ONE JSON line on stdout, never echoing file text, private terms or secrets.
+// The app-save protocol of `slackme-save`: the ONLY writer for the app's editor and settings page. ONE JSON request on
+// stdin → ONE JSON line on stdout, never echoing file text, private terms or secrets.
 //
 //   {"kind":"config","mode":"patch"|"replace",…}  {"kind":"doc",…}  {"kind":"init",…}  {"kind":"secret",…}
-//   {"kind":"claude-hooks","action":"status"|"install"|"remove","baseSha":"…"}   (Swift only, plan §11.G)
+//   {"kind":"claude-hooks","action":"status"|"install"|"remove","baseSha":"…"}
 //
-// Replies and file writes are byte-identical to the TS script (vectors: save-ops.jsonl), with the Swift-only rules the
-// plan adds: ConfigRisk (backends and mcpServers ·실행·, importers and sessionMemory ·비공개 자료· are risky too), the strict Swift-only
-// config blocks, and the claude-hooks op. A pack's parts come from SavePackSource (LocalPack's, natively: mcpServers is
-// risky, its secretEnv files are known secrets); TS loaded the pack in-process.
+// The save vectors (save-ops.jsonl) pin the replies and file writes. A change under a path of ConfigRisk
+// (ConfigPolicy.swift) is saved only once the owner confirmed it. A pack's parts come from SavePackSource (LocalPack's:
+// mcpServers is risky, its secretEnv files are known secrets).
 
 import Darwin
 import Foundation
 
-/// What saving needs from an installed pack: its parts (read-only and risky paths, secret file envs) and its own check of
-/// a config file (TS: loadConfig ran the pack's checkConfig). slackme-save asks LocalPackSaveSource (no own check: the
-/// mcpServers rules are the config loader's).
+/// What saving needs from an installed pack: its parts (risky paths, secret file envs) and its own check of a config
+/// file. slackme-save asks LocalPackSaveSource (no own check: the mcpServers rules are the config loader's).
 public protocol SavePackSource: Sendable {
   /// describe for `configFile`: the pack's parts and its check of that file (`problem` nil: it passed).
   func describe(configFile: String) async throws -> (info: PackDescription, problem: SaveConfigProblem?)

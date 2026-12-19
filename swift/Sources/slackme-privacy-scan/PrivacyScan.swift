@@ -424,31 +424,30 @@ final class Scan {
     findings[rule]!.insert(JSKey(rel))
   }
 
-  /// Every entry under `dir`, in byte order of the names (Node's readdir order: libuv sorts with strcmp).
+  /// Every entry under `dir`, in byte order of the names (a stable report).
   func walk(_ dir: RawPath, _ relDir: RawPath) throws {
     for name in try RawFS.list(dir) {
       let p = dir + [0x2F] + name
       let relBytes = relDir.isEmpty ? name : relDir + [0x2F] + name
       let rel = String(decoding: relBytes, as: UTF8.self)
-      scan(name, "\(rel) (file name)", own: true, thirdParty: false)
+      scan(name, "\(rel) (file name)", thirdParty: false)
       switch RawFS.kind(p, follow: false) {
       case .symlink:
         let target = try RawFS.readLink(p)
         if target.first == 0x2F { hit("absolute-symlink", rel) }
-        scan(target, "\(rel) (link target)", own: true, thirdParty: false)
+        scan(target, "\(rel) (link target)", thirdParty: false)
       case .directory:
         try walk(p, relBytes)
       default:
         files += 1
-        let own = isPublic || !jsIncludes(rel, "node_modules/")
         let thirdParty = jsSplit(rel, "/").contains("vendor")
-        if own && jsEndsWith(rel, ".map") { hit("source-map", rel) }
-        scan(try RawFS.read(p), rel, own: own, thirdParty: thirdParty)
+        if jsEndsWith(rel, ".map") { hit("source-map", rel) }
+        scan(try RawFS.read(p), rel, thirdParty: thirdParty)
       }
     }
   }
 
-  func scan(_ buf: [UInt8], _ rel: String, own: Bool, thirdParty: Bool) {
+  func scan(_ buf: [UInt8], _ rel: String, thirdParty: Bool) {
     let isText = memchr(buf, 0, buf.count) == nil
     var cachedLines: [String]?
     func lines() -> [String] {
@@ -470,8 +469,7 @@ final class Scan {
         hit(id, at.map { "\(rel):\($0 + 1)" } ?? rel)
       }
     }
-    guard own else { return }
-    // Shapes, only in our own files (node_modules has docs and fixtures full of look-alikes): one character per byte.
+    // Shapes (e-mail addresses only outside vendor/), matched one character per byte.
     var cachedText: String?
     func text() -> String {
       if let t = cachedText { return t }

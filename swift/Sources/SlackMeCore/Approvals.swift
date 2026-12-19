@@ -1,11 +1,10 @@
-// approvals.ts: approval-gated actions in state/approvals.json. The approver's reaction on the bot's request message
-// runs an action; the reject reaction or the deadline cancels it. Generic: the action belongs to a pack; this store only
-// records, claims, finishes and expires. The app reads the records (`summary`, `amount` are display-ready).
+// Approval-gated actions in state/approvals.json. The approver's reaction on the bot's request message runs an action;
+// the reject reaction or the deadline cancels it. Generic: the action belongs to a pack; this store only records,
+// claims, finishes and expires. The app reads the records (`summary`, `amount` are display-ready).
 //
-// The file is changed like TS changes it: read whole, the one record mutated in place (new keys appended, unknown keys
-// kept), written back with JSON.stringify(v, null, 2) — so the TS bot reads what Swift writes (rollback). Swift adds
-// `key` (the action key at creation) so "the same request twice" is found without asking the pack again; records
-// without one (TS-written) fall back to the key function. Use from @BotActor only (no interleaving, as in TS).
+// The file is read whole, the one record changed in place (new keys appended, unknown keys kept) and written back.
+// Each record keeps `key` (the action key at creation) so "the same request twice" is found without asking the pack
+// again; an older record without one falls back to the key function. Use from @BotActor only (no interleaving).
 import Foundation
 import SlackMeKit
 

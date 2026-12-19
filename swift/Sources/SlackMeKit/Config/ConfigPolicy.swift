@@ -1,4 +1,4 @@
-// Defaults and policy for the Swift-only config blocks, each decided in exactly ONE place.
+// Defaults for the newer config blocks, and the table of risky config paths: each decided in exactly ONE place.
 
 /// sessionMemory defaults (plan §11.G; confirmed by the owner and the lead, §10 answers 10–12): audience "answer",
 /// all three record toggles on, keepSessions 200, keepDays 180, older files archived (not deleted). Change them here

@@ -1,10 +1,10 @@
 import Foundation
 import os
 
-// state.ts: the small JSON file stores every state file goes through. Same files, same bytes as TS (rollback: the TS
-// bot reads what these write): `JSON.stringify(v, null, 2)`, mode 600 on creation, tmp + rename, in the 700 state dir.
+// The small JSON file stores every state file goes through: JSONWriter with indent 2, mode 600 on creation, tmp +
+// rename, in the 700 state dir. The app reads several of these files (Tests/Fixtures/state-files pins their bytes).
 
-/// One JSON file in the state dir (state.ts JsonStore). A value over a file, no cache: `read()` reads it whole every
+/// One JSON file in the state dir. A value over a file, no cache: `read()` reads it whole every
 /// time; a missing or unparsable file reads as `fallback()`.
 ///
 ///     let store = JsonStore("reviews.json", dir: paths.stateDir) { ["jobs": []] }
