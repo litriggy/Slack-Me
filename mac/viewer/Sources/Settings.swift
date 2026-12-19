@@ -175,7 +175,7 @@ private let builtInSections: [SettingsSection] = [
   ]),
   // The Swift bot's session records (plan §11.G). Fallbacks mirror SlackMeKit's SessionMemoryDefaults (the app is built
   // apart from the bot's Swift package). The whole block is risky for the save tool (·비공개 자료·), so every field asks.
-  SettingsSection(id: "sessions", title: "작업 기록", icon: "clock.arrow.circlepath", about: "내 Claude Code 작업 세션에서 결정·결과·과정을 기록해요 (Swift 봇)", fields: [
+  SettingsSection(id: "sessions", title: "작업 기록", icon: "clock.arrow.circlepath", about: "내 Claude Code 작업 세션에서 결정·결과·과정을 기록해요", fields: [
     Field(path: ["sessionMemory", "enabled"], label: "작업 기록", kind: .bool, help: "끝났거나 한동안 쉰 세션을 정리해 기록해요", fallback: false),
     Field(path: ["knowledge", "chatDecisions", "projects"], label: "기록하는 프로젝트", kind: .list, help: "이 폴더 아래의 세션만 (팀 지식의 같은 목록)"),
     Field(path: ["sessionMemory", "record", "decisions"], label: "결정 기록", kind: .bool, fallback: true),
@@ -196,7 +196,7 @@ private let builtInSections: [SettingsSection] = [
   ]),
   // 지식 폴더 (private/knowledge-hub/PLAN.md §3.1). Fallbacks mirror SlackMeKit's HubDefaults; the whole block is risky for
   // the save tool (·비공개 자료·), so every field asks. The location is also checked by the save tool (HubLayout.check).
-  SettingsSection(id: "hub", title: "지식 폴더", icon: "folder", about: "프로젝트마다 결정·작업 기록·설계 문서·회의록 요약·이어가기 메모를 한 폴더에 모아 Claude Code 작업에 참고해요. 직접 넣은 파일은 코드 작업에서만 써요 · Slack 답변에는 봇이 정리한 것만 들어가요 (Swift 봇)", fields: [
+  SettingsSection(id: "hub", title: "지식 폴더", icon: "folder", about: "프로젝트마다 결정·작업 기록·설계 문서·회의록 요약·이어가기 메모를 한 폴더에 모아 Claude Code 작업에 참고해요. 직접 넣은 파일은 코드 작업에서만 써요 · Slack 답변에는 봇이 정리한 것만 들어가요", fields: [
     Field(path: ["hub", "enabled"], label: "지식 폴더", kind: .bool, help: "켜면 봇이 정리 간격마다 폴더를 새로 정리해요", fallback: false),
     Field(path: ["hub", "dir"], label: "위치", kind: .text, help: "봇 데이터 폴더와 작업 프로젝트 밖의 실제 폴더 · 없으면 봇이 만들어요", fallback: Hub.defaultDir),
     Field(path: ["hub", "collect", "memory"], label: "Claude 프로젝트 메모", kind: .bool, help: "~/.claude/projects/…/memory의 프로젝트 메모", fallback: true),

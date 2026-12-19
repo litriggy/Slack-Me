@@ -10,7 +10,7 @@ import UniformTypeIdentifiers
 
 let toolSettingsSection = SettingsSection(
   id: "tools", title: "도구", icon: "wrench.and.screwdriver",
-  about: "봇이 쓰는 도구(MCP 서버)예요. 도구 패키지를 끌어다 놓으면 무엇을 실행하는지 보여 주고, 고른 대로 바로 저장해요 (Swift 봇)", fields: [])
+  about: "봇이 쓰는 도구(MCP 서버)예요. 도구 패키지를 끌어다 놓으면 무엇을 실행하는지 보여 주고, 고른 대로 바로 저장해요", fields: [])
 
 /// A package's icon file (≤ 1 MB, read once); nil: the glyph.
 @MainActor

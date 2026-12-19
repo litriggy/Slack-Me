@@ -1,4 +1,4 @@
-// 설정 › 도구 (Swift 봇): tool packages — local MCP servers the bot may use, each of their tools either 답변 중에 써요
+// 설정 › 도구: tool packages — local MCP servers the bot may use, each of their tools either 답변 중에 써요
 // (read-only: claude gets it while answering, config mcpServers.<id>.tools) or ✅ 후 실행 (the bot runs it after the
 // approver's ✅, .approvalTools), or off. The owner drops a package in (a <id>.slackmetool folder or a .zip of one); the
 // bot does the package work, ONE JSON line per command (an older bot: its usage error, exit 2 → "unsupported"):

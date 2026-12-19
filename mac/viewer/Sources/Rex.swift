@@ -1,4 +1,4 @@
-// 원격 Rex (Swift 봇): the owner's remote Rex hosts — answers may read a host's terminals, and a command may run on a
+// 원격 Rex: the owner's remote Rex hosts — answers may read a host's terminals, and a command may run on a
 // host only after the owner's ✅ (always, the owner's own request included). The bot does the work (its built-in Rex MCP
 // server, swift/Sources/SlackMePack/Rex*.swift); the app only edits the config's `rex.hosts` (risky: 실행).
 //
@@ -247,7 +247,7 @@ struct RexCheck: View {
 
 let rexSettingsSection = SettingsSection(
   id: "rex", title: "원격 (Rex)", icon: "server.rack",
-  about: "다른 컴퓨터의 Rex 터미널: 읽기를 켜면 답할 때 그 내용을 참고하고, 명령 실행은 항상 내 ✅ 승인 뒤에만 해요 (Swift 봇)", fields: [
+  about: "다른 컴퓨터의 Rex 터미널: 읽기를 켜면 답할 때 그 내용을 참고하고, 명령 실행은 항상 내 ✅ 승인 뒤에만 해요", fields: [
     Field(
       path: ["rex", "hosts"], label: "원격 호스트", kind: .list, help: "rex hosts의 이름이나 서버 주소 · 읽기는 답변에 쓰이고, 실행은 항상 ✅ 승인 뒤에만 해요", fallback: [Any]()),
     Field(path: ["rex", "bin"], label: "rex 실행 파일", kind: .text, help: "비워 두면 PATH와 Rex 앱 안에서 찾아요", optional: true),
