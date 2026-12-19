@@ -44,13 +44,14 @@ struct ProcessRunnerTests {
     let soft = try await ProcessRunner.run(ProcessSpec("/bin/sleep", ["30"], environment: sys, timeout: .milliseconds(200)))
     #expect(soft.timedOut && soft.signal == SIGTERM && soft.exitCode == nil)
     let start = ContinuousClock.now
-    // The deadline leaves the shell time to set its trap first (under a loaded parallel run 200 ms did not always,
-    // and a SIGTERM that lands before the trap ends it with SIGTERM instead).
+    // The deadline leaves the shell time to set its trap first (a SIGTERM that lands before the trap ends it with
+    // SIGTERM instead): under a loaded parallel run 200 ms did not always, and under release/build.sh's nice -n 10 on
+    // a busy machine 1 s did not either. The bound only shows the SIGKILL came: without it the loop never ends.
     let hard = try await ProcessRunner.run(ProcessSpec(
-      "/bin/sh", ["-c", "trap '' TERM; echo ready; while :; do sleep 0.05; done"], environment: sys, timeout: .seconds(1),
+      "/bin/sh", ["-c", "trap '' TERM; echo ready; while :; do sleep 0.05; done"], environment: sys, timeout: .seconds(3),
       killGrace: .milliseconds(300)))
     #expect(hard.timedOut && hard.signal == SIGKILL && hard.stdoutText == "ready\n")
-    #expect(ContinuousClock.now - start < .seconds(5))
+    #expect(ContinuousClock.now - start < .seconds(20))
   }
 
   @Test("an extra descriptor (fd 3) is collected; stdout is capped; the child registry empties")
