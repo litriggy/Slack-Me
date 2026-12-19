@@ -125,10 +125,10 @@ struct ScenarioTests {
       let loop = try await w.boot()
       _ = try await loop.tick()
       #expect(w.sent.isEmpty)
+      // Two threads, answered side by side (answer.maxConcurrent 2): the records come in the order the answers end.
       let a = answers(w)
-      #expect(a.map { $0["reason"]?.stringValue } == ["question", "question"])
-      #expect(a.map { $0["status"]?.stringValue } == ["skipped", "skipped"])
-      #expect(a[1]["note"] == "off_topic")
+      #expect(a.count == 2 && a.allSatisfy { $0["reason"] == "question" && $0["status"] == "skipped" })
+      #expect(a.first { $0["ts"] == .string(w.ts(200)) }?["note"] == "off_topic", "S2: the scope gate")
     }
   }
 

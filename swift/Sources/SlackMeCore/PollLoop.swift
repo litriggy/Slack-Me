@@ -89,11 +89,15 @@ public final class PollLoop {
   private(set) var exactQueue: [SignalRef] = []
   /// drain() while it runs: notified messages are answered by their own task, beside a tick's search.
   private var drainTask: Task<Void, Never>?
-  /// One answer at a time (inLane): the tick's new messages, notified ones and the tick's approvals take turns.
-  private var laneBusy = false
-  private var laneWaiters: [CheckedContinuation<Void, Never>] = []
-  /// How many wait for the lane now (tests).
-  var laneWaiting: Int { laneWaiters.count }
+  /// Who may answer now: answer.maxConcurrent answers at once, one per conversation, from the tick's new messages and
+  /// notified ones alike; the tick's approvals and digest take an exclusive turn.
+  let gate: AnswerGate
+  /// Every answer started and not over yet, running or waiting for its turn, by message (`channel:ts`).
+  private var answerTasks: [String: Task<Void, Never>] = [:]
+  /// Answers waiting for their turn now (tests).
+  var answersWaiting: Int { gate.waiting }
+  /// Answers running now (tests).
+  var answersRunning: Int { gate.answersRunning }
   /// A search asked for while a tick ran (a notified message could not be read): it runs right after that tick.
   private(set) var tickWanted = false
   private(set) var lastSignalWake = 0
@@ -171,6 +175,7 @@ public final class PollLoop {
     packHealth: PackHealth?, guardFailed: Bool, packProblem: Bool, log: CoreLog
   ) {
     self.cfg = cfg
+    gate = AnswerGate(limit: cfg.answer.maxConcurrent)
     self.paths = paths
     self.env = env
     self.parts = parts
@@ -773,7 +778,7 @@ public final class PollLoop {
     let keys = cfg.trigger.channels + (cfg.trigger.dms ? [Self.dmKey] : [])
     // Nothing to watch: no search, no cost — but approvals still expire and the digest still runs.
     if keys.isEmpty {
-      try await inLane {
+      try await gate.exclusive {
         health.phase(.approvals)
         await checkApprovals()
         health.phase(.digest)
@@ -804,6 +809,11 @@ public final class PollLoop {
     }
 
     health.phase(.answers)
+    // Up to answer.maxConcurrent answers at once (one per conversation), started in order. A cursor moves past a message
+    // once it and every earlier new message under that cursor are over, answered or failed: a stop mid-answer never
+    // skips one. A message a notification already took is over once that answer is.
+    let progress = CursorProgress()
+    var started: [Task<Void, Never>] = []
     for m in fresh {
       // DMs are never recorded into the shared knowledge base.
       if !isAnyBot(m) && !Trigger.isDmChannel(m.channel) && cfg.knowledge.channels.contains(where: { jsStrictEquals($0, m.channel) }) {
@@ -819,22 +829,31 @@ public final class PollLoop {
           x["digestBuffer"] = .object(buf)
         }
       }
-      do {
-        try await answerOnce("\(m.channel):\(m.ts)", m)
-      } catch {
-        log.write("answer", "\(m.channel) \(m.ts) 실패:", jsMessage(error))
-      }
       let k = Self.cursorKey(m.channel)
-      try updateState { x in
-        var cur = x["cursor"]?.objectValue ?? JSObject()
-        let prev = cur[k].map { jsToString($0) } ?? "0"
-        if jsCompare(m.ts, prev) > 0 { cur[k] = .string(m.ts) }
-        x["cursor"] = .object(cur)
+      let place = progress.add(k, m.ts)
+      let over: @BotActor () -> Void = { [self] in
+        for ts in progress.finish(k, place) {
+          do { try moveCursor(k, past: ts) } catch { progress.error = progress.error ?? error }
+        }
+      }
+      let failed: @BotActor (any Error) -> Void = { [self] error in log.write("answer", "\(m.channel) \(m.ts) 실패:", jsMessage(error)) }
+      let key = "\(m.channel):\(m.ts)"
+      if let t = startAnswer(key, m, failed: failed, over: over) {
+        started.append(t)
+      } else if let other = answerTasks[key] {
+        started.append(Task { @BotActor in
+          await other.value
+          over()
+        })
+      } else {
+        over()
       }
     }
-    // In the lane too: an approved action never runs while an answer is being made (an answer can propose or start
+    for t in started { await t.value }
+    if let e = progress.error { throw e }
+    // An exclusive turn: an approved action never runs while an answer is being made (an answer can propose or start
     // an action, and both change approvals.json).
-    try await inLane {
+    try await gate.exclusive {
       health.phase(.approvals)
       await checkApprovals()
       health.phase(.digest)
@@ -893,12 +912,16 @@ public final class PollLoop {
     drainTask = Task { @BotActor [weak self] in await self?.drain() }
   }
 
-  /// Until the notified messages queued so far are answered (tests; the loop never waits for it).
-  func drained() async { await drainTask?.value }
+  /// Until the notified messages queued so far are read and every answer started so far is over (tests; the loop never
+  /// waits for it).
+  func drained() async {
+    await drainTask?.value
+    while let t = answerTasks.values.first { await t.value }
+  }
 
   /// Answers notified messages straight from their pointer: one direct read, no search. Runs in its own task, so a
-  /// search tick does not hold it up; the read happens outside the lane, the answer in it. (Swift only: poll.ts answers
-  /// them from the loop, after a running tick.)
+  /// search tick does not hold it up; each answer then takes its place in line and runs in its own task, and drain goes
+  /// on to the next pointer.
   private func drain() async {
     while !stopped, let ref = exactQueue.first {
       await answerPointer(ref)
@@ -927,35 +950,84 @@ public final class PollLoop {
         requestTick()
         return
       }
-      try await answerOnce(key, m, prefetched: thread)
+      startAnswer(key, m, prefetched: thread, failed: { [self] error in
+        log.write("signal", "\(key) 처리 실패 — 검색으로 확인:", jsSlice(jsMessage(error), 0, 160))
+        requestTick()
+      })
     } catch {
       log.write("signal", "\(key) 처리 실패 — 검색으로 확인:", jsSlice(jsMessage(error), 0, 160))
       requestTick()
     }
   }
 
-  /// The one way into an answer, for the tick's new messages and notified ones alike: in the lane, once per message
-  /// (`channel:ts`), whichever path gets there first. Marked before handle() runs, as before: an answer that failed is
-  /// not tried again by the other path.
-  func answerOnce(_ key: String, _ m: SlackMessage, prefetched: [SlackMessage]? = nil) async throws {
-    try await inLane {
-      if exactHandled.contains(key) { return }
-      exactHandled.insert(key)
-      try await handle(m, prefetched: prefetched)
+  /// The one way into an answer, for the tick's new messages and notified ones alike: once per message (`channel:ts`),
+  /// whichever path gets there first. Marked here, before anything waits, so an answer that failed is not tried again
+  /// by the other path. It takes its place in line at once and runs in its own task when the gate lets it: handle(),
+  /// then `failed` if that threw, then `over` (both before its place is given up). nil: already taken.
+  @discardableResult
+  func startAnswer(
+    _ key: String, _ m: SlackMessage, prefetched: [SlackMessage]? = nil, failed: @escaping @BotActor (any Error) -> Void,
+    over: @escaping @BotActor () -> Void = {}
+  ) -> Task<Void, Never>? {
+    if exactHandled.contains(key) { return nil }
+    exactHandled.insert(key)
+    let ticket = gate.enqueue(.answer(conversation: Self.conversation(m)))
+    let task = Task { @BotActor [self] in
+      await gate.wait(ticket)
+      do { try await handle(m, prefetched: prefetched) } catch { failed(error) }
+      over()
+      gate.release(ticket)
+      answerTasks[key] = nil
     }
+    answerTasks[key] = task
+    return task
   }
 
-  /// One at a time, in arrival order: waits for its turn, runs fn, then hands the turn to the next waiter.
-  private func inLane<T>(_ fn: () async throws -> T) async rethrows -> T {
-    if laneBusy {
-      await withCheckedContinuation { laneWaiters.append($0) }  // resumed with the lane still marked busy: it is ours
-    } else {
-      laneBusy = true
+  /// The conversation a message's answer belongs to, as answer() routes it: the thread it is answered in (a top-level
+  /// channel message starts one), or, for a top-level DM message (answered in place, the DM so far as context), the DM.
+  static func conversation(_ m: SlackMessage) -> String {
+    if Trigger.isDmChannel(m.channel) && m.threadTs == nil { return m.channel }
+    return "\(m.channel):\(m.threadTs ?? m.ts)"
+  }
+
+  /// Moves a cursor past `ts` (never back).
+  private func moveCursor(_ k: String, past ts: String) throws {
+    try updateState { x in
+      var cur = x["cursor"]?.objectValue ?? JSObject()
+      let prev = cur[k].map { jsToString($0) } ?? "0"
+      if jsCompare(ts, prev) > 0 { cur[k] = .string(ts) }
+      x["cursor"] = .object(cur)
     }
-    defer {
-      if laneWaiters.isEmpty { laneBusy = false } else { laneWaiters.removeFirst().resume() }
+  }
+}
+
+/// A tick's new messages under each cursor key, in the order they came, and which are over: a cursor moves past a
+/// message only once it and every earlier one under that key are over.
+@BotActor
+final class CursorProgress {
+  private var lists: [String: [(ts: String, over: Bool)]] = [:]
+  private var next: [String: Int] = [:]
+  /// The first cursor write that failed (the tick rethrows it once its answers are over).
+  var error: (any Error)?
+
+  func add(_ key: String, _ ts: String) -> Int {
+    lists[key, default: []].append((ts, false))
+    return lists[key, default: []].count - 1
+  }
+
+  /// Marks one over; the ts values its key's cursor may now move past, in order.
+  func finish(_ key: String, _ i: Int) -> [String] {
+    guard var list = lists[key], i < list.count else { return [] }
+    list[i].over = true
+    var n = next[key] ?? 0
+    var out: [String] = []
+    while n < list.count, list[n].over {
+      out.append(list[n].ts)
+      n += 1
     }
-    return try await fn()
+    lists[key] = list
+    next[key] = n
+    return out
   }
 }
 

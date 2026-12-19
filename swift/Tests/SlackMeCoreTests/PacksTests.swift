@@ -22,6 +22,29 @@ private let idRe = JSRegex(#"^\w+$"#)
 @Suite("packs.test.ts (agent C)")
 @BotActor
 struct PacksTests {
+  @Test("actions run one at a time: a second approved action waits while the first runs (answers run side by side)")
+  func actionsOneAtATime() async throws {
+    let root = try TempDataRoot()
+    defer { root.remove() }
+    let fake = FakePack()
+    let core = try makeCore(root, pack: fake)
+    let first = try #require(await propose(core, "U0FAKECOLL1", 2, "2.1").approvalId)
+    let second = try #require(await propose(core, "U0FAKECOLL1", 3, "3.1").approvalId)
+    #expect(try core.bind(first, "2.5") && core.bind(second, "3.5"))
+    let ok = [Reaction(name: "white_check_mark", users: [OWNER])]
+    fake.holdNextExecute()
+    let a = Task { @BotActor in try await core.decide(first, ok) }
+    await fake.whenExecuteHeld()
+    let b = Task { @BotActor in try await core.decide(second, ok) }
+    for _ in 0..<500 { await Task.yield() }
+    #expect(fake.mostExecuting == 1, "the second action waits for the first")
+    fake.releaseExecute()
+    #expect(try await a.value?.text == "pinged 2 (#\(first))")
+    #expect(try await b.value?.text == "pinged 3 (#\(second))")
+    #expect(fake.calls.filter { $0.hasPrefix("execute") } == ["execute 2 \(first) Alex", "execute 3 \(second) Alex"])
+    #expect(fake.mostExecuting == 1)
+  }
+
   // TS: packs: an unknown <action> type goes to the pack that declares it
   @Test("packs: an unknown <action> type goes to the pack that declares it")
   func parsedByPack() async throws {

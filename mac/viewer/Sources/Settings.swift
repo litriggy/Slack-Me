@@ -147,7 +147,7 @@ private let builtInSections: [SettingsSection] = [
     Field(path: ["answer", "quickEffort"], label: "빠르게 · 생각 수준", kind: .choice(efforts)),
     Field(path: ["answer", "routerModel"], label: "빠르게/깊게 고르는 모델", kind: .choice(models)),
     Field(path: ["answer", "timeoutSec"], label: "답변 제한 시간", kind: .int("초")),
-    Field(path: ["answer", "maxConcurrent"], label: "동시에 만드는 답", kind: .int("개")),
+    Field(path: ["answer", "maxConcurrent"], label: "동시에 만드는 답", kind: .int("개"), help: "다른 스레드끼리만 함께 만들어요 · 한 스레드는 하나씩"),
     Field(path: ["answer", "threadMessages"], label: "읽는 스레드 메시지", kind: .int("개")),
   ]),
   SettingsSection(id: "poll", title: "확인 간격", icon: "clock", about: "Slack을 얼마나 자주 보는지", fields: [

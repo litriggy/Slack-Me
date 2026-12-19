@@ -192,6 +192,11 @@ public final class FakePack: Pack, Sendable {
     var interruptUrl: String?
     var alwaysAsk = false
     var autoExecute = false
+    var executing = 0
+    var mostExecuting = 0
+    var holdArmed = false
+    var parked: CheckedContinuation<Void, Never>?
+    var heldWatchers: [CheckedContinuation<Void, Never>] = []
   }
   private let state = OSAllocatedUnfairLock(initialState: State())
   public let info: PackDescription
@@ -226,6 +231,29 @@ public final class FakePack: Pack, Sendable {
   public func setAlwaysAsk(_ on: Bool) { state.withLock { $0.alwaysAsk = on } }
   /// Every action runs without waiting (Pack.autoExecute).
   public func setAutoExecute(_ on: Bool) { state.withLock { $0.autoExecute = on } }
+  /// The next execute waits, running, until releaseExecute().
+  public func holdNextExecute() { state.withLock { $0.holdArmed = true } }
+  /// Returns once an execute waits on holdNextExecute.
+  public func whenExecuteHeld() async {
+    await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
+      let now = state.withLock { s -> Bool in
+        if s.parked != nil { return true }
+        s.heldWatchers.append(c)
+        return false
+      }
+      if now { c.resume() }
+    }
+  }
+  /// Lets the waiting execute go on.
+  public func releaseExecute() {
+    let c = state.withLock { s -> CheckedContinuation<Void, Never>? in
+      defer { s.parked = nil }
+      return s.parked
+    }
+    c?.resume()
+  }
+  /// The most executes that ran at once so far.
+  public var mostExecuting: Int { state.withLock { $0.mostExecuting } }
 
   private func n(_ a: ActionRecord) -> Double { a["n"]?.numberValue ?? .nan }
   private func ns(_ a: ActionRecord) -> String { jsToString(a["n"]) }
@@ -248,6 +276,23 @@ public final class FakePack: Pack, Sendable {
   }
   public func alreadyDone(id: String, result: String?) async throws -> String { "already #\(id) \(result ?? "running")" }
   public func execute(_ a: ActionRecord, id: String, dryRun: Bool) async throws -> ActionRun {
+    let hold = state.withLock { s -> Bool in
+      s.executing += 1
+      s.mostExecuting = max(s.mostExecuting, s.executing)
+      defer { s.holdArmed = false }
+      return s.holdArmed
+    }
+    defer { state.withLock { $0.executing -= 1 } }
+    if hold {
+      await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
+        let watchers = state.withLock { s -> [CheckedContinuation<Void, Never>] in
+          s.parked = c
+          defer { s.heldWatchers = [] }
+          return s.heldWatchers
+        }
+        for w in watchers { w.resume() }
+      }
+    }
     let cut = state.withLock { s -> PackExecuteInterrupted? in
       s.calls.append("execute \(ns(a)) \(id) \(principalName)")
       return s.interrupt.map { PackExecuteInterrupted(reason: $0, text: s.interruptText, url: s.interruptUrl) }

@@ -202,6 +202,9 @@ public final class Core {
   public let shadow: Bool
   /// Shadow: approvals whose would-be decision this process has already recorded (never repeated every tick).
   private var shadowLogged = Set<String>()
+  /// The pack's actions run one at a time: answers run side by side (answer.maxConcurrent), and two actions on one
+  /// account at once could collide (a chain nonce, say).
+  private let actions = SerialLane()
   /// Set by the front-end that runs PR reviews; without it review requests are declined politely.
   public var onReviewRequest: ((ReviewRequest) -> ReviewDecision)?
 
@@ -476,7 +479,7 @@ public final class Core {
       // A pack can become unusable after boot (S: a host that re-describes differently or refuses after a restart):
       // a definite "did not run", finished as failed like any other refusal.
       if let why = pack.unavailable { throw BotError("팩을 지금 쓸 수 없어서 실행하지 않았어요: \(why)") }
-      let r = try await pack.execute(action, id: id, dryRun: dryRun)
+      let r = try await actions.run { try await pack.execute(action, id: id, dryRun: dryRun) }
       try approvals.finish(id, status: r.status, result: r.result)
       if let act = r.activity {
         activity.record(ActivityEvent(kind: .action, channel: a.channel, threadTs: a.threadTs, status: act.status, requester: a.requester, text: text, url: act.url))

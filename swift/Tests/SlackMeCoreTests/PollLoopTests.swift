@@ -209,9 +209,9 @@ struct PollLoopTests {
     #expect(bot.state()["cursor"]?["C0FAKECHAN1"] == .string(m.ts), "the search still moves the cursor past it")
   }
 
-  @Test("one answer at a time: a notified message waits while the tick answers another, then is answered once")
+  @Test("answer.maxConcurrent 1: a notified message waits while the tick answers another, then is answered once")
   func oneAnswerAtATime() async throws {
-    let bot = try await Bot()
+    let bot = try await Bot(cfg: { $0.answer.maxConcurrent = 1 })
     defer { bot.root.remove() }
     let a = bot.message(text: "<@U0FAKEOWNER> 첫 번째 질문이요")
     let b = bot.message(ts: "1700000200.000100", text: "<@U0FAKEOWNER> 두 번째 질문이요")
@@ -222,14 +222,91 @@ struct PollLoopTests {
     let tick = Task { @BotActor in try await loop.tick() }
     await bot.slack.whenHeld("post")
     bot.loop.onSignal(SignalRef(channel: b.channel, ts: b.ts))
-    for _ in 0..<200 where bot.loop.laneWaiting == 0 { await Task.yield() }
-    #expect(bot.loop.laneWaiting == 1, "b's answer waits for its turn")
+    for _ in 0..<200 where bot.loop.answersWaiting == 0 { await Task.yield() }
+    #expect(bot.loop.answersWaiting == 1, "b's answer waits for its turn")
     #expect(bot.llm.answerRequests.count == 1, "only a's answer has started")
     bot.slack.release("post")
     await bot.loop.drained()
     _ = try await tick.value
     #expect(bot.slack.posts.map(\.threadTs) == [a.ts, b.ts], "a, then b")
     #expect(bot.llm.answerRequests.count == 2, "b is not answered again by the tick")
+  }
+
+  @Test("answer.maxConcurrent 2: another thread is answered while an answer is in flight; the same thread waits for it; busy until the last is over")
+  func answersSideBySide() async throws {
+    let bot = try await Bot(cfg: { $0.answer.maxConcurrent = 2 })
+    defer { bot.root.remove() }
+    let a = bot.message(text: "<@U0FAKEOWNER> 첫 번째 질문이요")
+    bot.slack.add(a)
+    bot.slack.holdNext("post")  // the tick's answer to a stays in flight
+    let loop = bot.loop!
+    let tick = Task { @BotActor in try await loop.tick() }
+    await bot.slack.whenHeld("post")
+    let b = bot.message(ts: "1700000200.000100", text: "<@U0FAKEOWNER> 두 번째 질문이요")
+    bot.slack.add(b)
+    bot.loop.onSignal(SignalRef(channel: b.channel, ts: b.ts))
+    for _ in 0..<2000 where bot.slack.posts.isEmpty || bot.loop.answersRunning > 1 { await Task.yield() }
+    #expect(bot.slack.posts.map(\.threadTs) == [b.ts], "b is answered while a's answer is in flight")
+    #expect(bot.loop.answersRunning == 1, "b's answer is over, a's is not")
+    let busy = try JSONParser.parse(try FS.readText(bot.root.paths.state("health.json")))["busy"]
+    #expect(busy?["kind"] == "answer", "a still runs: busy stays until the last answer is over")
+    let c = bot.message(ts: "1700000300.000100", threadTs: a.ts, text: "<@U0FAKEOWNER> 하나 더 물어보면요")
+    bot.slack.add(c)
+    bot.loop.onSignal(SignalRef(channel: c.channel, ts: c.ts, threadTs: a.ts))
+    for _ in 0..<2000 where bot.loop.answersWaiting == 0 { await Task.yield() }
+    #expect(bot.loop.answersWaiting == 1, "c waits: one answer per conversation")
+    #expect(bot.llm.answerRequests.count == 2, "a's and b's answers only")
+    bot.slack.release("post")
+    await bot.loop.drained()
+    _ = try await tick.value
+    #expect(bot.slack.posts.map(\.threadTs) == [b.ts, a.ts, a.ts], "b, then a, then c in a's thread")
+    #expect(bot.llm.answerRequests.count == 3)
+  }
+
+  @Test("answer.maxConcurrent 2: the cursor never moves past a message whose answer is still in flight")
+  func cursorWaitsForEarlier() async throws {
+    let bot = try await Bot(cfg: { $0.answer.maxConcurrent = 2 })
+    defer { bot.root.remove() }
+    let a = bot.message(text: "<@U0FAKEOWNER> 첫 번째 질문이요")
+    let b = bot.message(ts: "1700000200.000100", text: "<@U0FAKEOWNER> 두 번째 질문이요")
+    bot.slack.add(a)
+    bot.slack.add(b)
+    bot.slack.holdNext("post")  // a's answer, started first, stays in flight
+    let loop = bot.loop!
+    let tick = Task { @BotActor in try await loop.tick() }
+    await bot.slack.whenHeld("post")
+    for _ in 0..<2000 where bot.slack.posts.isEmpty || bot.loop.answersRunning > 1 { await Task.yield() }
+    #expect(bot.slack.posts.map(\.threadTs) == [b.ts], "b is answered beside a")
+    #expect(bot.loop.answersRunning == 1, "b's answer is over, a's is not")
+    let cursor = bot.state()["cursor"]?["C0FAKECHAN1"]?.stringValue ?? ""
+    #expect(jsCompare(cursor, a.ts) < 0, "not past a while a is in flight (cursor \(cursor))")
+    bot.slack.release("post")
+    _ = try await tick.value
+    #expect(bot.state()["cursor"]?["C0FAKECHAN1"] == .string(b.ts), "past both once a is over")
+  }
+
+  @Test("answer.maxConcurrent 2: a message a notification is answering holds the cursor until that answer is over")
+  func cursorWaitsForNotified() async throws {
+    let bot = try await Bot(cfg: { $0.answer.maxConcurrent = 2 })
+    defer { bot.root.remove() }
+    let a = bot.message(text: "<@U0FAKEOWNER> 첫 번째 질문이요")
+    bot.slack.add(a)
+    bot.slack.holdNext("post")  // a's answer, from its notification, stays in flight
+    bot.loop.onSignal(SignalRef(channel: a.channel, ts: a.ts))
+    await bot.slack.whenHeld("post")
+    let b = bot.message(ts: "1700000200.000100", text: "<@U0FAKEOWNER> 두 번째 질문이요")
+    bot.slack.add(b)
+    let loop = bot.loop!
+    let tick = Task { @BotActor in try await loop.tick() }
+    for _ in 0..<2000 where bot.slack.posts.isEmpty || bot.loop.answersRunning > 1 { await Task.yield() }
+    #expect(bot.slack.posts.map(\.threadTs) == [b.ts], "the tick answers b; a is the notification's")
+    let cursor = bot.state()["cursor"]?["C0FAKECHAN1"]?.stringValue ?? ""
+    #expect(jsCompare(cursor, a.ts) < 0, "not past a while its answer is in flight (cursor \(cursor))")
+    bot.slack.release("post")
+    await bot.loop.drained()
+    _ = try await tick.value
+    #expect(bot.state()["cursor"]?["C0FAKECHAN1"] == .string(b.ts), "past both once a is over")
+    #expect(bot.llm.answerRequests.count == 2, "each answered once")
   }
 
   @Test("a notified message that cannot be read while a tick runs: another search right after that tick")
