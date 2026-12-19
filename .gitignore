@@ -1,5 +1,4 @@
-# dependencies and builds
-/node_modules/
+# builds
 /dist/
 *.app/
 *.zip
@@ -14,11 +13,7 @@
 .env
 .env.*
 /.claude-home/
-# owner-only files (and src/actions/, where an install's own pack for the TypeScript bot would go)
-/src/actions/
-/src/legacy/
-/test/private/
-/test/golden/
+# owner-only files
 /private/
 # macOS
 .DS_Store

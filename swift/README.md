@@ -1,8 +1,8 @@
 # SlackMe in Swift
 
 The SlackMe bot as a SwiftPM package: macOS 14, Swift 6 language mode, no dependencies beyond the toolchain and the
-macOS SDK. It reproduces the TypeScript bot's behaviour exactly where it matters (prompts, fixed Slack texts, state
-files, config validation), and checks that against parity vectors the TS code writes itself.
+macOS SDK. It began as a port of a TypeScript bot (in the git history up to the tag `ts-final`) and keeps that bot's
+behaviour where it matters (prompts, fixed Slack texts, state files, config validation): the vectors below pin it.
 
 ```
 swift build                     # debug
@@ -24,20 +24,13 @@ Products: `slackme-bot` (the bot and its subcommands), `slackme-guard` (Claude C
 | SlackMePack | the install's extension, native: `LocalPack` from the config's `mcpServers`, its `rex` hosts and `<data-root>/config/wording.json` (prompt wording, read-only MCP tools for answers, `mcp_call` actions run after ✅), its stdio MCP client, the built-in Rex MCP server (`slackme-bot mcp rex`), tool packages (`slackme-bot tool`; the manifest itself is SlackMeKit's `ToolManifest`); nothing configured → no pack |
 | SlackMeTesting | fakes (model, Slack, pack, services, clock), a scratch data root, stub CLIs, the vector loader |
 
-## Parity vectors
+## Vectors
 
-`Tests/Vectors/*.jsonl` hold lines `{"fn","input","output"}` computed by the TS code; the Swift tests compare byte for
-byte. `Sources/SlackMeKit/Persona/PromptTemplates.generated.swift` is generated from the TS prompt templates (each with
-its SHA-256). Both come from `scripts/export-parity.ts` at the repository root:
-
-```
-npx tsx scripts/export-parity.ts           # regenerate after a TS change (from a tree whose tests pass)
-npx tsx scripts/export-parity.ts --check   # verify the checked-in vectors are current (deterministic output)
-```
-
-The exporter runs the TS code in a child process on a scratch copy of `test/fixtures/data-root`, a scratch state dir,
-`TZ=UTC`, a fixed clock and stub model CLIs that exit 99; `Tests/Vectors/MANIFEST.json` records the Node and package
-versions and the SHA-256 of every TS source it could import.
+`Tests/Vectors/*.jsonl` hold lines `{"fn","input","output"}` that the TypeScript bot computed (its last export, at
+`ts-final`); the Swift tests compare byte for byte. Nothing regenerates them any more: a deliberate change to what a line
+pins updates that line by hand (a failing vector test prints the input, the expected and the actual output).
+`Sources/SlackMeKit/Persona/PromptTemplates.swift` holds the prompt templates, each with its SHA-256 (PersonaTests
+checks both against `persona.jsonl`).
 
 ## JS behaviour rules
 
