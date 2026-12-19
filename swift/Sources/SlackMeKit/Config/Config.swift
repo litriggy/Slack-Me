@@ -132,18 +132,6 @@ public struct Config: Sendable {
       self.chatDecisions = chatDecisions
     }
   }
-  public struct ReviewDoc: Sendable, Equatable {
-    public var id: String
-    public var bodyId: String
-    public var anchorId: String?
-    public var url: String
-    public init(id: String, bodyId: String, anchorId: String? = nil, url: String) {
-      self.id = id
-      self.bodyId = bodyId
-      self.anchorId = anchorId
-      self.url = url
-    }
-  }
   public struct ReviewSite: Sendable, Equatable {
     public var slug: String
     public var url: String
@@ -167,9 +155,8 @@ public struct Config: Sendable {
     public var approvalTtlHours: Double
     public var maxQueue: Int
     public var maxRunsPerPrPerDay: Int
-    public var doc: ReviewDoc?
     public var site: ReviewSite?
-    public init(enabled: Bool, repos: [String], agyBin: String, agyModel: String, agyFullCheckout: Bool, claudeModel: String, codeReviewLevel: CodeReviewLevel, timeoutMin: Int, maxDiffKb: Int, ownerAutoPost: Bool, autoApprove: Bool, approvalTtlHours: Double, maxQueue: Int, maxRunsPerPrPerDay: Int, doc: ReviewDoc? = nil, site: ReviewSite? = nil) {
+    public init(enabled: Bool, repos: [String], agyBin: String, agyModel: String, agyFullCheckout: Bool, claudeModel: String, codeReviewLevel: CodeReviewLevel, timeoutMin: Int, maxDiffKb: Int, ownerAutoPost: Bool, autoApprove: Bool, approvalTtlHours: Double, maxQueue: Int, maxRunsPerPrPerDay: Int, site: ReviewSite? = nil) {
       self.enabled = enabled
       self.repos = repos
       self.agyBin = agyBin
@@ -184,7 +171,6 @@ public struct Config: Sendable {
       self.approvalTtlHours = approvalTtlHours
       self.maxQueue = maxQueue
       self.maxRunsPerPrPerDay = maxRunsPerPrPerDay
-      self.doc = doc
       self.site = site
     }
   }

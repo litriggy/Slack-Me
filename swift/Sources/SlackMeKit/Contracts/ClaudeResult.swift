@@ -1,5 +1,5 @@
 // The JSON line `claude -p --output-format json` ends with (review.ts lastJson, claude.ts runClaude, mcpfetch.ts,
-// poster.ts, docs.ts). Call sites keep their own TS error texts.
+// poster.ts). Call sites keep their own TS error texts.
 
 public struct ClaudeResultLine: Sendable, Equatable {
   /// The parsed line (any JSON value: TS reads fields off whatever JSON.parse returned).

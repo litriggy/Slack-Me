@@ -3,7 +3,6 @@
 //
 //   SendPolicy     hooks/send-guard.ts: Slack writes only as exact outbox text, allowlisted channel in a thread or a
 //                  1:1 DM (trigger.dms), once, within 30 min; reads pass. Also used in-process by the Web API poster.
-//   DocsPolicy     review-guard.ts docsCallProblem + hooks/docs-guard.ts (DocsExpectation, DOCS_EXPECT_FILE).
 //   SitePolicy     hooks/site-guard.ts + hooks/site-result.ts (SiteExpectation; the expectation/result file is the arg).
 //   ReviewBash     review-guard.ts parseCommand / reviewBashProblem + hooks/review-bash-guard.ts.
 //   SessionEvent   plan §11.B: the global SessionEnd/PreCompact capture (exit 0, silent, one pointer line).

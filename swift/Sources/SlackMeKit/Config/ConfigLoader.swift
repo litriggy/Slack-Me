@@ -182,12 +182,6 @@ public enum ConfigLoader {
         ("ownerAutoPost", bool(false)), ("autoApprove", bool(false)),
         ("approvalTtlHours", ZField(schema: .number(int: false, checks: [.positive]), presence: .defaulted(24))),
         ("maxQueue", intField(5, [.positive])), ("maxRunsPerPrPerDay", intField(8, [.positive])),
-        ("doc", obj([
-          ("id", ZField(schema: .string(regex: nil), presence: .required)),
-          ("bodyId", ZField(schema: .string(regex: nil), presence: .required)),
-          ("anchorId", ZField(schema: .string(regex: nil), presence: .optional)),
-          ("url", ZField(schema: .string(regex: nil), presence: .required)),
-        ], .optional)),
         ("site", obj([
           ("slug", ZField(schema: .string(regex: nil), presence: .required)),
           ("url", ZField(schema: .string(regex: nil), presence: .required)),
@@ -359,7 +353,6 @@ public enum ConfigLoader {
         codeReviewLevel: Config.CodeReviewLevel(rawValue: s(r, "codeReviewLevel")) ?? .high, timeoutMin: i(r, "timeoutMin"),
         maxDiffKb: i(r, "maxDiffKb"), ownerAutoPost: b(r, "ownerAutoPost"), autoApprove: b(r, "autoApprove"),
         approvalTtlHours: r["approvalTtlHours"]?.numberValue ?? 24, maxQueue: i(r, "maxQueue"), maxRunsPerPrPerDay: i(r, "maxRunsPerPrPerDay"),
-        doc: r["doc"]?.objectValue.map { .init(id: s($0, "id"), bodyId: s($0, "bodyId"), anchorId: $0["anchorId"]?.stringValue, url: s($0, "url")) },
         site: r["site"]?.objectValue.map { .init(slug: s($0, "slug"), url: s($0, "url")) }),
       backends: .init(),
       sessionMemory: .init(),

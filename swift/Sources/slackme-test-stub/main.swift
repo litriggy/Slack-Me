@@ -303,7 +303,6 @@ if slack("slack_get_reactions") {
   let t = JSRegex(#"message_ts "([^"]+)""#).exec(stdin)?[1] ?? ""
   result(JSONWriter.stringify(["reactions": W["reactions"]?[t] ?? []]))
 }
-if tools.contains(where: { $0.hasPrefix("mcp__claude_ai_Claude_Docs__") }) { result(JSONWriter.stringify(["ok": true])) }
 if tools.contains(where: { $0.hasPrefix("mcp__claude_ai_") }) { fail("claude", "unexpected tools \(tools.joined(separator: ","))") }
 if args.first != "-p" { fail("claude", "unexpected: \(args.joined(separator: " "))") }
 // Model runs, keyed by the last [[X1]] marker in the prompt: the scope gate, the router, then the answer.

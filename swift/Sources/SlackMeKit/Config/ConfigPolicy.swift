@@ -44,7 +44,7 @@ public enum ConfigRisk {
   public static let core: [RiskyPaths] = [
     RiskyPaths(group: "말하기·승인", paths: ["trigger.channels", "trigger.questionChannels", "trigger.dms", "trigger.postMode", "trigger.markPosts", "review.enabled", "review.autoApprove", "review.ownerAutoPost"]),
     RiskyPaths(group: "신원", paths: ["principal"]),
-    RiskyPaths(group: "공개", paths: ["review.site", "review.doc"]),
+    RiskyPaths(group: "공개", paths: ["review.site"]),
     RiskyPaths(group: "실행", paths: ["review.agyBin", "review.repos", "repos", "backends", "mcpServers", "answerSkills", "rex"]),
     RiskyPaths(group: "비공개 자료", paths: ["knowledge.chatDecisions.projects", "knowledge.ownerNotesDirs", "knowledge.ownerProfileFiles", "knowledge.channels", "knowledge.teamAuthors", "review.agyFullCheckout", "sessionMemory", "hub"]),
     RiskyPaths(group: "비용", paths: ["answer.model", "answer.deepEffort", "answer.quickModel", "answer.quickEffort", "answer.routerModel", "trigger.posterModel", "review.claudeModel", "review.codeReviewLevel", "review.agyModel", "knowledge.model", "knowledge.chatDecisions.model"]),

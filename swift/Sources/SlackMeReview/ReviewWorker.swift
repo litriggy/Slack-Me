@@ -6,24 +6,21 @@ import SlackMeKit
 //   2. republishes the shared review website with this review on it (diagram per issue),
 //   3. after the owner's ✅ — or right away for his own requests when review.ownerAutoPost is on — posts the GitHub
 //      review from his account (line comments, or an approval) and refreshes the site.
-// Without review.site configured, the legacy Claude Docs write-up (review.doc) is used instead.
+// Without review.site configured there is no write-up page, and nothing links to one.
 
-/// review-worker.ts WorkerDeps.impl: stand-ins for the analysis, the doc/site writers and the GitHub poster (tests).
+/// review-worker.ts WorkerDeps.impl: stand-ins for the analysis, the site publisher and the GitHub poster (tests).
 public struct WorkerImpl: Sendable {
   public var runReview: (@Sendable (ReviewJob, Config) async throws -> ReviewResult)?
-  public var addToReviewDoc: (@Sendable (Config.ReviewDoc, String) async throws -> Bool)?
   /// (job, docUrl) → what happened on GitHub.
   public var postGithubReview: (@Sendable (ReviewJob, String?) async throws -> GitHubPostResult)?
   public var publishSite: (@Sendable (Config) async throws -> String?)?
   public var shareableLink: (@Sendable (Config, String, Int) -> String?)?
   public init(
     runReview: (@Sendable (ReviewJob, Config) async throws -> ReviewResult)? = nil,
-    addToReviewDoc: (@Sendable (Config.ReviewDoc, String) async throws -> Bool)? = nil,
     postGithubReview: (@Sendable (ReviewJob, String?) async throws -> GitHubPostResult)? = nil,
     publishSite: (@Sendable (Config) async throws -> String?)? = nil, shareableLink: (@Sendable (Config, String, Int) -> String?)? = nil
   ) {
     self.runReview = runReview
-    self.addToReviewDoc = addToReviewDoc
     self.postGithubReview = postGithubReview
     self.publishSite = publishSite
     self.shareableLink = shareableLink
@@ -59,7 +56,6 @@ public final class ReviewWorker: ReviewService {
   public private(set) var cfg: Config
   public let runner: ReviewRunner
   public let github: GitHubPoster
-  public let docs: DocsWriter
   public let site: SitePublisher
   /// The local PR tour (A's renderer); nil: no tours.
   let pages: (any ReviewPages)?
@@ -85,7 +81,6 @@ public final class ReviewWorker: ReviewService {
     self.cfg = cfg
     github = GitHubPoster(ctx: ctx)
     runner = ReviewRunner(ctx: ctx, engine: engine, github: github)
-    docs = DocsWriter(ctx: ctx)
     site = SitePublisher(ctx: ctx, pages: pages, text: text)
     self.pages = pages
   }
@@ -220,14 +215,12 @@ public final class ReviewWorker: ReviewService {
       repo: job.repo, number: job.number, url: url))
   }
 
-  /// Where the write-up can be opened: the site section only while the page is up to date and shared (a link people
-  /// can't open is worse than none), else the legacy doc.
+  /// Where the write-up can be opened: the site section, only while the page is up to date and shared (a link people
+  /// can't open is worse than none). nil without a site.
   func writeupUrl(_ d: WorkerDeps, _ job: ReviewJob) -> String? {
-    if d.cfg.review.site != nil {
-      if let f = d.impl?.shareableLink { return f(d.cfg, job.repo, job.number) }
-      return site.shareableLink(d.cfg, repo: job.repo, number: job.number)
-    }
-    return job.docAdded == true ? d.cfg.review.doc?.url : nil
+    guard d.cfg.review.site != nil else { return nil }
+    if let f = d.impl?.shareableLink { return f(d.cfg, job.repo, job.number) }
+    return site.shareableLink(d.cfg, repo: job.repo, number: job.number)
   }
 
   /// Republishes the shared site; a failed publish never blocks the review flow. True when it went up.
@@ -408,7 +401,6 @@ public final class ReviewWorker: ReviewService {
       try update(id) {
         $0.status = .notPosted
         $0.note = "같은 커밋 리뷰 있음 (#\(prior.id))"
-        $0.docAdded = prior.docAdded
         $0.finishedAt = now()
       }
       let link = writeupUrl(d, prior)
@@ -441,41 +433,11 @@ public final class ReviewWorker: ReviewService {
       try update(id) { $0.status = .awaitingApproval }
     }
     var docUrl: String?
-    let doc = d.cfg.review.doc
-    let reused = store.jobs().contains { !jsStrictEquals($0.id, id) && $0.docAdded == true && $0.result?.reviewedAt == result.reviewedAt }
-    if d.cfg.review.site != nil {
-      let up = await refreshSite(d).value
-      if up { try update(id) { $0.docAdded = true } }
-      docUrl = up ? writeupUrl(d, job) : nil
-    } else if let doc, reused {
-      docUrl = doc.url  // same commit reviewed earlier: its write-up is already in the doc
-      try update(id) { $0.docAdded = true }
-    } else if let doc {
-      let md = ReviewWriteups.renderDocSection(repo: job.repo, number: job.number, result)
-      if d.shadow {
-        // Wave 2 (TS bug fixed): the legacy write-up is a real `claude -p` editing the shared doc; shadow never runs it.
-        log("review", "shadow 모드라 문서에 추가하지 않음 (\(id))")
-      } else if let leak = ctx.egressProblem(md) {
-        log("review", "#\(id) 문서 내용 차단 (\(leak))")
-      } else {
-        let added: Bool
-        do {
-          if let f = d.impl?.addToReviewDoc { added = try await f(doc, md) } else { added = try await docs.addToReviewDoc(doc, markdown: md, cfg: d.cfg) }
-        } catch {
-          log("review", "#\(id) 문서 추가 실패:", jsSlice(jsMessage(error), 0, 200))
-          added = false
-        }
-        if added {
-          try update(id) { $0.docAdded = true }
-          docUrl = doc.url
-        }
-      }
-    }
+    if d.cfg.review.site != nil, await refreshSite(d).value { docUrl = writeupUrl(d, job) }
 
     // 2) the Slack summary, then GitHub per the plan (after the owner's ✅ unless ownerAutoPost for his own request)
     var current = job
     current.result = result
-    current.docAdded = docUrl != nil
     if let skip = plan.skipReason {
       try await say(d, current, ReviewWriteups.slackSummary(number: job.number, result, docUrl: docUrl, tail: ReviewText.notPosting(ReviewWriteups.blockersLead.replace(skip, with: ""))))
       return

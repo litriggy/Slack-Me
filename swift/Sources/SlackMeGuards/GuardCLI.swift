@@ -68,10 +68,6 @@ public enum GuardCLI {
           event: ev, trigger: { try ConfigLoader.load(file: p.configFile).trigger }, outbox: Outbox(stateDir: p.stateDir, clock: clock),
           verify: verify, verifyLog: p.state("guard-verify.log"), clock: clock)
       }
-    case HookCommand.Sub.docs.rawValue:
-      return guarded("docs-guard", stdin) { ev in
-        try DocsPolicy.decide(event: ev, expectationFile: env[DocsExpectation.envVar] ?? "", nowMs: clock.nowMs())
-      }
     case HookCommand.Sub.site.rawValue:
       return guarded("site-guard", stdin) { ev in
         try SitePolicy.decide(event: ev, expectationFile: inv.args.first ?? "", nowMs: clock.nowMs())

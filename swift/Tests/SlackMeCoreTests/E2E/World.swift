@@ -19,11 +19,9 @@ let E2E_COLLEAGUE = "UFAKE00002"
 @BotActor
 final class E2EWorld {
   enum Transport: String { case connector, webapi }
-  enum Writeup: String { case doc, site }
 
   let shadow: Bool
   let transport: Transport
-  let writeup: Writeup
   let root: TempDataRoot
   let stub: StubCLI
   let home: String
@@ -43,10 +41,9 @@ final class E2EWorld {
   private(set) var parts: BotParts?
   private(set) var loop: PollLoop?
 
-  init(shadow: Bool, transport: Transport = .connector, writeup: Writeup = .doc, configure: (inout JSObject) -> Void = { _ in }) throws {
+  init(shadow: Bool, transport: Transport = .connector, configure: (inout JSObject) -> Void = { _ in }) throws {
     self.shadow = shadow
     self.transport = transport
-    self.writeup = writeup
     t0 = Int(Date().timeIntervalSince1970) * 1000
     clock = FakeClock(t0)
     root = try TempDataRoot()
@@ -59,11 +56,10 @@ final class E2EWorld {
     let stubBin = try #require(E2EStage.testStub, "slackme-test-stub is not built (swift build first)")
     try FS.writeFile(mcpScript, JSONWriter.stringify(Self.mcpScript(log: packLog)))
     try FS.writeFile(keyFile, "0xFAKEKEY-e2e-00112233445566778899\n", mode: 0o600)
-    var review: JSObject = ["enabled": true, "repos": ["example-org/*"], "ownerAutoPost": true]
-    switch writeup {
-    case .doc: review["doc"] = ["id": "doc-FAKE", "bodyId": "body-FAKE", "url": "https://claude.ai/doc/FAKE"]
-    case .site: review["site"] = ["slug": "site-FAKE", "url": "https://claude.ai/artifact/FAKE-SITE"]
-    }
+    let review: JSObject = [
+      "enabled": true, "repos": ["example-org/*"], "ownerAutoPost": true,
+      "site": ["slug": "site-FAKE", "url": "https://claude.ai/artifact/FAKE-SITE"],
+    ]
     var cfg: JSObject = [
       "principal": ["name": "Alex", "role": "a backend engineer", "roleShort": "a backend engineer", "pronoun": "they", "patterns": []],
       "slack": ["workspaceUrl": "https://example.slack.com"],

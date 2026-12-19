@@ -19,7 +19,7 @@ struct ReviewUnitTests {
     let b = try h.enqueueOk(h.req(71))
     try store.update(a.id) { $0.status = .running }
     try store.update(b.id) { $0.status = .posting }
-    h.worker.impl = WorkerImpl(runReview: { _, _ in fakeResult(1) }, addToReviewDoc: { _, _ in true })
+    h.worker.impl = WorkerImpl(runReview: { _, _ in fakeResult(1) })
     h.worker.idleWait = .seconds(30)
     h.worker.start(ReviewHost(
       cfg: h.cfg, ownerId: OWNER, shadow: false,
@@ -218,7 +218,7 @@ struct ReviewUnitTests {
     let code = await ReviewCLI.reviewDry(c, parts: ReviewCommandParts(), executable: "/x/slackme-bot", out: { s in lines.withLock { $0.append(s) } }, err: { _ in })
     #expect(code == 0)
     let text = lines.withLock { $0 }.joined(separator: "\n")
-    #expect(text.contains("=== doc section ===\n## example-repo #7 · t") && text.contains("=== github plan ===") && text.contains("=== slack ===\n#7 봤는데 실질적인 이슈 2개 있어요"))
+    #expect(text.contains("=== github plan ===") && text.contains("=== slack ===\n#7 봤는데 실질적인 이슈 2개 있어요"))
     let errs = OSAllocatedUnfairLock(initialState: [String]())
     #expect(await ReviewCLI.reviewDry(CommandContext(paths: root.paths, env: env, args: ["x"]), parts: ReviewCommandParts(), out: { _ in }, err: { s in errs.withLock { $0.append(s) } }) == 1)
     #expect(errs.withLock { $0 }.first?.hasPrefix("사용법: review-dry") == true)

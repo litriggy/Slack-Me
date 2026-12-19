@@ -399,7 +399,6 @@ public struct ReviewJob: Sendable, Equatable {
   public var status: ReviewStatus
   public var attempts: Int
   public var result: ReviewResult?
-  public var docAdded: Bool?
   public var approvalMsgTs: String?
   public var approvalAt: Double?
   public var githubUrl: String?
@@ -414,13 +413,13 @@ public struct ReviewJob: Sendable, Equatable {
   public var extra: JSObject
 
   static let fields: Set<String> = [
-    "id", "repo", "number", "requester", "channel", "threadTs", "createdAt", "status", "attempts", "result", "docAdded",
+    "id", "repo", "number", "requester", "channel", "threadTs", "createdAt", "status", "attempts", "result",
     "approvalMsgTs", "approvalAt", "githubUrl", "note", "finishedAt", "startedAt", "request", "force",
   ]
 
   public init(
     id: String, repo: String, number: Int, requester: String, channel: String, threadTs: String, createdAt: Double, status: ReviewStatus,
-    attempts: Int = 0, result: ReviewResult? = nil, docAdded: Bool? = nil, approvalMsgTs: String? = nil, approvalAt: Double? = nil,
+    attempts: Int = 0, result: ReviewResult? = nil, approvalMsgTs: String? = nil, approvalAt: Double? = nil,
     githubUrl: String? = nil, note: String? = nil, finishedAt: Double? = nil, startedAt: Double? = nil, request: String? = nil,
     force: Bool? = nil, extra: JSObject = JSObject()
   ) {
@@ -434,7 +433,6 @@ public struct ReviewJob: Sendable, Equatable {
     self.status = status
     self.attempts = attempts
     self.result = result
-    self.docAdded = docAdded
     self.approvalMsgTs = approvalMsgTs
     self.approvalAt = approvalAt
     self.githubUrl = githubUrl
@@ -451,7 +449,7 @@ public struct ReviewJob: Sendable, Equatable {
     self.init(
       id: r.string("id"), repo: r.string("repo"), number: r.int("number"), requester: r.string("requester"), channel: r.string("channel"),
       threadTs: r.string("threadTs"), createdAt: r.number("createdAt"), status: ReviewStatus(rawValue: r.string("status")) ?? .queued,
-      attempts: r.int("attempts"), result: r.o["result"].map(ReviewResult.init(json:)), docAdded: r.optBool("docAdded"),
+      attempts: r.int("attempts"), result: r.o["result"].map(ReviewResult.init(json:)),
       approvalMsgTs: r.optString("approvalMsgTs"), approvalAt: r.optNumber("approvalAt"), githubUrl: r.optString("githubUrl"),
       note: r.optString("note"), finishedAt: r.optNumber("finishedAt"), startedAt: r.optNumber("startedAt"), request: r.optString("request"),
       force: r.optBool("force"), extra: r.extra(ReviewJob.fields))
@@ -472,7 +470,6 @@ public struct ReviewJob: Sendable, Equatable {
     w.put("status", status.rawValue)
     w.put("attempts", attempts)
     w.put("result", result?.json)
-    w.put("docAdded", docAdded)
     w.put("approvalMsgTs", approvalMsgTs)
     w.put("approvalAt", approvalAt)
     w.put("githubUrl", githubUrl)

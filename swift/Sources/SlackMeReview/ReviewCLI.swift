@@ -48,9 +48,9 @@ public enum ReviewCLI {
       hookCheck: parts.hookCheck ?? { HookClearance() })
   }
 
-  /// review-dry <owner/repo> <number> [--saved] [--doc] [--pending-test]: the whole analysis, printing what would be
-  /// posted. Posts nothing, except: --doc adds the write-up to config review.doc; --pending-test creates a PENDING
-  /// GitHub review (visible only to the gh account) and deletes it; --saved reuses the last saved dry-run result.
+  /// review-dry <owner/repo> <number> [--saved] [--pending-test]: the whole analysis, printing what would be posted.
+  /// Posts nothing, except: --pending-test creates a PENDING GitHub review (visible only to the gh account) and deletes
+  /// it; --saved reuses the last saved dry-run result.
   public static func reviewDry(
     _ c: CommandContext, parts: ReviewCommandParts, executable: String = ReviewCLI.currentExecutable, out: Out = { print($0) },
     err: Out = { FileHandle.standardError.write(Data(($0 + "\n").utf8)) }
@@ -58,7 +58,7 @@ public enum ReviewCLI {
     do {
       let args = c.args
       guard args.count >= 2, jsNumber(args[1]) != 0, !jsNumber(args[1]).isNaN else {
-        throw BotError("사용법: review-dry <owner/repo> <number> [--saved] [--doc] [--pending-test]")
+        throw BotError("사용법: review-dry <owner/repo> <number> [--saved] [--pending-test]")
       }
       let (repo, num, flags) = (args[0], args[1], Array(args.dropFirst(2)))
       let cfg = try ConfigLoader.load(file: c.paths.configFile)
@@ -81,19 +81,12 @@ public enum ReviewCLI {
           "pr": .string(r.pr.url), "head": .string(r.pr.headSha), "stats": r.json["stats"] ?? .null, "approveBlockers": .array(r.approveBlockers.map { .string($0) }),
           "findings": .array(r.findings.map(\.json)), "dropped": r.json["dropped"] ?? .null,
         ], indent: 2))
-      let doc = cfg.review.doc
-      out("\n=== doc section ===\n\(ReviewWriteups.renderDocSection(repo: repo, number: job.number, r))")
-      out("\n=== github plan ===\n\(JSONWriter.stringify(ReviewAnalysis.githubReviewPlan(r, docUrl: doc?.url).json, indent: 2))")
-      out("\n=== slack ===\n\(ReviewWriteups.slackSummary(number: job.number, r, docUrl: doc?.url, tail: "(✅ 안내 자리)"))")
-      if flags.contains("--doc") {
-        guard let doc else { throw BotError("config review.doc 가 없습니다") }
-        let ok = try await DocsWriter(ctx: ctx).addToReviewDoc(doc, markdown: ReviewWriteups.renderDocSection(repo: repo, number: job.number, r), cfg: cfg)
-        out("\ndoc 추가: \(ok)")
-      }
+      out("\n=== github plan ===\n\(JSONWriter.stringify(ReviewAnalysis.githubReviewPlan(r).json, indent: 2))")
+      out("\n=== slack ===\n\(ReviewWriteups.slackSummary(number: job.number, r, docUrl: nil, tail: "(✅ 안내 자리)"))")
       if flags.contains("--pending-test") {
         var j = job
         j.result = r
-        let res = try await github.post(j, docUrl: doc?.url, pending: true)
+        let res = try await github.post(j, pending: true)
         out("\nPENDING 리뷰: \(JSONWriter.stringify(res.json))")
         if let id = res.id {
           try await github.deletePending(repo: repo, number: job.number, id: id)

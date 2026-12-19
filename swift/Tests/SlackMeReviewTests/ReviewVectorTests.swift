@@ -57,7 +57,7 @@ struct ReviewPureVectorTests {
     #expect(bad.isEmpty, report(bad))
   }
 
-  @Test("review.ts finalize / githubReviewPlan / renderDocSection, review-worker.ts slackSummary")
+  @Test("review.ts finalize / githubReviewPlan, review-worker.ts slackSummary")
   func writeups() throws {
     var bad = Vectors.check(vectors, fn: "finalize") { v in
       let out = try ReviewAnalysis.parseVerifierOutput(v["text"]?.stringValue ?? "")
@@ -70,9 +70,6 @@ struct ReviewPureVectorTests {
       switch v.fn {
       case "githubReviewPlan":
         return ReviewAnalysis.githubReviewPlan(ReviewResult(json: v["r"] ?? .null), docUrl: v["docUrl"]?.stringValue).json
-      case "renderDocSection":
-        let job = v["job"] ?? .null
-        return .string(ReviewWriteups.renderDocSection(repo: job["repo"]?.stringValue ?? "", number: job["number"]?.intValue ?? 0, ReviewResult(json: v["r"] ?? .null)))
       case "slackSummary":
         return .string(ReviewWriteups.slackSummary(number: v["number"]?.intValue ?? 0, ReviewResult(json: v["r"] ?? .null), docUrl: v["docUrl"]?.stringValue, tail: v["tail"]?.stringValue ?? ""))
       default: return v.output

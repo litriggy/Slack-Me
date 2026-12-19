@@ -1,5 +1,5 @@
-// Ported from test/review.test.ts (E's 10 of its 16: the bash-guard ×2, docs-guard and egress tests are B's, parseAnswer
-// and the router C's). Same names, same data, same assertions.
+// Ported from test/review.test.ts (E's 10 of its 16: the bash-guard ×2 and egress tests are B's, parseAnswer and the
+// router C's; the docs-guard test went with the doc write-up). Same names, same data, same assertions.
 import Foundation
 import SlackMeReview
 import SlackMeTesting
@@ -117,7 +117,6 @@ struct ReviewTests {
     let s = ReviewWriteups.slackSummary(number: 7, r, docUrl: nil, tail: "")
     #expect(JSRegex("#7 봤는데 새로 찾은 건 없고 전에 단 지적 1개가 아직 남아 있어요").test(s))
     #expect(!s.contains("문제없어 보여요"))
-    #expect(JSRegex("새 이슈 없음 · 이미 달린 지적 1개가 아직 남음").test(ReviewWriteups.renderDocSection(repo: "example-org/example-repo", number: 7, r)))
     // a missing findings key is an error, never a clean review
     #expect(throws: (any Error).self) { try ReviewAnalysis.parseVerifierOutput(#"{"summary_ko":"x","summary_en":"y","dropped":[]}"#) }
   }
@@ -143,16 +142,11 @@ struct ReviewTests {
     #expect(body2.contains("**Blocking:**") && body2.contains("src/app/service.ts:99"))
   }
 
-  // TS: test("write-ups: doc table and Slack summary say what happened, not more")
-  @Test("write-ups: doc table and Slack summary say what happened, not more")
+  // TS: test("write-ups: doc table and Slack summary say what happened, not more"), minus the doc table
+  @Test("write-ups: the Slack summary says what happened, not more")
   func writeups() {
     let anchors = ReviewGuard.parseHunks(DIFF)
     let r = finalize(verifier([F("src/app/service.ts", 12)]), PR, anchors, OK_STATS, "fake-owner-login")
-    let doc = ReviewWriteups.renderDocSection(repo: "example-org/example-repo", number: 7, r)
-    #expect(doc.hasPrefix("## example-repo #7"))
-    #expect(doc.contains("| 고쳐야 함 | [src/app/service.ts:12](https://github.com/example-org/example-repo/blob/1a2b3c4def/src/app/service.ts#L12)"))
-    #expect(doc.contains("<details><summary>걸러낸 지적 1개</summary>"))
-    #expect(!JSRegex("gemini|code-review|opus", "i").test(doc))  // the write-up is one review, not a list of tools
     let s = ReviewWriteups.slackSummary(number: 7, r, docUrl: "https://claude.ai/artifact/doc", tail: "TAIL")
     #expect(s.hasPrefix("#7 봤는데 실질적인 이슈 1개 있어요\n1) ") && s.contains("리뷰 페이지 https://claude.ai/artifact/doc") && s.hasSuffix("\nTAIL"), "\(s)")
     #expect(!s.contains("승인했어요"))

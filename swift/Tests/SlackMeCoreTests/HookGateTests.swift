@@ -60,7 +60,7 @@ struct HookGateTests {
     #expect(asked.count == 1)
   }
 
-  @Test("the Docs writer and the site publisher refuse before they start: nothing spawned, no expectation written")
+  @Test("the site publisher refuses before it starts: nothing spawned, no expectation written")
   func refused() async throws {
     let root = try TempDataRoot()
     defer { root.remove() }
@@ -72,26 +72,19 @@ struct HookGateTests {
     let ctx = ReviewContext(
       paths: root.paths, env: env, persona: PersonaContext(cfg: cfg, env: env), guardBinary: "/nonexistent/slackme-guard",
       home: root.base, hookCheck: { HookClearance(problem: "가드 점검 실패: send-guard 전송 차단: 종료 코드 0 (기대 2)") })
-    let doc = Config.ReviewDoc(id: "doc-FAKE", bodyId: "body-FAKE", anchorId: nil, url: "https://claude.ai/doc/FAKE")
-    do {
-      _ = try await DocsWriter(ctx: ctx).addToReviewDoc(doc, markdown: "## x", cfg: cfg)
-      Issue.record("the Docs writer ran")
-    } catch {
-      #expect(jsMessage(error).hasPrefix("문서 쓰기를 시작하지 않음 — 가드 훅을 믿을 수 없음: 가드 점검 실패"))
-    }
     cfg.review.site = Config.ReviewSite(slug: "site-FAKE", url: "https://claude.ai/artifact/FAKE-SITE")
     let site = SitePublisher(ctx: ctx, pages: FakeReviewPages(), text: nil)
     do {
       _ = try await site.publish(cfg)
       Issue.record("the site publisher ran")
     } catch {
-      #expect(jsMessage(error).hasPrefix("사이트 게시를 시작하지 않음"))
+      #expect(jsMessage(error).hasPrefix("사이트 게시를 시작하지 않음 — 가드 훅을 믿을 수 없음: 가드 점검 실패"))
     }
     #expect(stub.calls("claude").isEmpty, "no claude run at all")
-    #expect(!FS.exists(DocsExpectation.file(stateDir: root.paths.stateDir)) && !FS.exists(site.expectFile), "no expectation written")
+    #expect(!FS.exists(site.expectFile), "no expectation written")
   }
 
-  @Test("cleared: the Docs writer starts exactly the claude file the hook gate checked, not the one on its PATH")
+  @Test("cleared: the site publisher starts exactly the claude file the hook gate checked, not the one on its PATH")
   func checkedFile() async throws {
     let root = try TempDataRoot()
     defer { root.remove() }
@@ -101,12 +94,13 @@ struct HookGateTests {
     try stub.install("claude-checked", responses: [StubResponse(stdout: #"{"type":"result","is_error":false,"result":"{\"ok\": true}"}"#)])
     let checked = JSPath.join(stub.binDir, "claude-checked")
     let env = root.env(["PATH": stub.path(), "APPROVER_USER_ID": "U0FAKEOWNER"])
-    let cfg = try root.config()
+    var cfg = try root.config()
+    cfg.review.site = Config.ReviewSite(slug: "site-FAKE", url: "https://claude.ai/artifact/FAKE-SITE")
     let ctx = ReviewContext(
       paths: root.paths, env: env, persona: PersonaContext(cfg: cfg, env: env), guardBinary: "/nonexistent/slackme-guard",
       home: root.base, hookCheck: { HookClearance(executable: checked) })
-    let doc = Config.ReviewDoc(id: "doc-FAKE", bodyId: "body-FAKE", anchorId: nil, url: "https://claude.ai/doc/FAKE")
-    _ = try await DocsWriter(ctx: ctx).addToReviewDoc(doc, markdown: "## x", cfg: cfg)
+    // The stub prints no session id, so the publisher stops after starting it once.
+    _ = try? await SitePublisher(ctx: ctx, pages: FakeReviewPages(), text: nil).publish(cfg)
     #expect(stub.calls("claude-checked").count == 1 && stub.calls("claude").isEmpty)
   }
 

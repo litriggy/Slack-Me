@@ -67,14 +67,6 @@ extension Config {
     r["approvalTtlHours"] = .number(review.approvalTtlHours)
     r["maxQueue"] = int(review.maxQueue)
     r["maxRunsPerPrPerDay"] = int(review.maxRunsPerPrPerDay)
-    if let d = review.doc {
-      var doc = JSObject()
-      doc["id"] = .string(d.id)
-      doc["bodyId"] = .string(d.bodyId)
-      if let a = d.anchorId { doc["anchorId"] = .string(a) }
-      doc["url"] = .string(d.url)
-      r["doc"] = .object(doc)
-    }
     if let s = review.site { r["site"] = ["slug": .string(s.slug), "url": .string(s.url)] }
     o["review"] = .object(r)
     let known: Set<String> = [

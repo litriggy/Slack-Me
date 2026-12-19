@@ -54,15 +54,14 @@ final class Harness {
   let root: TempDataRoot
   let ctx: ReviewContext
   let worker: ReviewWorker
-  /// The test data root's config with the doc set, no site, autoApprove and ownerAutoPost off.
+  /// The test data root's config with no site (so no write-up link), autoApprove and ownerAutoPost off.
   var cfg: Config
   let sitePublishes = Counter()
 
   init() throws {
     root = try TempDataRoot()
     var c = try root.config()
-    c.review.doc = .init(id: "doc", bodyId: "node", anchorId: "a.1", url: "https://claude.ai/artifact/DOC")
-    c.review.site = nil  // these tests run the legacy doc path; the site path has its own test with a fake publisher
+    c.review.site = nil  // the site path has its own tests with a fake publisher
     c.review.autoApprove = false  // the ✅ flow; autoApprove has its own tests
     c.review.ownerAutoPost = false
     cfg = c
@@ -94,14 +93,13 @@ final class Harness {
 
   /// deps(over): fakes for everything the worker calls.
   func deps(
-    findings: Int = 2, reactions: [Reaction] = [], docOk: Bool = true,
+    findings: Int = 2, reactions: [Reaction] = [],
     runReview: (@Sendable (ReviewJob, Config) async throws -> ReviewResult)? = nil
   ) -> (d: WorkerDeps, rec: Recorded) {
     let rec = Recorded()
     let counter = sitePublishes
     let impl = WorkerImpl(
       runReview: runReview ?? { _, _ in fakeResult(findings) },
-      addToReviewDoc: { _, _ in docOk },
       postGithubReview: { job, _ in
         rec.posted()
         return GitHubPostResult(url: "https://github.com/x/pull/1#pullrequestreview-1", event: (job.result?.findings.isEmpty ?? true) ? "APPROVE" : "COMMENT")
@@ -180,11 +178,10 @@ struct ReviewWorkerTests {
     try await h.worker.processJob(d, q.id)
     var j = try #require(h.job(q.id))
     #expect(j.status == .awaitingApproval)
-    #expect(j.docAdded == true)
     #expect(!(j.approvalMsgTs ?? "").isEmpty)
     #expect(matches(rec.posts.first, "실질적인 이슈 2개 있어요"))
     #expect(matches(rec.posts.first, "GitHub에 라인 코멘트로 올라가요"))
-    #expect(matches(rec.posts.first, #"리뷰 페이지 https:\/\/claude\.ai\/artifact\/DOC"#))
+    #expect(!(rec.posts.first ?? "").contains("리뷰 페이지"), "no site: no write-up link")
     #expect(rec.gh.count == 0, "nothing goes to GitHub before the ✅")
     #expect(h.worker.awaitingCount() >= 1)
 

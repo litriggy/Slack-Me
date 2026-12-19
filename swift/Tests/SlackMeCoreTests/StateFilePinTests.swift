@@ -81,7 +81,7 @@ struct StateFilePinTests {
         createdAt: Double(Self.T), status: .queued, request: "보안 쪽 위주로"),
       ReviewJob(
         id: "f2a3b4c5", repo: "example-org/example-repo", number: 7, requester: "UFAKE00002", channel: "C0FAKECHAN1", threadTs: "1700000200.000100",
-        createdAt: Double(Self.T), status: .awaitingApproval, attempts: 1, result: result, docAdded: true, approvalMsgTs: "1700000300.000100",
+        createdAt: Double(Self.T), status: .awaitingApproval, attempts: 1, result: result, approvalMsgTs: "1700000300.000100",
         startedAt: Double(Self.T + 1000)),
       ReviewJob(
         id: "a3b4c5d6", repo: "example-org/example-repo", number: 5, requester: "UFAKE00001", channel: "C0FAKECHAN2", threadTs: "1700000400.000100",

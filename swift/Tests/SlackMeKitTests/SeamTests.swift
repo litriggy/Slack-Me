@@ -168,20 +168,12 @@ struct SeamUnitTests {
     #expect(!banned.test(t), "the messages.ts style")
   }
 
-  @Test("guard files: DocsExpectation / SiteExpectation keep TS field names and order; a broken file reads as none")
+  @Test("guard files: SiteExpectation keeps TS field names and order; a broken file reads as none")
   func guardFiles() throws {
-    let docs = DocsExpectation(docId: "d", bodyId: "b", sha: "s", createdAt: 5)
-    #expect(JSONWriter.stringify(docs.json) == #"{"docId":"d","bodyId":"b","sha":"s","createdAt":5}"#)
-    var used = docs
-    used.anchorId = "a.1"
-    used.used = true
-    #expect(JSONWriter.stringify(used.json) == #"{"docId":"d","bodyId":"b","anchorId":"a.1","sha":"s","createdAt":5,"used":true}"#)
-    #expect(DocsExpectation(json: used.json) == used)
-    #expect(DocsExpectation(json: ["docId": "d"]) == nil)
-    #expect(DocsExpectation.envVar == "DOCS_EXPECT_FILE" && DocsExpectation.file(stateDir: "/s") == "/s/docs-expect.json")
     let site = SiteExpectation(slug: "sl", path: "/p/index.html", sha: "h", createdAt: 1, uses: 1)
     #expect(JSONWriter.stringify(site.json) == #"{"slug":"sl","path":"/p/index.html","sha":"h","createdAt":1,"uses":1}"#)
     #expect(SiteExpectation(json: site.json) == site)
+    #expect(SiteExpectation(json: ["slug": "sl"]) == nil)
     #expect(SiteExpectation.file(stateDir: "/s") == "/s/site-expect.json" && SiteExpectation.resultFile(stateDir: "/s") == "/s/site-publish-result.json")
   }
 

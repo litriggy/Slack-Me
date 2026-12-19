@@ -2,8 +2,8 @@
 // external effect the bot has —
 //   pack execute (LocalPack's tools/call: a ✅ on an approval the TS bot left pending, and the owner's own request
 //   that runs at once — DESIGN A1),
-//   the connector poster / the Web API poster (every reply), the Docs writer or the site publisher (the review
-//   write-up), the gh poster (the owner's own review request posts at once: ownerAutoPost) —
+//   the connector poster / the Web API poster (every reply), the site publisher (the review write-up), the gh
+//   poster (the owner's own review request posts at once: ownerAutoPost) —
 // and under shadow NONE of them is called, while the same scenario live calls each one. Default-deny: in shadow every
 // recorded CLI call and HTTP request must be a known read (or the one boot canary), anything else fails the test. The
 // boot line must show shadow for the right reason only (no guard or pack problem), so the shadow half cannot pass by
@@ -77,12 +77,12 @@ private func runScenario(_ w: E2EWorld) async throws -> PollLoop {
 @Suite("e2e: shadow is enumerated", .serialized)
 @BotActor
 struct ShadowEffectsTests {
-  static let cases: [(E2EWorld.Transport, E2EWorld.Writeup)] = [(.connector, .doc), (.connector, .site), (.webapi, .doc)]
+  static let cases: [E2EWorld.Transport] = [.connector, .webapi]
 
-  @Test("shadow: no pack execute, no Slack post, no Docs write-up, no site publish, no GitHub post — only known reads", arguments: [0, 1, 2])
+  @Test("shadow: no pack execute, no Slack post, no site publish, no GitHub post — only known reads", arguments: [0, 1])
   func shadowCallsNothing(_ i: Int) async throws {
-    let (transport, writeup) = Self.cases[i]
-    let w = try E2EWorld(shadow: true, transport: transport, writeup: writeup)
+    let transport = Self.cases[i]
+    let w = try E2EWorld(shadow: true, transport: transport)
     let loop: PollLoop
     do {
       try seedLiveReviews(w)
@@ -137,10 +137,10 @@ struct ShadowEffectsTests {
     if transport == .connector { #expect(!w.state("guard-canary.json").isEmpty, "the canary passed at boot") }
   }
 
-  @Test("live: the same scenario calls the pack, the poster, the write-up and GitHub", arguments: [0, 1, 2])
+  @Test("live: the same scenario calls the pack, the poster, the write-up and GitHub", arguments: [0, 1])
   func liveCallsEach(_ i: Int) async throws {
-    let (transport, writeup) = Self.cases[i]
-    let w = try E2EWorld(shadow: false, transport: transport, writeup: writeup)
+    let transport = Self.cases[i]
+    let w = try E2EWorld(shadow: false, transport: transport)
     let loop: PollLoop
     do { loop = try await runScenario(w) } catch {
       await w.teardown()
@@ -167,10 +167,7 @@ struct ShadowEffectsTests {
     case .connector: #expect(kinds.contains(.slackSend), "the connector poster")
     case .webapi: #expect(w.http.contains { $0.method == "chat.postMessage" }, "the Web API poster")
     }
-    switch writeup {
-    case .doc: #expect(kinds.contains(.docsWrite), "the Docs writer")
-    case .site: #expect(kinds.contains(.sitePublish), "the site publisher")
-    }
+    #expect(kinds.contains(.sitePublish), "the site publisher")
     #expect(w.ghCalls.contains { $0.kind == .ghWrite }, "the gh poster")
     #expect(w.reviewJobs.first?.status == .posted)
     // Review H2: stage B and the write-up ran behind the hook gate, whose canary (S's HookCanary, through the real

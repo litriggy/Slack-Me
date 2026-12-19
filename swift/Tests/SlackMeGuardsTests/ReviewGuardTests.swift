@@ -1,5 +1,5 @@
-// Ported from test/review.test.ts (review bash ×2, docs guard, egress check) plus the hook wrappers
-// (review-bash-guard.ts, docs-guard.ts, site-guard.ts, site-result.ts).
+// Ported from test/review.test.ts (review bash ×2, egress check) plus the hook wrappers
+// (review-bash-guard.ts, site-guard.ts, site-result.ts).
 import Foundation
 import SlackMeGuards
 import SlackMeTesting
@@ -70,47 +70,6 @@ struct ReviewGuardTests {
     }
   }
 
-  // TS: docs guard: only the expected insert into the expected doc
-  @Test("docs guard: only the expected insert into the expected doc")
-  func docsGuard() throws {
-    let content = "## example-repo #7 · x\n\n| a | b |\n| --- | --- |"
-    let exp: JSONValue = ["docId": "doc1", "bodyId": "node1", "anchorId": "s.21", "sha": .string(Egress.sha(content)), "createdAt": .number(Double(NOW))]
-    let op: JSONValue = [
-      "op": "insert", "target": ["kind": "blocks", "ids": ["s.21"]], "side": "after", "source": ["from": ["kind": "inline", "content": .string(content)], "as": "markdown"],
-    ]
-    let good: JSObject = ["ref": ["object": "node", "id": "node1"], "engine": "prose", "container": ["kind": "project", "id": "doc1"], "payload": ["ops": [op]]]
-    let U = "mcp__claude_ai_Claude_Docs__update"
-    func problem(_ tool: String, _ input: JSObject, _ e: JSONValue?, now: Int = NOW) throws -> String? {
-      try DocsPolicy.problem(toolName: .string(tool), input: .object(input), expectation: e, nowMs: now)
-    }
-    func with(_ key: String, _ v: JSONValue) -> JSObject {
-      var o = good
-      o[key] = v
-      return o
-    }
-    func withExp(_ key: String, _ v: JSONValue) -> JSONValue {
-      var o = exp.objectValue!
-      o[key] = v
-      return .object(o)
-    }
-    #expect(try problem(U, good, exp) == nil)
-    #expect(try problem(U, with("payload", .string(JSONWriter.stringify(good["payload"]!))), exp) == nil)  // payload sent as a string
-    #expect(try problem("mcp__claude_ai_Claude_Docs__delete", good, exp) != nil)
-    #expect(try problem("mcp__claude_ai_Claude_Docs__batch", good, exp) != nil)
-    #expect(try problem(U, with("container", ["kind": "project", "id": "other"]), exp) != nil)
-    #expect(try problem(U, with("ref", ["object": "node", "id": "other"]), exp) != nil)
-    var editedOp = op.objectValue!
-    editedOp["source"] = ["from": ["kind": "inline", "content": .string("\(content)\n추가")], "as": "markdown"]
-    #expect(try problem(U, with("payload", ["ops": [.object(editedOp)]]), exp) != nil)
-    #expect(try problem(U, with("payload", ["ops": [op, op]]), exp) != nil)
-    var replace = op.objectValue!
-    replace["op"] = "replace"
-    #expect(try problem(U, with("payload", ["ops": [.object(replace)]]), exp) != nil)
-    #expect(try problem(U, good, withExp("used", true)) != nil)
-    #expect(try problem(U, good, withExp("createdAt", .number(Double(NOW - 11 * 60_000)))) != nil)
-    #expect(try problem(U, good, nil) != nil)
-  }
-
   // TS: egress check: secrets and private terms never leave, hashes do
   @Test("egress check: secrets and private terms never leave, hashes do")
   func egress() {
@@ -124,58 +83,9 @@ struct ReviewGuardTests {
   }
 }
 
-/// The docs/site hook wrappers through `slackme-guard` (in-process).
-@Suite("docs / site / review-bash hooks")
+/// The site and review-bash hook wrappers through `slackme-guard` (in-process).
+@Suite("site / review-bash hooks")
 struct HookWrapperTests {
-  @Test("docs hook: allows the expected insert once (rewrites {...exp, used: true}), blocks without an expectation")
-  func docsHook() throws {
-    let dir = try TempDataRoot.makeTempDir("slackme-docs-")
-    defer { FS.rm(dir, recursive: true) }
-    let file = DocsExpectation.file(stateDir: dir)
-    let content = "본문"
-    try FS.writeFile(file, #"{"docId":"doc1","bodyId":"node1","sha":""# + Egress.sha(content) + #"","createdAt":"# + "\(NOW)" + #","extra":"kept"}"#, mode: 0o600)
-    let op: JSONValue = ["op": "insert", "target": ["kind": "root"], "side": "end", "source": ["from": ["kind": "inline", "content": .string(" \(content) ")], "as": "markdown"]]
-    let ev: JSONValue = ["tool_name": "mcp__claude_ai_Claude_Docs__update", "tool_input": ["ref": ["object": "node", "id": "node1"], "container": ["kind": "project", "id": "doc1"], "payload": ["ops": [op]]]]
-    let clock = FakeClock(NOW)
-    let env = [DocsExpectation.envVar: file]
-    #expect(GuardTest.cli(["docs", "--data-root", dir], event: ev, env: env, clock: clock) == GuardCLI.Outcome(exitCode: 0))
-    #expect(try FS.readText(file) == #"{"docId":"doc1","bodyId":"node1","sha":""# + Egress.sha(content) + #"","createdAt":"# + "\(NOW)" + #","extra":"kept","used":true}"#)
-    #expect(GuardTest.cli(["docs"], event: ev, env: env, clock: clock) == GuardCLI.Outcome(exitCode: 2, stderr: "docs-guard: 예정된 문서 쓰기가 없습니다."), "once")
-    #expect(GuardTest.cli(["docs"], event: ev, env: [:], clock: clock).stderr == "docs-guard: 예정된 문서 쓰기가 없습니다.", "no DOCS_EXPECT_FILE")
-    #expect(GuardTest.cli(["docs"], event: ["tool_name": "mcp__claude_ai_Claude_Docs__read"], env: env, clock: clock).stderr
-      == "docs-guard: mcp__claude_ai_Claude_Docs__read 은(는) 허용되지 않습니다 (update 한 번만).")
-    #expect(GuardTest.cli(["docs"], event: [:], env: env, clock: clock).stderr == "docs-guard: undefined 은(는) 허용되지 않습니다 (update 한 번만).")
-    #expect(GuardTest.cli(["docs"], "null", env: env, clock: clock).stderr == "docs-guard: 가드 오류라 막았습니다: Cannot read properties of null (reading 'tool_name')")
-  }
-
-  @Test("docs hook: stricter than TS — an expectation without createdAt never opens the guard")
-  func docsHookIncompleteExpectation() throws {
-    let dir = try TempDataRoot.makeTempDir("slackme-docs-")
-    defer { FS.rm(dir, recursive: true) }
-    let file = DocsExpectation.file(stateDir: dir)
-    try FS.writeFile(file, #"{"docId":"doc1","bodyId":"node1","sha":""# + Egress.sha("x") + #""}"#)
-    let op: JSONValue = ["op": "insert", "target": ["kind": "root"], "side": "end", "source": ["from": ["kind": "inline", "content": "x"], "as": "markdown"]]
-    let ev: JSONValue = ["tool_name": "mcp__claude_ai_Claude_Docs__update", "tool_input": ["ref": ["object": "node", "id": "node1"], "container": ["kind": "project", "id": "doc1"], "payload": ["ops": [op]]]]
-    // TS: NaN age never expires, so its docsCallProblem allows this; the pure port says so too…
-    #expect(try DocsPolicy.problem(toolName: ev["tool_name"], input: ev["tool_input"], expectation: try JSONParser.parse(try FS.readText(file)), nowMs: NOW) == nil)
-    // …but the hook requires a complete DocsExpectation (CONTRACTS §5) before it lets the write through.
-    #expect(GuardTest.cli(["docs"], event: ev, env: [DocsExpectation.envVar: file], clock: FakeClock(NOW)).stderr == "docs-guard: 예정된 문서 쓰기가 없습니다.")
-  }
-
-  @Test("docs: JS duck typing kept — a null op throws (blocks), a one-char string `ids` behaves like TS")
-  func docsDuckTyping() throws {
-    let exp: JSONValue = ["docId": "d", "bodyId": "b", "anchorId": "s", "sha": .string(Egress.sha("x")), "createdAt": .number(Double(NOW))]
-    func input(_ ops: JSONValue) -> JSONValue { ["ref": ["object": "node", "id": "b"], "container": ["kind": "project", "id": "d"], "payload": ["ops": ops]] }
-    #expect(throws: (any Error).self) { try DocsPolicy.problem(toolName: "mcp__claude_ai_Claude_Docs__update", input: input([nil]), expectation: exp, nowMs: NOW) }
-    let op: JSONValue = ["op": "insert", "target": ["kind": "blocks", "ids": "s"], "side": "after", "source": ["from": ["kind": "inline", "content": "x"], "as": "markdown"]]
-    #expect(try DocsPolicy.problem(toolName: "mcp__claude_ai_Claude_Docs__update", input: input([op]), expectation: exp, nowMs: NOW) == nil, "\"s\".length === 1 && \"s\"[0] === \"s\" in JS")
-    #expect(try DocsPolicy.problem(toolName: "mcp__claude_ai_Claude_Docs__update", input: input("{bad"), expectation: exp, nowMs: NOW) == DocsPolicy.Text.oneOp, "ops must be an array")
-    #expect(try DocsPolicy.problem(toolName: "mcp__claude_ai_Claude_Docs__update", input: ["ref": ["object": "node", "id": "b"], "container": ["kind": "project", "id": "d"], "payload": "{bad"], expectation: exp, nowMs: NOW) == DocsPolicy.Text.payloadJSON)
-    var used = exp.objectValue!
-    used["used"] = 1
-    #expect(try DocsPolicy.problem(toolName: "mcp__claude_ai_Claude_Docs__update", input: input([op]), expectation: .object(used), nowMs: NOW) == DocsPolicy.Text.noExpectation, "`used: 1` is truthy")
-  }
-
   /// A site expectation file plus the page it points at.
   private struct SiteRig {
     let dir: String

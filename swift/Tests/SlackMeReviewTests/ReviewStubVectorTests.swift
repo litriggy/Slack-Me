@@ -1,6 +1,6 @@
-// review-stubs / review-github / review-docs / review-site.jsonl (scripts/parity/review-stubs.ts): the same recording
-// stub script and the same origin repo on both sides; what the Swift code makes the stubs see (gh/git/claude argv,
-// stdin, cwd, the Docs expectation) must equal what the TS code made them see, after the shared normalisation.
+// review-stubs / review-github / review-site.jsonl (scripts/parity/review-stubs.ts): the same recording stub script
+// and the same origin repo on both sides; what the Swift code makes the stubs see (gh/git/claude argv, stdin, cwd)
+// must equal what the TS code made them see, after the shared normalisation.
 // The stage runs are A's (SEAMS L3): here a recording ReviewEngine replays the TS stubs' canned output, and what E
 // hands it (prompt, model, schema, cwd, hooks, the job files at that moment) is compared with the TS stage argv.
 import Darwin
@@ -134,8 +134,6 @@ struct Case: Sendable {
     var argv: [String]
     var cwd: String
     var stdin: String?
-    var docsExpectFile: String
-    var expect: String?
   }
 
   func calls(_ name: String) -> [(index: Int, dir: String)] {
@@ -152,8 +150,7 @@ struct Case: Sendable {
       var argv = jsSplit(argvText, "\u{0}")
       argv.removeLast()
       return Call(
-        argv: world.normArgv(argv), cwd: world.norm(jsTrim(read(c, "cwd") ?? "")), stdin: read(c, "stdin"),
-        docsExpectFile: world.norm(read(c, "docs_expect_file") ?? ""), expect: read(c, "expect"))
+        argv: world.normArgv(argv), cwd: world.norm(jsTrim(read(c, "cwd") ?? "")), stdin: read(c, "stdin"))
     }
   }
 }
@@ -346,38 +343,6 @@ struct ReviewStubVectorTests {
       let gh: JSONValue = .array(c.recorded("gh", world: w).map { ["argv": .array($0.argv.map { .string($0) }), "stdin": .optional($0.stdin)] })
       let actual: JSONValue = v.fn == "deletePendingReview" ? ["gh": gh] : ["gh": gh, "out": out]
       if let d = diff("\(v.location) \(v["name"]?.stringValue ?? v.fn)", actual, v.output) { bad.append(d) }
-    }
-    #expect(bad.isEmpty, report(bad))
-  }
-
-  // MARK: addToReviewDoc
-
-  @Test("docs.ts addToReviewDoc: the writer's argv, stdin, cwd, DOCS_EXPECT_FILE and expectation, per case")
-  func docs() async throws {
-    let vectors = try Vectors.load("review-docs")
-    let setup = try #require(try Vectors.load("review-stubs").first { $0.fn == "setup" })
-    let w = try StubWorld(setup: setup)
-    let cfg = try w.root.config()
-    var bad: [String] = []
-    for v in vectors {
-      FS.rm(DocsExpectation.file(stateDir: w.paths.stateDir))
-      let c = try w.stubs(["claude": v["claude"] ?? []])
-      let writer = DocsWriter(ctx: try w.ctx(c))
-      let d = v["doc"] ?? .null
-      let doc = Config.ReviewDoc(id: d["id"]?.stringValue ?? "", bodyId: d["bodyId"]?.stringValue ?? "", anchorId: d["anchorId"]?.stringValue, url: d["url"]?.stringValue ?? "")
-      let out: JSONValue
-      do {
-        out = .bool(try await writer.addToReviewDoc(doc, markdown: v["markdown"]?.stringValue ?? "", cfg: cfg))
-      } catch {
-        out = ["error": .string(jsMessage(error))]
-      }
-      let calls: JSONValue = .array(c.recorded("claude", world: w).map { x in
-        [
-          "argv": .array(x.argv.map { .string($0) }), "cwd": .string(x.cwd), "stdin": .optional(x.stdin), "docsExpectFile": .string(x.docsExpectFile),
-          "expect": .optional(x.expect),
-        ]
-      })
-      if let dd = diff("\(v.location) \(v["name"]?.stringValue ?? "")", ["claude": calls, "out": out], v.output) { bad.append(dd) }
     }
     #expect(bad.isEmpty, report(bad))
   }

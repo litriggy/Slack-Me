@@ -2,12 +2,12 @@
 // Every part is an absolute, single-quoted path, so a hook starts from a folder with spaces (the app bundle). A guard
 // (PreToolUse) fails CLOSED: Claude Code blocks only on exit 2, so the shell turns any other failure into 2, and the
 // entry carries onFailure "block" so a timed-out or killed hook blocks too. Users: B (connector runs, self-check),
-// E (Docs writer, site publisher), A (review stage B), F (the claude-hooks save op).
+// E (site publisher), A (review stage B), F (the claude-hooks save op).
 
 public enum HookCommand {
   /// `slackme-guard <sub>`.
   public enum Sub: String, Sendable, CaseIterable {
-    case send, docs, site
+    case send, site
     case siteResult = "site-result"
     case reviewBash = "review-bash"
     case sessionEvent = "session-event"

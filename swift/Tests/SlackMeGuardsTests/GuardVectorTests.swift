@@ -1,5 +1,5 @@
 // TS parity vectors (scripts/parity/guards-review.ts, guards-hooks.ts): the pure review-guard checks and the TS hook
-// scripts run as Claude Code runs them, replayed through ReviewBash / DocsPolicy / GuardCLI.
+// scripts run as Claude Code runs them, replayed through ReviewBash / GuardCLI.
 import Foundation
 import SlackMeGuards
 import SlackMeTesting
@@ -38,17 +38,6 @@ struct GuardVectorTests {
     #expect(bad.isEmpty, report(bad))
   }
 
-  @Test("review-guard.ts docsCallProblem: TS vectors (incl. JS duck typing and throws)")
-  func docs() throws {
-    let vectors = try Vectors.load("guards-docs")
-    #expect(vectors.count > 40)
-    let bad = Vectors.check(vectors, fn: "docsCallProblem") { v in
-      let tool: JSONValue? = v["toolUndefined"] == .bool(true) ? nil : v["tool"]
-      return .optional(try DocsPolicy.problem(toolName: tool, input: v["input"], expectation: v["exp"] ?? .null, nowMs: NOW))
-    }
-    #expect(bad.isEmpty, report(bad))
-  }
-
   @Test("hooks/send-guard.ts run by Claude Code: TS vectors through `slackme-guard send`")
   func sendHook() throws {
     let vectors = try Vectors.load("guards-hooks").filter { $0.fn == "send" }
@@ -78,10 +67,10 @@ struct GuardVectorTests {
     #expect(bad.isEmpty, report(bad))
   }
 
-  @Test("hooks/docs-guard.ts, site-guard.ts, site-result.ts, review-bash-guard.ts: TS vectors through `slackme-guard`")
+  @Test("hooks/site-guard.ts, site-result.ts, review-bash-guard.ts: TS vectors through `slackme-guard`")
   func otherHooks() throws {
     let vectors = try Vectors.load("guards-hooks").filter { $0.fn != "send" }
-    #expect(vectors.count > 40)
+    #expect(vectors.count > 30)
     let createdAt = JSRegex(#""createdAt":-?\d+"#)
     let at = JSRegex(#"^\{"at":\d+"#)
     let bad = Vectors.check(vectors) { v in
@@ -103,11 +92,6 @@ struct GuardVectorTests {
         return .string(normalized(re.replace(t, with: with), p))
       }
       switch v.fn {
-      case "docs":
-        let file = DocsExpectation.file(stateDir: p.stateDir)
-        try writeExpectation(file)
-        let o = run(["docs", "--data-root", p.dataRoot], env: v["withEnv"] == .bool(true) ? [DocsExpectation.envVar: file] : [:])
-        return .object(JSObject(outcome(o) + [("after", readMasked(file, createdAt, #""createdAt":"<createdAt>""#))]))
       case "site":
         let page = JSPath.join(p.stateDir, "site-page", "index.html")
         try FS.mkdirp(JSPath.dirname(page))
