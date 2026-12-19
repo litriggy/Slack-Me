@@ -11,11 +11,12 @@
  *   node --import tsx release/privacy-scan.ts --public ~/Slack-Me        (the public source tree)
  *
  * --public is stricter: every file counts as our own (shapes apply everywhere), and organisation identifiers are denied
- * too — the local-only organisation denylist (required: $SLACKME_ORG_DENYLIST, else private/org-denylist.txt) plus
+ * too — the local-only organisation denylist (required: $SLACKME_ORG_DENYLIST, else private/org-denylist.txt in the
+ * install's data folder) plus
  * what this install knows: channel names, repos, people's names (knowledge buffer and decision log), the principal's
  * role and decision patterns, contract addresses in the install's wording file, skills and knowledge guides
  * (config/wording.json, workspace/.claude/skills/, workspace/knowledge/*.md). The repository being published is one of
- * the install's repos too: SLACKME_PUBLIC_REPO (its origin URL; the pre-push gate passes it) keeps its own name out of
+ * the install's repos too: SLACKME_PUBLIC_REPO (its URL; release/pre-push.sh passes it) keeps its own name out of
  * the terms. Point SLACKME_DATA_ROOT at the install
  * whose data should be known. Findings carry line numbers so they can be fixed; values are never printed.
  */
@@ -25,7 +26,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { privateTerms } from "../src/answer.ts";
-import { CONFIG_FILE, DATA_ROOT, expandHome, KNOWLEDGE_DIR, loadConfig, ROOT, STATE_DIR, WORKSPACE } from "../src/config.ts";
+import { CONFIG_FILE, DATA_ROOT, expandHome, KNOWLEDGE_DIR, loadConfig, STATE_DIR, WORKSPACE } from "../src/config.ts";
 import { knownSecrets } from "../src/review.ts";
 
 const args = process.argv.slice(2);
@@ -147,11 +148,11 @@ const rules: Rule[] = [
 type Re = { id: string; re: RegExp };
 const orgRes: Re[] = [];
 if (PUBLIC) {
-  // The organisation's own denylist is never part of this repository: SLACKME_ORG_DENYLIST names it (kept with the
-  // install's private data); otherwise private/org-denylist.txt in this checkout.
-  const denyFile = process.env.SLACKME_ORG_DENYLIST ? path.resolve(process.env.SLACKME_ORG_DENYLIST) : path.join(ROOT, "private", "org-denylist.txt");
+  // The organisation's own denylist is never part of this repository: SLACKME_ORG_DENYLIST names it, else it is
+  // private/org-denylist.txt in the install's data folder (SLACKME_DATA_ROOT), with the rest of its private data.
+  const denyFile = process.env.SLACKME_ORG_DENYLIST ? path.resolve(process.env.SLACKME_ORG_DENYLIST) : path.join(DATA_ROOT, "private", "org-denylist.txt");
   if (!fs.existsSync(denyFile)) {
-    console.error("privacy-scan: no organisation denylist (SLACKME_ORG_DENYLIST or private/org-denylist.txt) — refusing to pass a public tree");
+    console.error("privacy-scan: no organisation denylist (SLACKME_ORG_DENYLIST, or private/org-denylist.txt in the data folder) — refusing to pass a public tree");
     process.exit(2);
   }
   const plain: string[] = [];

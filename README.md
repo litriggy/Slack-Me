@@ -112,7 +112,7 @@ JSON을 직접 쓰는 대신 도구 패키지 파일 하나로 MCP 서버를 붙
 `xattr -dr com.apple.quarantine /Applications/SlackMe.app` (Developer ID 서명이 아직 없어요). 앱을 열면 시작하기 화면이 나와요. "Claude에게 맡기기"를 누르면 Claude가 내 claude.ai Slack 커넥터로 내 프로필과 최근 대화가 많은 채널을 읽고(읽기만 해요), 이 맥의 코드 레포도 찾아 칸을 채워요. 확인하고 고친 뒤 시작을 눌러요. 봇의 Claude는 "Claude 연결하기"로 브라우저에서 한 번 승인해요(다른 방법: `claude setup-token` 토큰 붙여 넣기). 커넥터가 없거나 직접 쓰고 싶으면 "직접 입력할게요"로 이름·멤버 ID·채널·레포를 적어요.
 
 **소스에서 빌드**: Xcode 16 이상(또는 Swift 6이 든 Command Line Tools)과 Node.js 20 이상이 필요해요. Node는 빌드 중 TypeScript 테스트와 검사에만 쓰고, 앱에는 들어가지 않아요. `npm ci` 후 `release/build.sh` → `dist/SlackMe-<날짜>.zip`.
-빌드는 TypeScript와 Swift의 타입 검사·테스트를 돌리고, Swift 봇(`slackme-bot`, `slackme-guard`, `slackme-save`)을 릴리스로 빌드해 디버그 정보를 뺀 채 앱에 넣고, 앱이 그 봇으로 뜨는지 확인한 다음, 앱에 개인 데이터가 섞였는지 검사한 뒤에만 zip을 만들어요. 이 체크아웃에 내 설치 데이터가 있으면 그 데이터(이름, Slack ID, 토큰 등)로 검사하고, 없으면 모양 검사(토큰·ID·이메일 형태)와 이 맥의 사용자 이름·홈 경로 검사만 해요.
+빌드는 TypeScript와 Swift의 타입 검사·테스트를 돌리고, Swift 봇(`slackme-bot`, `slackme-guard`, `slackme-save`)을 릴리스로 빌드해 디버그 정보를 뺀 채 앱에 넣고, 앱이 그 봇으로 뜨는지 확인한 다음, 앱에 개인 데이터가 섞였는지 검사한 뒤에만 zip을 만들어요. 내 설치 데이터가 있으면 그 데이터(이름, Slack ID, 토큰 등)로 검사해요. 데이터는 `SLACKME_DATA_ROOT`, 이 체크아웃, 이 맥에 설치된 앱의 데이터 폴더 순으로 찾고, 어디에도 없으면 모양 검사(토큰·ID·이메일 형태)와 이 맥의 사용자 이름·홈 경로 검사만 해요.
 `TEAM_PRESET=1`을 주면 내 설정의 레포 목록을 시작하기 화면에 미리 채워 둬요.
 
 ## 개발
@@ -129,12 +129,18 @@ SELFTEST=1 APP_OUT=/tmp/t/SlackMe.app BUNDLE_ID=app.slackme.test mac/viewer/buil
 
 `--selftest`, `--snapshot`, `--tools-e2e` 같은 테스트 모드와 `SLACKME_TEST_*` 값은 테스트 빌드(`SELFTEST=1`)에만 있어요. 배포하는 앱에 이 인자를 주면 테스트 없이 그냥 앱이 켜져요. 테스트 빌드는 자기 `BUNDLE_ID`와 `APP_OUT`으로 만들어요. 알림 감시 앱의 테스트 빌드는 `SELFTEST=1 mac/build.sh`로, 자기 `APP_OUT`과 `WATCHER_BUNDLE_ID`로 만들어요.
 
+공개 저장소로 push하기 전 검사(`release/pre-push.sh`): push할 내용(트리, 지나간 파일 버전, 경로 이름, 커밋 메시지)을 내 설치 데이터와 조직 거부 목록(데이터 폴더의 `private/org-denylist.txt`, 한 줄에 하나)으로 검사하고, 커밋 작성자가 GitHub noreply 주소인지 봐요. 하나라도 걸리거나 데이터·거부 목록이 없으면 push를 막아요. pre-push 훅으로 걸어 둬요:
+
+```
+printf '#!/bin/sh\nexec "$(git rev-parse --show-toplevel)/release/pre-push.sh" "$@"\n' > .git/hooks/pre-push && chmod +x .git/hooks/pre-push
+```
+
 - `swift/` — 봇: `slackme-bot`(봇과 명령들), `slackme-guard`(Claude Code 훅), `slackme-save`(앱의 설정·문서 저장). `swift/README.md`를 봐요.
 - `src/` — TypeScript로 쓴 원래 봇. Swift 봇이 똑같이 동작하는지 비교하는 벡터를 만들고(`scripts/export-parity.ts`), 되돌릴 때 쓰는 봇이에요. `mcpServers`와 `config/wording.json`은 읽지 않아요.
 - `mac/` — 메뉴 막대 앱(대시보드·설정·시작하기·봇 감독)과 Slack 알림 감시 앱.
 - `scripts/app-save.ts` — TypeScript 봇의 설정·문서 저장 경로(Swift 봇에서는 `slackme-save`가 같은 일을 해요).
 - `templates/` — 새 설치의 기본값.
-- `release/` — 릴리스 빌드, 개인 정보 검사.
+- `release/` — 릴리스 빌드, 개인 정보 검사, push 전 검사.
 
 개발 모드 앱은 기본으로 TypeScript 봇(`node src/poll.ts`)을 돌려요. Swift 봇으로 바꾸려면 `(cd swift && swift build -c release)` 후 `config/bot-launch.json`에 `"engine": "swift"`와 `"bin": "<체크아웃>/swift/.build/release/slackme-bot"`을 넣어요. `"engine"`을 빼면 다시 TypeScript 봇이에요.
 
