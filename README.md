@@ -17,7 +17,7 @@ Slack에서 **나 대신, 내 말투로** 답해 주는 macOS 메뉴 막대 앱�
 
 ## 모델
 
-답은 Claude Code(Claude)가 써요. codex와 agy(Antigravity)는 답에 쓰지 않아요. agy는 설치돼 있으면 PR 리뷰의 1차 검토에만 쓰고, 없으면 그 단계를 건너뛰어요. 설치된 모델 CLI의 버전과 로그인 상태는 `slackme-bot doctor --data-root <데이터 폴더>`가 확인해 `state/backends.json`에 남기고, 그 파일이 있으면 앱의 상태 페이지에 보여 줘요.
+답은 Claude Code(Claude)가 써요. codex와 agy(Antigravity)는 답에 쓰지 않아요. agy는 설치돼 있으면 PR 리뷰의 1차 검토에만 쓰고, 없으면 그 단계를 건너뛰어요. 설치된 모델 CLI의 버전과 로그인 상태는 `slackme-bot doctor --data-root <데이터 폴더>`로 확인할 수 있어요.
 
 ## 안전장치
 

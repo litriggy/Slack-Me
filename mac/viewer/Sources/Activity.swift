@@ -8,7 +8,6 @@ import SwiftUI
 /// The bot's state folder in the data root (Paths.swift); SLACKME_TEST_STATE_DIR points at a fixture.
 let stateDir = Env.test("STATE_DIR").map { URL(fileURLWithPath: $0) } ?? URL(fileURLWithPath: AppPaths.dataRoot).appendingPathComponent("state")
 let activityURL = stateDir.appendingPathComponent("activity.jsonl")
-let pidURL = stateDir.appendingPathComponent("poll.pid")
 /// The bot's config; SLACKME_TEST_CONFIG points at another (fixture channel names for snapshots).
 let configURL = Env.test("CONFIG").map { URL(fileURLWithPath: $0) } ?? URL(fileURLWithPath: AppPaths.configFile(AppPaths.dataRoot))
 /// "<config slack.workspaceUrl>/archives". Without one there are no Slack links (no workspace address is built in).
@@ -148,13 +147,6 @@ final class Store: ObservableObject {
     people = who
     // In a 1:1 DM almost every handled message comes from the other person: the most frequent asker names it.
     dmNames = dmCounts.compactMapValues { $0.max(by: { $0.value < $1.value })?.key }
-  }
-
-  static func pollerAlive() -> Bool {
-    guard let s = try? String(contentsOf: pidURL, encoding: .utf8), let pid = Int32(s.trimmingCharacters(in: .whitespacesAndNewlines)) else {
-      return false
-    }
-    return kill(pid, 0) == 0
   }
 
   static func readTail(maxBytes: Int, maxEvents: Int) -> [Event] {

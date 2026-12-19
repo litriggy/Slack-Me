@@ -92,7 +92,7 @@ struct Probe {
   var pollerAlive: Bool
   var watcherAlive: Bool
   var signalAuth: Bool
-  /// What the app's own supervisor has to say (Supervisor.swift): a failed start, a restart loop, legacy mode.
+  /// What the app's own supervisor has to say (Supervisor.swift): a failed start, a restart loop.
   var supervisor: SupervisorNote? = nil
   /// Whether the watcher got to read Slack's log since its last start (nil: unknown).
   var watcherRead: WatcherRead? = nil
@@ -257,14 +257,13 @@ struct Approval: Decodable {
   let status: String
   let intent: Intent?
   let summary: String?
+  /// The amount as the pack wrote it ("30 TOKEN").
   let amount: String?
   /// When an unanswered request lapses (ms); nil: no deadline given.
   let expiresAt: Double?
 
   /// The summary without Slack's `code` marks (it is also posted to Slack), else the raw type.
   var label: String { summary.map { $0.replacingOccurrences(of: "`", with: "") } ?? intent?.type ?? "요청" }
-  /// The amount as the pack wrote it ("30 TOKEN"); a bare number gets the build's unit (TOKEN_SYMBOL), if any.
-  var amountText: String? { amount.map { Double($0) != nil ? $0 + AppInfo.tokenSuffix : $0 } }
 }
 private struct ApprovalsFile: Decodable { let approvals: [Approval] }
 
@@ -286,8 +285,6 @@ struct Files {
   var repoFetch: [String: Double] = [:]
   var lastDigestAt: Double?
   var chatDecisionsRunAt: Double?
-  /// state/backends.json (`slackme-bot doctor`; the Swift bot only).
-  var backends: BackendsFile?
   /// state/session-memory.json (작업 기록; the Swift bot only): counts, times and the warning, never a record's text.
   var sessionMemory: SessionMemoryState?
   /// state/hub.json (지식 폴더 pass; the Swift bot only): last run, counts, skips, warnings.
@@ -307,7 +304,6 @@ struct Files {
     if let f = load("repo-fetch.json", [String: Double].self) { repoFetch = f }
     if let p = load("poll.json", PollFile.self) { lastDigestAt = p.lastDigestAt }
     if let c = load("chat-decisions.json", ChatDecisionsFile.self) { chatDecisionsRunAt = c.lastRunAt }
-    if let d = try? Data(contentsOf: stateFile("backends.json")), let b = BackendsFile.parse(d) { backends = b }
     if let d = try? Data(contentsOf: stateFile("session-memory.json")), let m = SessionMemoryState.parse(d) { sessionMemory = m }
     if let d = try? Data(contentsOf: stateFile("hub.json")), let h = HubState.parse(d) { hub = h }
     docs = DocEntry.list(stateDir: stateDir.path)  // listed afresh: a deleted one must go

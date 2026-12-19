@@ -1,7 +1,7 @@
 import Foundation
 import SlackMeKit
 
-/// Model CLI detection for `slackme-bot doctor` (plan §3) → state/backends.json, which the app shows. claude is the
+/// Model CLI detection for `slackme-bot doctor` (plan §3): printed, and kept in state/backends.json. claude is the
 /// main model; agy runs only review stage A (the legacy agyArgs call); codex is detection only in this build.
 ///
 /// Search order per CLI: config bins (backends.bins.<id>; agy also review.agyBin) → the bot's PATH → ~/.local/bin →

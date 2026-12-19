@@ -231,7 +231,7 @@ func myTurn(_ f: Files, _ c: Cadence) -> [TurnItem] {
   }
   for a in f.approvals where a.status == "pending" && a.approvalMsgTs != nil {
     // The amount once: a summary often names it already.
-    let amount = a.amountText.flatMap { a.label.contains($0) ? nil : $0 }
+    let amount = a.amount.flatMap { a.label.contains($0) ? nil : $0 }
     out.append(
       TurnItem(
         id: "a-\(a.id)", title: "승인 요청", detail: [a.label, amount].compactMap { $0 }.joined(separator: " · "),
@@ -420,9 +420,6 @@ func statusBoard(_ f: Files, _ p: Probe, _ recs: [Rec], now: Date, cal: Calendar
   // 작업 기록 (the Swift bot's session records; warnings per lead decision L1)
   if let m = f.sessionMemory { rows.append(m.row(now: now)) }
 
-  // 모델 CLI (`slackme-bot doctor`)
-  if let b = f.backends { rows.append(b.row(now: now)) }
-
   // 리뷰 사이트
   if let s = f.site {
     let when = ago(msDate(s.at), now: now)
@@ -558,13 +555,13 @@ func selftest() -> Bool {
       #"[{"id":"a","createdAt":0,"status":"pending","summary":"Grant access","amount":"30","approvalMsgTs":"1.0","channel":"C1","expiresAt":60000},{"id":"b","createdAt":0,"status":"pending","intent":{"type":"restart_worker"},"approvalMsgTs":"2.0","channel":"C1"},{"id":"c","createdAt":0,"status":"done","amount":"5 credits"},{"id":"d","createdAt":0,"status":"pending","summary":"Send 7 credits → `acct-1`","amount":"7 credits","approvalMsgTs":"3.0","channel":"C1"}]"#
         .utf8))
   check("approvals: the pack's summary (no Slack code marks) and amount, else the intent type",
-    asked?.map(\.label) == ["Grant access", "restart_worker", "요청", "Send 7 credits → acct-1"] && asked?.first?.amountText == "30" + AppInfo.tokenSuffix
-      && asked?[1].amountText == nil && asked?[2].amountText == "5 credits")
+    asked?.map(\.label) == ["Grant access", "restart_worker", "요청", "Send 7 credits → acct-1"] && asked?.first?.amount == "30"
+      && asked?[1].amount == nil && asked?[2].amount == "5 credits")
   var turnFiles = Files()
   turnFiles.approvals = asked ?? []
   let turn = myTurn(turnFiles, Cadence())
   check("내 차례: generic requests, the one with a deadline first, an amount the summary names not repeated",
-    turn.first?.detail == "Grant access · 30" + AppInfo.tokenSuffix && turn.first?.deadline == msDate(60000)
+    turn.first?.detail == "Grant access · 30" && turn.first?.deadline == msDate(60000)
       && Set(turn.dropFirst().map(\.detail)) == ["restart_worker", "Send 7 credits → acct-1"] && turn.dropFirst().allSatisfy { $0.deadline == nil })
   check("action counts by status", actionCounts(asked ?? [], Window(start: .distantPast, end: .distantFuture)).pending == 3)
   func slackLevel(okAgo: Double, streak: Int) -> Level {

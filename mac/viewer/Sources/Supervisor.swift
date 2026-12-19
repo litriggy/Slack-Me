@@ -65,23 +65,6 @@ func botEnvironment(_ base: [String: String], path: String) -> [String: String] 
   return env
 }
 
-/// An old LaunchAgent that still runs the bot or the watcher (the build's SlackMeLegacyAgents labels; none by default):
-/// its plist (it would load again at the next login), or, unless `quick`, a loaded job without one.
-func legacyAgents(quick: Bool) -> String? {
-  let dir = NSHomeDirectory() + "/Library/LaunchAgents/"
-  for l in AppInfo.legacyAgents where FileManager.default.fileExists(atPath: dir + l + ".plist") { return "\(l).plist" }
-  guard !quick else { return nil }
-  for l in AppInfo.legacyAgents {
-    // posix_spawn + a blocking waitpid: Process.waitUntilExit would spin the main run loop under us.
-    guard let pid = try? spawnInOwnGroup(["/bin/launchctl", "print", "gui/\(getuid())/\(l)"], cwd: "/", env: [:], logPath: "/dev/null", disclaim: false)
-    else { continue }
-    var st: Int32 = 0
-    waitpid(pid, &st, 0)
-    if st == 0 { return l }
-  }
-  return nil
-}
-
 /// The watcher as this install runs it (AppPaths.watcherSpec).
 struct WatcherSpec {
   let app: URL
@@ -109,12 +92,11 @@ struct SupervisedSetup {
   var ready: () -> Bool
   /// Read at every check; nil: no watcher (tests).
   var watcher: () -> WatcherSpec?
-  var legacy: (_ quick: Bool) -> String?
 }
 
 @MainActor
 final class Supervisor {
-  enum Mode: String { case idle, legacy, secondary, active }
+  enum Mode: String { case idle, secondary, active }
   private(set) var mode: Mode = .idle
   let setup: SupervisedSetup
 
@@ -142,15 +124,12 @@ final class Supervisor {
   private var timer: Timer?
   private var wakeObserver: NSObjectProtocol?
   private var lockFd: Int32 = -1
-  private var lastLegacyCheck = Date.distantPast
 
   init(_ setup: SupervisedSetup) { self.setup = setup }
 
   func start() {
     guard mode == .idle else { return }
-    if let why = setup.legacy(false) {
-      goLegacy(why)
-    } else if !takeLock() {
+    if !takeLock() {
       mode = .secondary
       supervisorNote = SupervisorNote(value: "다른 \(AppInfo.name)가 관리 중", level: .neutral)
     } else {
@@ -264,36 +243,16 @@ final class Supervisor {
     ensureWatcher()
   }
 
-  private func goLegacy(_ why: String) {
-    mode = .legacy
-    lastLegacyCheck = Date()
-    respawn?.cancel()
-    respawn = nil
-    releaseLock()
-    supervisorNote = SupervisorNote(value: "예전 LaunchAgent가 실행", level: .neutral, detail: "\(why) · 앱은 지켜보기만 함")
-    say("예전 LaunchAgent(\(why))가 있어 지켜보기만 함")
-  }
-
   /// Every 10 s and after wake. Liveness comes from the pids we hold, never from poll.pid (the bot writes that only
   /// after tsx has loaded).
   private func check() {
     switch mode {
     case .idle:
       return
-    case .legacy:
-      botMaybeExited(event: false)  // still reap what we started before
-      watcherMaybeExited(event: false)
-      guard Date().timeIntervalSince(lastLegacyCheck) >= 60 else { return }
-      lastLegacyCheck = Date()
-      if setup.legacy(false) == nil, takeLock() {
-        say("예전 LaunchAgent가 없어져 앱이 봇과 알림 감시를 맡음")
-        activate()
-      }
     case .secondary:
       if takeLock() { activate() }
     case .active:
       guard !stopping else { return }
-      if let why = setup.legacy(true) { return goLegacy(why) }
       botMaybeExited(event: false)
       if botPid == nil, respawn == nil { startBot() }
       if botPid != nil, quickExits > 0, Date().timeIntervalSince(botStartedAt) > 30 {
@@ -558,8 +517,7 @@ extension Supervisor {
         // Same test as the bot's own takeover: slackme-bot running (`run`, not a one-off command).
         isBot: { pid in isAlive(pid) && isBotProcess(exe: exePath(pid), args: processArgs(pid)) },
         ready: { FileManager.default.fileExists(atPath: configURL.path) && !setupInProgress },
-        watcher: { AppPaths.watcherSpec() },
-        legacy: legacyAgents(quick:)))
+        watcher: { AppPaths.watcherSpec() }))
   }
 }
 
@@ -568,7 +526,7 @@ extension Supervisor {
 
 /// `SlackMe --supervise-test <empty dir>`: the supervisor against a fake bot (sh with a sleeping child: the same
 /// group layout as slackme-bot with claude -p) in `dir`. Checks start, crash (group swept, restarted after the backoff),
-/// restart, a second app (lock), takeover by a restarted app, legacy mode and stop. Never touches the real bot.
+/// restart, a second app (lock), takeover by a restarted app and stop. Never touches the real bot.
 @MainActor
 func superviseTest(_ dir: String) -> Bool {
   var ok = true
@@ -586,12 +544,12 @@ func superviseTest(_ dir: String) -> Bool {
   // Writes poll.pid as the bot does, keeps a child in its group (like claude -p), then waits.
   let script = "echo $$ > '\(pidFile)'; echo \"fake bot $$ up\"; sleep 300 & wait"
   var ready = true
-  func setup(legacy: String? = nil) -> SupervisedSetup {
+  func setup() -> SupervisedSetup {
     SupervisedSetup(
       command: { (["/bin/sh", "-c", script, fakeBot], ["PATH": "/usr/bin:/bin"]) },
       cwd: dir, logPath: log, pidFile: pidFile, lockPath: dir + "/supervisor.lock",
       isBot: { pid in isAlive(pid) && processArgs(pid)?.contains(fakeBot) == true },
-      ready: { ready }, watcher: { nil }, legacy: { _ in legacy })
+      ready: { ready }, watcher: { nil })
   }
 
   // Not set up yet: nothing starts, and the wait costs no backoff; once ready, a check starts the bot.
@@ -664,12 +622,6 @@ func superviseTest(_ dir: String) -> Bool {
   let c = Supervisor(setup())
   c.start()
   check("restarted app takes the running bot over", c.mode == .active && c.botPid == p3 && isAlive(p3))
-
-  // With an old LaunchAgent installed, a fresh app only watches.
-  let d = Supervisor(setup(legacy: "example.legacy-agent.plist"))
-  d.start()
-  check("legacy: only watches", d.mode == .legacy && d.botPid == nil)
-  d.detach()
 
   // 종료: the whole group goes and nothing starts again.
   var stopped = false

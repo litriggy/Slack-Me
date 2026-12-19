@@ -1,5 +1,5 @@
 // Plan §11 (Swift only): per-session work memory. Every intervalMin, one background pass (never overlapping, also not
-// with a `slackme-bot session-memory run` in another process) reads what allowlisted Claude Code sessions appended since
+// with another bot process or a `session-memory seed`) reads what allowlisted Claude Code sessions appended since
 // the last pass, distils it with a tool-less text run (--json-schema = SessionRecord.jsonSchema) into one record per
 // session, and writes:
 //   <base>/owner-sessions/YYYY-MM/YYYY-MM-DD-<project>-<sid8>.md   one file per session

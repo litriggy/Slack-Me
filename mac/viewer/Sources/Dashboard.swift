@@ -247,8 +247,6 @@ final class DashboardModel: ObservableObject {
   /// A pack's own status lines, display-ready; empty when no pack reports any (its card is then not drawn).
   var packStatus: [Health.PackRow] { files.health?.packStatus ?? [] }
   func title(_ page: Page) -> String { page == .actions ? actionsTitle : page.rawValue }
-  /// When the live activity log started (records before it were restored from the text log).
-  var liveSince: Date? { index.recs.first { !$0.backfill }?.t }
   func row(_ id: String) -> StatusRow? { board.rows.first { $0.id == id } }
   var tzLabel: String { TimeZone.current.identifier == "Asia/Seoul" ? "KST" : (TimeZone.current.abbreviation() ?? "") }
 }
@@ -1128,7 +1126,7 @@ struct ActionsPage: View {
             Text(a.label).font(TS.bodyMedium).foregroundStyle(p.fg).lineLimit(1).truncationMode(.tail)
               .frame(maxWidth: .infinity, alignment: .leading).help(a.label)
             if amounts {
-              Text(a.amountText ?? "—").font(.system(size: 12).monospacedDigit()).foregroundStyle(p.fg).lineLimit(1)
+              Text(a.amount ?? "—").font(.system(size: 12).monospacedDigit()).foregroundStyle(p.fg).lineLimit(1)
                 .frame(width: 100, alignment: .trailing)
             }
             StatusText(text: st.0, level: st.1).frame(width: 110, alignment: .leading)

@@ -1,6 +1,6 @@
 // The bot (slackme-bot): how the app starts it and its save tool (slackme-save), which running process counts as a
-// bot, and two files the bot writes for the app (state/backends.json, state/session-memory.json). Everything here is
-// pure (every input passed in) so --selftest pins it.
+// bot, and a file the bot writes for the app (state/session-memory.json). Everything here is pure (every input passed
+// in) so --selftest pins it.
 
 import Foundation
 
@@ -85,95 +85,6 @@ enum SwiftBot {
     case .bundled: return save ? "앱 안의 slackme-save를 찾지 못했어요 · 앱을 다시 받아 주세요" : "slackme-bot (Contents/MacOS)"
     case .dev: return save ? "slackme-save를 찾지 못했어요 (config/bot-launch.json bin 옆)" : "slackme-bot (config/bot-launch.json bin)"
     }
-  }
-}
-
-// MARK: - state/backends.json (`slackme-bot doctor`, agent A)
-
-/// One model CLI as `slackme-bot doctor` found it. v1 (agent A): {"v":1,"checkedAt":"<ISO>","claude":{…},"codex":{…},
-/// "agy":{…}}, each flat: state "ok" | "missing" | "not_runnable", path, source, version (first line of --version),
-/// problem (why it does not run), login "logged_in" | "logged_out" | "unknown", loginMethod, use, roles, sandboxAuth.
-/// Read leniently: keys may be added, and other spellings (a "backends" list or object, runnable, loggedIn, error) read too.
-struct BackendInfo: Equatable {
-  var id: String
-  /// "ok" | "missing" | "not_runnable".
-  var state: String
-  var path: String?
-  var version: String?
-  var problem: String?
-  /// nil: unknown.
-  var loggedIn: Bool?
-  var loginMethod: String?
-
-  /// "2.1.346 · 로그인됨", "실행 안 됨", "없음".
-  var summary: String {
-    switch state {
-    case "missing": return "없음"
-    case "not_runnable": return "실행 안 됨"
-    default:
-      var parts = [version.flatMap { $0.split(separator: " ").first.map(String.init) } ?? "버전 모름"]
-      if loggedIn == true { parts.append("로그인됨") } else if loggedIn == false { parts.append("로그인 안 됨") }
-      return parts.joined(separator: " · ")
-    }
-  }
-}
-
-struct BackendsFile: Equatable {
-  var backends: [BackendInfo]
-  var checkedAt: Double?
-
-  static func parse(_ data: Data) -> BackendsFile? {
-    guard let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return nil }
-    func one(_ id: String, _ v: Any) -> BackendInfo? {
-      guard let o = v as? [String: Any] else { return nil }
-      let path = (o["path"] as? String) ?? (o["bin"] as? String)
-      let version = o["version"] as? String
-      let state: String
-      switch (o["state"] as? String) ?? (o["status"] as? String) {
-      case "ok", "found", "runnable": state = "ok"
-      case "missing", "not-found", "notFound", "absent", "none": state = "missing"
-      case "not_runnable", "not-runnable", "notRunnable", "unrunnable": state = "not_runnable"
-      default:
-        if let r = o["runnable"] as? Bool { state = r ? "ok" : "not_runnable" } else { state = path == nil && version == nil ? "missing" : "ok" }
-      }
-      var b = BackendInfo(id: (o["id"] as? String) ?? id, state: state, path: path, version: version)
-      b.problem = (o["problem"] as? String) ?? (o["error"] as? String)
-      b.loginMethod = o["loginMethod"] as? String
-      switch o["login"] ?? o["loggedIn"] ?? o["auth"] {
-      case let l as Bool: b.loggedIn = l
-      case let l as String:
-        b.loggedIn = ["logged_in", "logged-in", "loggedIn", "ok", "yes", "true"].contains(l) ? true : ["logged_out", "logged-out", "no", "none", "false"].contains(l) ? false : nil
-      case let l as [String: Any]:
-        b.loggedIn = (l["loggedIn"] as? Bool) ?? (l["ok"] as? Bool)
-        b.loginMethod = b.loginMethod ?? (l["method"] as? String) ?? (l["kind"] as? String)
-      default: break
-      }
-      return b
-    }
-    let known = ["claude", "codex", "agy"]
-    var list: [BackendInfo] = []
-    if let a = obj["backends"] as? [Any] {
-      list = a.compactMap { one(($0 as? [String: Any])?["id"] as? String ?? "?", $0) }
-    } else {
-      let d = (obj["backends"] as? [String: Any]) ?? obj
-      list = known.compactMap { k in d[k].flatMap { one(k, $0) } }
-        + d.keys.filter { !known.contains($0) && $0 != "backends" && d[$0] is [String: Any] }.sorted().compactMap { one($0, d[$0]!) }
-    }
-    guard !list.isEmpty else { return nil }
-    let at = obj["checkedAt"] ?? obj["at"] ?? obj["updatedAt"]
-    let ms = (at as? Double) ?? (at as? String).flatMap { Event.parseDate($0) }.map { $0.timeIntervalSince1970 * 1000 }
-    return BackendsFile(backends: list, checkedAt: ms)
-  }
-
-  /// The 상태 page's row: Claude (the main model, plan §10.11) decides the level; the others are information.
-  func row(now: Date) -> StatusRow {
-    let claude = backends.first { $0.id == "claude" }
-    let others = backends.filter { $0.id != "claude" }.map { "\($0.id) \($0.summary)" }
-    let checked = checkedAt.map { "확인 \(ago(msDate($0), now: now))" }
-    let detail = ([claude?.state == "ok" ? nil : claude?.problem] + others + [checked]).compactMap { $0 }.joined(separator: " · ")
-    guard let claude else { return StatusRow(id: "backends", label: "모델 CLI", value: "claude 기록 없음", level: .warn, detail: detail) }
-    let level: Level = claude.state != "ok" ? .bad : claude.loggedIn == false ? .warn : .ok
-    return StatusRow(id: "backends", label: "모델 CLI", value: "claude \(claude.summary)", level: level, detail: detail)
   }
 }
 
@@ -390,19 +301,6 @@ func swiftBotSelftest(_ check: (String, Bool) -> Void) {
   }
   check("activity: an action only recorded under shadow is 기록만, not a failure; a real failure stays red",
     action("shadow").map { $0.badge == "기록만" && $0.tone == .faint && $0.word == nil } == true && action("failed")?.tone == .bad)
-
-  // backends.json exactly as agent A's doctor writes it (v1).
-  let doctor = BackendsFile.parse(
-    Data(#"{"v":1,"checkedAt":"2023-11-14T22:13:20.000Z","claude":{"state":"ok","path":"/x/claude","source":"~/.local/bin","version":"2.1.346 (Claude Code)","problem":null,"login":"logged_in","loginMethod":"oauth","use":"main","roles":["answer"],"sandboxAuth":"oauthToken"},"codex":{"state":"not_runnable","path":"/x/codex","source":"PATH","version":null,"problem":"node 없음","login":"unknown","loginMethod":null,"use":"detect-only","roles":[]},"agy":{"state":"missing","path":null,"source":null,"version":null,"problem":null,"login":"unknown","loginMethod":null,"use":"review-a","roles":["reviewA"]}}"#.utf8))
-  let row = doctor?.row(now: Date(timeIntervalSince1970: 1_700_000_060))
-  check("backends.json v1: claude decides the row; the others are listed", row?.value == "claude 2.1.346 · 로그인됨" && row?.level == .ok && row?.detail == "codex 실행 안 됨 · agy 없음 · 확인 1분 전")
-  let broken = BackendsFile.parse(Data(#"{"v":1,"claude":{"state":"not_runnable","path":"/x/claude","version":null,"problem":"실행 권한 없음","login":"unknown"}}"#.utf8))
-  check("backends.json v1: claude not runnable is bad, with its reason", broken?.row(now: Date()).level == .bad && broken?.row(now: Date()).detail == "실행 권한 없음")
-  let loggedOut = BackendsFile.parse(Data(#"{"v":1,"claude":{"state":"ok","path":"/x/claude","version":"2.1.346","login":"logged_out"}}"#.utf8))
-  check("backends.json v1: logged out warns", loggedOut?.row(now: Date()).level == .warn && loggedOut?.row(now: Date()).value == "claude 2.1.346 · 로그인 안 됨")
-  check("backends.json: other spellings still read; no backend is no file",
-    BackendsFile.parse(Data(#"{"backends":[{"id":"claude","runnable":false}]}"#.utf8))?.row(now: Date()).level == .bad && BackendsFile.parse(Data("[]".utf8)) == nil
-      && BackendsFile.parse(Data(#"{"v":1}"#.utf8)) == nil)
 
   let mem = SessionMemoryState.parse(Data(#"{"v":1,"lastRunAt":1700000000000,"sessions":{"a":{"record":{"title":"never read"}},"b":{}},"warning":{"kind":"egress","count":3,"at":1700000000000}}"#.utf8))
   let memRow = mem?.row(now: Date(timeIntervalSince1970: 1_700_003_600))

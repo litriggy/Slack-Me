@@ -104,8 +104,8 @@ struct DocFile: Identifiable, Equatable {
 
   /// Pure (--selftest pins it). slackme-save finds a profile file by its NAME in ownerProfileFiles, so each name is listed
   /// once; owner-preferences.md is always 내 선호, and the first other one is the style-and-decisions source.
-  /// `sessionsAudience` "owner": the session records stay in the state folder (app-only), else knowledge/ (plan §11.F).
-  /// WIRE(wave2): the owner-only path is agent D's (state/session-memory/owner-sessions.md assumed here).
+  /// `sessionsAudience` "owner": the session records stay in the state folder (state/session-memory, app-only), else
+  /// knowledge/ — as the bot's SessionMemory.base puts them.
   static func list(data: String, profileFiles: [String]?, home: String, config: String, sessionsAudience: String? = nil) -> [DocFile] {
     func expand(_ p: String) -> String { p == "~" ? home : p.hasPrefix("~/") ? home + p.dropFirst() : p }
     func name(_ p: String) -> String { (p as NSString).lastPathComponent }

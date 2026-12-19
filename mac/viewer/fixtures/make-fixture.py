@@ -182,18 +182,10 @@ open(os.path.join(HERE, "site-state.json"), "w").write(json.dumps(
 open(os.path.join(HERE, "repo-fetch.json"), "w").write(json.dumps({"web-app": ms(NOW - timedelta(minutes=12)), "api-server": ms(NOW - timedelta(minutes=12))}))
 open(os.path.join(HERE, "chat-decisions.json"), "w").write(json.dumps({"lastRunAt": ms(NOW - timedelta(minutes=8))}))
 open(os.path.join(HERE, "poll.json"), "w").write(json.dumps({"lastDigestAt": ms(NOW - timedelta(minutes=20))}))
-# The Swift bot's own files: its session records (counts, times and a warning only) and `slackme-bot doctor`.
+# The Swift bot's own file: its session records (counts, times and a warning only).
 open(os.path.join(HERE, "session-memory.json"), "w").write(json.dumps({
     "v": 1, "lastRunAt": ms(NOW - timedelta(minutes=14)), "sessions": {"FAKE-SESSION-1": {}, "FAKE-SESSION-2": {}, "FAKE-SESSION-3": {}},
     "warning": {"kind": "egress", "count": 1, "at": ms(NOW - timedelta(hours=3))}}))
-open(os.path.join(HERE, "backends.json"), "w").write(json.dumps({"v": 1, "checkedAt": iso(NOW - timedelta(hours=2)),
-    "claude": {"state": "ok", "path": "/opt/fake/bin/claude", "source": "PATH", "version": "2.1.346 (Claude Code)", "problem": None,
-               "login": "logged_in", "loginMethod": "oauth", "use": "main", "roles": ["answer", "router", "scope", "text", "reviewB", "reviewVerify"],
-               "sandboxAuth": "oauthToken"},
-    "codex": {"state": "ok", "path": "/opt/fake/bin/codex", "source": "PATH", "version": "0.120.0", "problem": None, "login": "unknown",
-              "loginMethod": None, "use": "detect-only", "roles": []},
-    "agy": {"state": "missing", "path": None, "source": None, "version": None, "problem": None, "login": "unknown", "loginMethod": None,
-            "use": "review-a", "roles": ["reviewA"]}}, indent=2))
 open(os.path.join(HERE, "config.json"), "w").write(json.dumps({"trigger": {"channelNames": {
     CH["eng"]: "#eng", CH["ops"]: "#ops", CH["general"]: "#general", CH["alerts"]: "#alerts"}}}, ensure_ascii=False))
 print(f"fixture: {HERE} ({len(events)} activity lines)")

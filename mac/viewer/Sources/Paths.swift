@@ -29,12 +29,6 @@ enum AppInfo {
   /// SlackMeConfigName / SlackMeLogName: the bot's config (config/<name>) and output log (state/<name>) in the data root.
   static let configName = info["SlackMeConfigName"] as? String ?? "slackme.json"
   static let logName = info["SlackMeLogName"] as? String ?? "slackme.log"
-  /// SlackMeTokenSymbol: the unit a pack's amounts are shown in (none by default).
-  static let tokenSymbol = info["SlackMeTokenSymbol"] as? String ?? ""
-  /// " <symbol>" after an amount, or nothing.
-  static var tokenSuffix: String { tokenSymbol.isEmpty ? "" : " " + tokenSymbol }
-  /// SlackMeLegacyAgents: launchd labels that ran the bot before this app did; while one is installed the app only watches.
-  static let legacyAgents = info["SlackMeLegacyAgents"] as? [String] ?? []
 }
 
 /// How one of the bot's programs runs (slackme-bot, slackme-save).
