@@ -1081,7 +1081,7 @@ struct ActionsPage: View {
     let items = m.files.approvals.filter { a in msDate(a.createdAt).map(w.contains) ?? false || a.status == "pending" }.sorted { $0.createdAt > $1.createdAt }
     // The 수량 column only when some request carries an amount.
     let amounts = items.contains { $0.amount != nil }
-    // The pack's own status, as it words it (e.g. how much of a daily limit is used); no card when it reports none.
+    // The pack's own status lines, as it words them; no card when it reports none.
     if !m.packStatus.isEmpty {
       Card {
         VStack(alignment: .leading, spacing: 0) {

@@ -26,11 +26,6 @@ extension JSONParseError: JSErrorConvertible {
   public var jsMessage: String { message }
 }
 
-extension JSBigIntError: JSErrorConvertible {
-  public var jsName: String { "SyntaxError" }
-  public var jsMessage: String { message }
-}
-
 /// `(e as Error).message` for any Swift error.
 public func jsMessage(_ e: any Error) -> String {
   if let j = e as? JSErrorConvertible { return j.jsMessage }

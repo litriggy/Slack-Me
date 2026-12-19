@@ -422,13 +422,13 @@ private final class InterruptingPack: Pack, Sendable {
   func describeAction(_ a: ActionRecord) async throws -> String? { try await base.describeAction(a) }
   func actionAmount(_ a: ActionRecord) async throws -> String? { try await base.actionAmount(a) }
   func actionKey(_ a: JSONValue) async throws -> String? { try await base.actionKey(a) }
-  func policy(_ a: ActionRecord, spentToday: String) async throws -> [String] { [] }
+  func policy(_ a: ActionRecord) async throws -> [String] { [] }
   func notReady(_ a: ActionRecord) async throws -> String? { nil }
   func preflight(_ a: ActionRecord) async throws -> String { "ok" }
   func autoExecute(_ a: ActionRecord) async throws -> Bool { false }
   func approvalRequest(_ r: ApprovalRequestInput) async throws -> String { "approve #\(r.id)" }
   func alreadyDone(id: String, result: String?) async throws -> String { "already" }
-  func execute(_ a: ActionRecord, id: String, dryRun: Bool, spentToday: String) async throws -> ActionRun {
+  func execute(_ a: ActionRecord, id: String, dryRun: Bool) async throws -> ActionRun {
     throw PackExecuteInterrupted(reason: "host exited")
   }
 }

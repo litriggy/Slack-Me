@@ -78,8 +78,6 @@ struct PacksTests {
     #expect(JSRegex(#"^pinged 5 \(#\w+\)$"#).test(own.text), "\(own.text)")
     let again = await propose(core, OWNER, 5, "4.1")
     #expect(JSRegex(#"^already #\w+ r5$"#).test(again.text), "same thread, same action: not run again — \(again.text)")
-    let today = jsUTCDay(jsDateNow())
-    #expect((try JSBigInt(parsing: try core.approvals.spentToday(today))) >= JSBigInt(5), "the pack's spend is counted")
   }
 
   // TS: packs: policy problems and an unready pack are said, nothing runs

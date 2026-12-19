@@ -1,7 +1,6 @@
 // Actions and the pack (plan §6). A pack is an install's extension (its own <action> types, prompt wording, config
 // blocks, dashboard lines). In Swift it is native and data-driven: SlackMePack's LocalPack, from the config's
-// mcpServers and config/wording.json (private/mcp-skills/DESIGN.md); the core only sees these protocols. bigints cross
-// as decimal strings.
+// mcpServers and config/wording.json (private/mcp-skills/DESIGN.md); the core only sees these protocols.
 
 /// An action a pack parsed from an answer (approvals.ts ActionRecord): a JSON object whose string `type` names it.
 public struct ActionRecord: Sendable, Equatable {
@@ -46,15 +45,12 @@ public struct ActionRun: Sendable, Equatable {
   public var result: String
   /// The message to post.
   public var text: String
-  /// Added to today's total (decimal BigInt string, the pack's own unit).
-  public var spent: String?
   /// An activity-log line (none for a dry run).
   public var activity: Activity?
-  public init(status: Status, result: String, text: String, spent: String? = nil, activity: Activity? = nil) {
+  public init(status: Status, result: String, text: String, activity: Activity? = nil) {
     self.status = status
     self.result = result
     self.text = text
-    self.spent = spent
     self.activity = activity
   }
 }
@@ -102,8 +98,8 @@ public protocol ActionProvider: Sendable {
   func actionAmount(_ a: ActionRecord) async throws -> String?
   /// Equal actions give equal keys; nil: no actionKey (core falls back to stableKey).
   func actionKey(_ a: JSONValue) async throws -> String?
-  /// Problems that stop the action (empty = ok). spentToday: decimal string.
-  func policy(_ a: ActionRecord, spentToday: String) async throws -> [String]
+  /// Problems that stop the action (empty = ok).
+  func policy(_ a: ActionRecord) async throws -> [String]
   /// Why this install cannot run it at all; nil = ready.
   func notReady(_ a: ActionRecord) async throws -> String?
   /// A dry check for the approval request: one line, never sends anything.
@@ -117,7 +113,7 @@ public protocol ActionProvider: Sendable {
   /// The same action already ran (result: what execute kept) or is running in this thread.
   func alreadyDone(id: String, result: String?) async throws -> String
   /// Re-checks and runs it (dryRun: check only). Throws with the reason to post when it cannot. Never retried.
-  func execute(_ a: ActionRecord, id: String, dryRun: Bool, spentToday: String) async throws -> ActionRun
+  func execute(_ a: ActionRecord, id: String, dryRun: Bool) async throws -> ActionRun
 }
 
 extension ActionProvider {
@@ -265,13 +261,13 @@ public struct NoPack: Pack {
   public func actionAmount(_ a: ActionRecord) async throws -> String? { nil }
   public func actionKey(_ a: JSONValue) async throws -> String? { nil }
   private func none(_ a: ActionRecord) -> BotError { BotError("이 설치에는 \(a.type) 실행기가 없어요") }
-  public func policy(_ a: ActionRecord, spentToday: String) async throws -> [String] { throw none(a) }
+  public func policy(_ a: ActionRecord) async throws -> [String] { throw none(a) }
   public func notReady(_ a: ActionRecord) async throws -> String? { throw none(a) }
   public func preflight(_ a: ActionRecord) async throws -> String { throw none(a) }
   public func autoExecute(_ a: ActionRecord) async throws -> Bool { throw none(a) }
   public func approvalRequest(_ r: ApprovalRequestInput) async throws -> String { throw none(r.action) }
   public func alreadyDone(id: String, result: String?) async throws -> String { throw BotError("이 설치에는 실행기가 없어요") }
-  public func execute(_ a: ActionRecord, id: String, dryRun: Bool, spentToday: String) async throws -> ActionRun { throw none(a) }
+  public func execute(_ a: ActionRecord, id: String, dryRun: Bool) async throws -> ActionRun { throw none(a) }
 }
 
 /// The core's side of packs.ts: which provider handles a type, and the fallbacks TS applies.

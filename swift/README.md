@@ -18,7 +18,7 @@ Products: `slackme-bot` (the bot and its subcommands), `slackme-guard` (Claude C
 
 | Target | What |
 |---|---|
-| JSCompat | exact JavaScript behaviour: ordered JSON values, `JSON.parse` with V8's messages, `JSON.stringify`, number formatting, UTF-16 string helpers, JS regex semantics on ICU, dates, `node:path`, dotenv, BigInt strings, sha256 |
+| JSCompat | exact JavaScript behaviour: ordered JSON values, `JSON.parse` with V8's messages, `JSON.stringify`, number formatting, UTF-16 string helpers, JS regex semantics on ICU, dates, `node:path`, dotenv, sha256 |
 | SlackMeKit | paths, config (zod-identical validation), env, state files, logging, processes, persona and prompts, fixed texts, egress checks, records, the shared contracts |
 | SlackMeGuards, SlackMeLLM, SlackMeSlack, SlackMeKnowledge, SlackMeReview, SlackMeCore | guards, model backends, Slack transports, knowledge, PR reviews, the poll loop |
 | SlackMePack | the install's extension, native: `LocalPack` from the config's `mcpServers`, its `rex` hosts and `<data-root>/config/wording.json` (prompt wording, read-only MCP tools for answers, `mcp_call` actions run after ✅), its stdio MCP client, the built-in Rex MCP server (`slackme-bot mcp rex`), tool packages (`slackme-bot tool`; the manifest itself is SlackMeKit's `ToolManifest`); nothing configured → no pack |

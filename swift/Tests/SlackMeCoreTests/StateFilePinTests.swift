@@ -26,7 +26,7 @@ struct StateFilePinTests {
     #expect(produced == (try? FS.readText(file)), "\(name) is not what the bot writes (SLACKME_WRITE_FIXTURES=1 to rewrite)")
   }
 
-  @Test("approvals.json as the core writes it: pending+bound, done+spent, failed (+ a late reply), executing — with `key`")
+  @Test("approvals.json as the core writes it: pending+bound, done, failed, executing — with `key`")
   func approvals() async throws {
     let root = try TempDataRoot(copyFixture: false)
     defer { root.remove() }
@@ -44,12 +44,10 @@ struct StateFilePinTests {
     let done = try await ap.create(draft(2, thread: "1700000001.000100", requester: "UFAKE00001"))
     _ = try ap.claimForExecution(done.id)
     try ap.finish(done.id, status: .done, result: "r2")
-    try ap.addSpent(Approvals.utcDay(Self.T), "2000000000000000000")
     clock.advance(1000)
     let failed = try await ap.create(draft(3, thread: "1700000002.000100", requester: "UFAKE00001"))
     _ = try ap.claimForExecution(failed.id)
     try ap.finish(failed.id, status: .failed, result: "unlucky number")
-    try ap.noteLate(failed.id, ok: true, spent: "3", text: "pinged 3 after all", at: Self.T + 9000)  // review M3
     clock.advance(1000)
     let running = try await ap.create(draft(4, thread: "1700000003.000100", requester: "UFAKE00001"))
     _ = try ap.claimForExecution(running.id)

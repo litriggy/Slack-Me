@@ -15,7 +15,7 @@ let package = Package(
     .executable(name: "slackme-save", targets: ["slackme-save"]),
   ],
   targets: [
-    // Exact JavaScript behaviour (JSON, strings, regex, numbers, dates, dotenv, bigint, sha256).
+    // Exact JavaScript behaviour (JSON, strings, regex, numbers, dates, dotenv, sha256).
     .target(name: "JSCompat"),
     // Paths, config, state files, logging, processes, persona/prompts, fixed texts, egress, records, contracts.
     .target(name: "SlackMeKit", dependencies: ["JSCompat"]),

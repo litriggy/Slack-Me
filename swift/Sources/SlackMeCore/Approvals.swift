@@ -54,7 +54,7 @@ public struct Approvals: Sendable {
     key: @escaping @Sendable (JSONValue) async throws -> String = { stableKey($0) },
     newId: @escaping @Sendable () -> String = { String(UUID().uuidString.lowercased().prefix(8)) }
   ) {
-    store = JsonStore(name, dir: dir) { ["approvals": [], "spent": [:]] }
+    store = JsonStore(name, dir: dir) { ["approvals": []] }
     self.ttlMs = ttlMs
     self.clock = clock
     self.key = key
@@ -128,10 +128,6 @@ public struct Approvals: Sendable {
     records(store.read()).first { $0["id"] == .string(id) }.map(Approval.init(json:))
   }
 
-  public func byApprovalMsg(channel: String, ts: String) -> Approval? {
-    records(store.read()).first { $0["channel"] == .string(channel) && $0["approvalMsgTs"] == .string(ts) }.map(Approval.init(json:))
-  }
-
   /// Atomically moves pending → executing. Only the caller that won the claim gets the record, so a duplicated
   /// reaction can never run twice. Past the deadline it is marked expired and refused. nil: not pending.
   public func claimForExecution(_ id: String, now: Int? = nil) throws -> ApprovalClaim? {
@@ -203,35 +199,4 @@ public struct Approvals: Sendable {
     }.map(Approval.init(json:))
   }
 
-  /// Wave 2 (review M3): a timed-out execute's reply that came after all. The record keeps its status (finished as
-  /// interrupted) and gets `late` = {at, ok, spent?, text}: what the pack said (a field TS ignores).
-  public func noteLate(_ id: String, ok: Bool, spent: String?, text: String, at: Int) throws {
-    try mutate(id) { a in
-      var late: JSObject = ["at": .number(Double(at)), "ok": .bool(ok)]
-      if let spent { late["spent"] = .string(spent) }
-      late["text"] = .string(jsSlice(text, 0, 500))
-      a["late"] = .object(late)
-    }
-  }
-
-  /// spentToday(day) as a decimal string (TS: a bigint).
-  public func spentToday(_ day: String) throws -> String {
-    let v = store.read()["spent"]?[day]
-    return try JSBigInt(parsing: v.map { jsToString($0) } ?? "0").description
-  }
-
-  /// addSpent: `spent[day] += amount` (decimal strings, the pack's smallest unit).
-  public func addSpent(_ day: String, _ amount: String) throws {
-    try store.update { d in
-      var o = d.objectValue ?? JSObject()
-      var spent = o["spent"]?.objectValue ?? JSObject()
-      let cur = spent[day].map { jsToString($0) } ?? "0"
-      spent[day] = .string(try jsBigIntAdd(cur, amount))
-      o["spent"] = .object(spent)
-      d = .object(o)
-    }
-  }
-
-  /// utcDay: the day a daily cap counts in (UTC).
-  public static func utcDay(_ ms: Int) -> String { jsUTCDay(ms) }
 }

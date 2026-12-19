@@ -238,7 +238,7 @@ public final class FakePack: Pack, Sendable {
   public func describeAction(_ a: ActionRecord) async throws -> String? { "ping \(ns(a))" }
   public func actionAmount(_ a: ActionRecord) async throws -> String? { "\(ns(a)) FAKE" }
   public func actionKey(_ a: JSONValue) async throws -> String? { "ping:\(jsToString(a["n"]))" }
-  public func policy(_ a: ActionRecord, spentToday: String) async throws -> [String] { n(a) > 100 ? ["too many pings"] : [] }
+  public func policy(_ a: ActionRecord) async throws -> [String] { n(a) > 100 ? ["too many pings"] : [] }
   public func notReady(_ a: ActionRecord) async throws -> String? { state.withLock { $0.ready } ? nil : "fake pack is not set up here" }
   public func preflight(_ a: ActionRecord) async throws -> String { "preflight ok for \(ns(a))" }
   public func autoExecute(_ a: ActionRecord) async throws -> Bool { state.withLock { $0.autoExecute } }
@@ -247,14 +247,14 @@ public final class FakePack: Pack, Sendable {
     "please approve #\(r.id) (\(r.preflight)) from <@\(r.requester)>\(r.dryRun ? " [dry]" : "")"
   }
   public func alreadyDone(id: String, result: String?) async throws -> String { "already #\(id) \(result ?? "running")" }
-  public func execute(_ a: ActionRecord, id: String, dryRun: Bool, spentToday: String) async throws -> ActionRun {
+  public func execute(_ a: ActionRecord, id: String, dryRun: Bool) async throws -> ActionRun {
     let cut = state.withLock { s -> PackExecuteInterrupted? in
       s.calls.append("execute \(ns(a)) \(id) \(principalName)")
       return s.interrupt.map { PackExecuteInterrupted(reason: $0, text: s.interruptText, url: s.interruptUrl) }
     }
     if let cut { throw cut }
     return ActionRun(
-      status: .done, result: "r\(ns(a))", text: "pinged \(ns(a)) (#\(id))", spent: ns(a),
+      status: .done, result: "r\(ns(a))", text: "pinged \(ns(a)) (#\(id))",
       activity: .init(status: "success", url: "https://example.invalid/r"))
   }
 }

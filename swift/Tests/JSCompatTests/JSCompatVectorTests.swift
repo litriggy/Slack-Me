@@ -156,11 +156,6 @@ struct JSCompatVectorTests {
       }, "path")
   }
 
-  @Test("BigInt(a) + BigInt(b) as decimal strings, and BigInt's SyntaxError")
-  func bigint() throws {
-    expectNoMismatch(Vectors.check(try Vectors.load("bigint")) { v in .string(try jsBigIntAdd(str(v, "a"), str(v, "b"))) }, "bigint")
-  }
-
   @Test("sha256 hex of UTF-8 (review-guard sha) and of the JS-trimmed text (outbox digest)")
   func hashes() throws {
     expectNoMismatch(

@@ -272,7 +272,15 @@ struct SeamTests {
     let rows = try JSONParser.parse(try FS.readText(root.paths.state("health.json")))["packStatus"]?.arrayValue ?? []
     #expect(rows.last == ["label": "결과 모름", "value": "#ok1 ping 7 — 실행됐는지 확인해 주세요", "warn": true], "a warn row under the pack")
     // A late note on the record (an older install's pack host left these; the store still reads them) settles it.
-    try loop.core.approvals.noteLate("ok1", ok: true, spent: "7", text: "pinged 7", at: clock.nowMs())
+    _ = try JsonStore("approvals.json", dir: root.paths.stateDir) { ["approvals": []] }.update { d in
+      guard case var .object(o) = d, var list = o["approvals"]?.arrayValue, let i = list.firstIndex(where: { $0["id"] == "ok1" }),
+        case var .object(r) = list[i]
+      else { return }
+      r["late"] = ["at": .number(Double(clock.nowMs())), "ok": true, "spent": "7", "text": "pinged 7"]
+      list[i] = .object(r)
+      o["approvals"] = .array(list)
+      d = .object(o)
+    }
     #expect(loop.unknownExecuteLines().isEmpty, "settled by its late note")
     clock.advance(1)
     let other = try TempDataRoot()

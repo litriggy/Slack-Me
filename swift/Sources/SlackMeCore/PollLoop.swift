@@ -432,7 +432,7 @@ public final class PollLoop {
   }
 
   /// Review M3: approvals whose execute was cut off and never answered, named on the dashboard for a day: the pack may
-  /// have acted, and what it spent is not counted.
+  /// have acted.
   func unknownExecuteLines() -> [StatusLine] {
     core.approvals.unknownOutcomes(since: clock.nowMs() - 86_400_000).map { a in
       StatusLine(label: "결과 모름", value: "#\(a.id) \(jsSlice(a.summary ?? "", 0, 60)) — 실행됐는지 확인해 주세요", warn: true)
@@ -825,8 +825,8 @@ public final class PollLoop {
         x["cursor"] = .object(cur)
       }
     }
-    // In the lane too: an approved action never runs while an answer is being made (the answer can start one, and
-    // both read the day's spend before adding to it).
+    // In the lane too: an approved action never runs while an answer is being made (an answer can propose or start
+    // an action, and both change approvals.json).
     try await inLane {
       health.phase(.approvals)
       await checkApprovals()

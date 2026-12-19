@@ -369,7 +369,7 @@ public struct LocalPack: Pack {
 
   /// Nothing of its own, except a rex_run the config does not allow (an unknown host or one without run, no command,
   /// a line too long for the approval request): refused before anyone is asked.
-  public func policy(_ a: ActionRecord, spentToday: String) async throws -> [String] {
+  public func policy(_ a: ActionRecord) async throws -> [String] {
     guard let rex, let t = target(a), rex.isRun(t.server, t.tool) else { return [] }
     var args = t.args
     args["requestId"] = nil
@@ -467,7 +467,7 @@ public struct LocalPack: Pack {
   }
 
   /// tools/call once, with the approval id as `requestId` when the tool takes one. Dry run: the preflight only.
-  public func execute(_ a: ActionRecord, id: String, dryRun: Bool, spentToday: String) async throws -> ActionRun {
+  public func execute(_ a: ActionRecord, id: String, dryRun: Bool) async throws -> ActionRun {
     guard let t = target(a) else { throw BotError("이 설치에는 그 도구가 없어요 (\(jsToString(a["server"])).\(jsToString(a["tool"])))") }
     if dryRun {
       let pre = try await preflight(a)

@@ -70,10 +70,10 @@ struct CoreVectorTests {
     #expect(vectors.contains { $0.output["error"] != nil }, "the null-body vector is still there")
   }
 
-  @Test("core-approvals: utcDay and approvals.json after a fixed sequence (key order, spent strings)")
+  @Test("core-approvals: the UTC day of a time, and approvals.json after a fixed sequence (key order)")
   func approvals() async throws {
     let vectors = try Vectors.load("core-approvals")
-    let bad = Vectors.check(vectors, fn: "utcDay") { v in .string(Approvals.utcDay(Int(v["ms"]?.numberValue ?? 0))) }
+    let bad = Vectors.check(vectors, fn: "utcDay") { v in .string(jsUTCDay(Int(v["ms"]?.numberValue ?? 0))) }
     #expect(bad.isEmpty, "\(bad.map(\.description).joined(separator: "\n"))")
 
     let seq = try #require(vectors.first { $0.fn == "sequence" })
@@ -96,7 +96,6 @@ struct CoreVectorTests {
     ops["bindA"] = .bool(try ap.bindMessage(a.id, approvalMsgTs: "1700000000.000300"))
     ops["bindAAgain"] = .bool(try ap.bindMessage(a.id, approvalMsgTs: "1700000000.000400"))
     ops["pending"] = .strings(ap.pending().map(\.id))
-    ops["byMsg"] = .optional(ap.byApprovalMsg(channel: "C0FAKECHAN1", ts: "1700000000.000300")?.id)
     let claimed = try ap.claimForExecution(a.id)
     if case let .claimed(r)? = claimed { ops["claimA"] = .string(r.status.rawValue) } else { ops["claimA"] = claimed == .expired ? "expired" : .null }
     ops["claimAAgain"] = try ap.claimForExecution(a.id) == nil ? .null : "claimed"
@@ -110,11 +109,6 @@ struct CoreVectorTests {
     let c = try await ap.create(draft(["type": "fake_ping", "n": 3], "ping 3", "3 FAKE", approvalMsgTs: "1700000000.000500"))
     ops["rejectC"] = .bool(try ap.reject(c.id))
     ops["rejectCAgain"] = .bool(try ap.reject(c.id))
-    try ap.addSpent("2026-01-15", "5")
-    try ap.addSpent("2026-01-15", "7")
-    try ap.addSpent("2026-01-16", "123456789012345678901234567890")
-    ops["spent15"] = .string(try ap.spentToday("2026-01-15"))
-    ops["spent17"] = .string(try ap.spentToday("2026-01-17"))
     try ap.finish("nope0000", status: .failed, result: "x")
 
     let tags = [(a.id, "<a>"), (b.id, "<b>"), (c.id, "<c>")]

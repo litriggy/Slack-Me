@@ -263,7 +263,6 @@ public final class Core {
   /// No visible marker: the loop records every post (posted.jsonl) as the loop guard. Redacted, no secret list.
   public func out(_ text: String) -> String { Egress.redact(format == .markdown ? CoreText.toMarkdown(text) : text) }
 
-  private func utcDay() -> String { Approvals.utcDay(clock.nowMs()) }
 
   // MARK: respond
 
@@ -371,7 +370,7 @@ public final class Core {
         log.write("approve", "#\(same.id)와 같은 요청이라 다시 보내지 않음: \(try await PackActions.describe(intent, pack: pack))")
         return OutPost(text: out(try await pack.alreadyDone(id: same.id, result: same.status == .done ? same.result : nil)))
       }
-      let problems = try await pack.policy(intent, spentToday: try approvals.spentToday(utcDay()))
+      let problems = try await pack.policy(intent)
       if !problems.isEmpty { return OutPost(text: out(ApprovalText.policyBlocked(problems))) }
       if let notReady = try await pack.notReady(intent) { return OutPost(text: out(notReady)) }
       let pre = try await pack.preflight(intent)
@@ -437,7 +436,7 @@ public final class Core {
     return OutPost(text: out(ApprovalText.shadowSkipped(a.id)))
   }
 
-  /// execute: the single execution claim, the pack's run, spend, the record and the activity line. Never retried: a
+  /// execute: the single execution claim, the pack's run, the record and the activity line. Never retried: a
   /// run cut off mid-way (PackExecuteInterrupted) is finished as failed with ApprovalText.interrupted. Shadow: no claim,
   /// no pack call, no status change — the would-be execution is recorded once (shadowDecision).
   private func execute(_ id: String) async throws -> OutPost? {
@@ -455,14 +454,7 @@ public final class Core {
       // A pack can become unusable after boot (S: a host that re-describes differently or refuses after a restart):
       // a definite "did not run", finished as failed like any other refusal.
       if let why = pack.unavailable { throw BotError("팩을 지금 쓸 수 없어서 실행하지 않았어요: \(why)") }
-      let r = try await pack.execute(action, id: id, dryRun: dryRun, spentToday: try approvals.spentToday(utcDay()))
-      if let spent = r.spent {
-        if let v = try? JSBigInt(parsing: spent) {
-          if v != .zero { try approvals.addSpent(utcDay(), v.description) }
-        } else {
-          log.write("approve", "#\(id) spent 값을 읽지 못함:", spent)
-        }
-      }
+      let r = try await pack.execute(action, id: id, dryRun: dryRun)
       try approvals.finish(id, status: r.status, result: r.result)
       if let act = r.activity {
         activity.record(ActivityEvent(kind: .action, channel: a.channel, threadTs: a.threadTs, status: act.status, requester: a.requester, text: text, url: act.url))

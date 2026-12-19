@@ -292,7 +292,7 @@ struct LocalPackDescribeTests {
     #expect(try await p.parseAction(["server": "fake-bad", "tool": "send_tx", "args": ["anything": 1, "requestId": "model-made"]]) == .ok(action("fake-bad", "send_tx", ["anything": 1])))
     // Its execute asks for the tools once more and, still without them, sends nothing.
     await #expect(throws: BotError("fake-bad 서버의 도구 정보를 받지 못해 실행하지 않았어요 (fake-bad 서버가 요청을 거절했어요 (-32000: boom))")) {
-      try await p.execute(action("fake-bad", "send_tx", ["anything": 1]), id: "x1", dryRun: false, spentToday: "0")
+      try await p.execute(action("fake-bad", "send_tx", ["anything": 1]), id: "x1", dryRun: false)
     }
     #expect(w.calls.isEmpty, "no tools/call")
     let notReady = try await p.notReady(action("fake-gone", "send_tx", ["summary": "보내기"]))
@@ -338,7 +338,7 @@ struct LocalPackActionTests {
     #expect(try await p.describeAction(action(["to": "0xFAKE", "summary": " "])) == #"{"to":"0xFAKE","summary":" "} (fake-tx.send_tx)"#)
     let amount = try await p.actionAmount(a)
     let key = try await p.actionKey(.object(a.object))
-    let policy = try await p.policy(a, spentToday: "0")
+    let policy = try await p.policy(a)
     #expect(amount == nil && key == nil && policy.isEmpty)
     #expect(try await p.autoExecute(a) == false)
   }
@@ -414,8 +414,8 @@ struct LocalPackActionTests {
     let key = w.keyFile
     let p = try await loadPack(w, [try txServer(w, script: try txScript(w))], env: w.env(["FAKE_SIGNER_KEY_FILE": "~/../fake.key"]))
     let before = w.received.count
-    let r = try await p.execute(action(["to": "0xFAKE", "amount": "1", "summary": "1 FAKE → 0xFAKE"]), id: "ab12cd34", dryRun: false, spentToday: "0")
-    #expect(r.status == .done && r.result == "0xFAKEHASHab12cd34" && r.spent == nil)
+    let r = try await p.execute(action(["to": "0xFAKE", "amount": "1", "summary": "1 FAKE → 0xFAKE"]), id: "ab12cd34", dryRun: false)
+    #expect(r.status == .done && r.result == "0xFAKEHASHab12cd34")
     #expect(r.activity == ActionRun.Activity(status: "success", url: "https://explorer.example.com/tx/0xFAKEHASHab12cd34"))
     // The old chain post: "`#id` 실행했어요 <link>", "tx `…` · 블록 N · 제안 번호 M", then the action.
     #expect(r.text == """
@@ -432,7 +432,7 @@ struct LocalPackActionTests {
     ], "never SLACK_*, the OAuth token or anything else of the bot's")
 
     // A tool whose schema has no requestId gets none.
-    _ = try? await p.execute(action("fake-tx", "fail_tx", ["to": "0xFAKE"]), id: "ef56ab78", dryRun: false, spentToday: "0")
+    _ = try? await p.execute(action("fake-tx", "fail_tx", ["to": "0xFAKE"]), id: "ef56ab78", dryRun: false)
     #expect(w.calls.last?["msg"]?["params"]?["arguments"] == ["to": "0xFAKE"])
   }
 
@@ -445,15 +445,15 @@ struct LocalPackActionTests {
     let slow = try w.server("fake-slow", script: script, approvalTools: ["slow_tx"], timeoutSec: 1)
     let p = try await loadPack(w, [try txServer(w, script: script), slow], limits: .init(executeFloor: .seconds(1), killGrace: .seconds(1)))
     await #expect(throws: BotError("execution reverted: not allowed · more")) {
-      try await p.execute(action("fake-tx", "fail_tx", [:]), id: "f1", dryRun: false, spentToday: "0")
+      try await p.execute(action("fake-tx", "fail_tx", [:]), id: "f1", dryRun: false)
     }
     await #expect(throws: MCPFailure.rpcError(server: "fake-tx", code: -32602, message: "Unknown tool")) {
-      try await p.execute(action("fake-tx", "refuse_tx", [:]), id: "f2", dryRun: false, spentToday: "0")
+      try await p.execute(action("fake-tx", "refuse_tx", [:]), id: "f2", dryRun: false)
     }
     let callsBefore = w.calls.count
     let started = ContinuousClock.now
     do {
-      _ = try await p.execute(action("fake-slow", "slow_tx", [:]), id: "f3", dryRun: false, spentToday: "0")
+      _ = try await p.execute(action("fake-slow", "slow_tx", [:]), id: "f3", dryRun: false)
       Issue.record("a timed-out call must not succeed")
     } catch let e as PackExecuteInterrupted {
       #expect(e.reason == "fake-slow 서버의 응답을 받지 못했어요 (1초 안에 답이 없음)")
@@ -461,7 +461,7 @@ struct LocalPackActionTests {
     }
     #expect(ContinuousClock.now - started < .seconds(10))
     do {
-      _ = try await p.execute(action("fake-tx", "crash_tx", [:]), id: "f4", dryRun: false, spentToday: "0")
+      _ = try await p.execute(action("fake-tx", "crash_tx", [:]), id: "f4", dryRun: false)
       Issue.record("an exit mid-call must not succeed")
     } catch let e as PackExecuteInterrupted {
       #expect(e.reason == "fake-tx 서버의 응답을 받지 못했어요 (서버가 답 없이 끝남 (exit 4))")
@@ -485,15 +485,15 @@ struct LocalPackActionTests {
       "fake-old": "fake-old 서버와 연결하지 못했어요 (지원하지 않는 MCP 프로토콜 버전 2023-01-01)",
     ])
     await #expect(throws: BotError("fake-dies 서버의 도구 정보를 받지 못해 실행하지 않았어요 (fake-dies 서버와 연결하지 못했어요 (서버가 답 없이 끝남 (exit 3)))")) {
-      try await p.execute(action("fake-dies", "go", [:]), id: "b1", dryRun: false, spentToday: "0")
+      try await p.execute(action("fake-dies", "go", [:]), id: "b1", dryRun: false)
     }
     await #expect(throws: BotError("fake-old 서버의 도구 정보를 받지 못해 실행하지 않았어요 (fake-old 서버와 연결하지 못했어요 (지원하지 않는 MCP 프로토콜 버전 2023-01-01))")) {
-      try await p.execute(action("fake-old", "go", [:]), id: "b2", dryRun: false, spentToday: "0")
+      try await p.execute(action("fake-old", "go", [:]), id: "b2", dryRun: false)
     }
-    #expect(try await p.execute(action("fake-older", "go", [:]), id: "b3", dryRun: false, spentToday: "0").result == "went", "2024-11-05 is fine")
+    #expect(try await p.execute(action("fake-older", "go", [:]), id: "b3", dryRun: false).result == "went", "2024-11-05 is fine")
     #expect(w.calls.last?["msg"]?["params"]?["arguments"] == [:], "a tool listed without a schema gets no requestId")
     await #expect(throws: BotError("fake-gone 서버 실행 파일이 없어서 실행하지 않았어요 (/no/such/server)")) {
-      try await p.execute(action("fake-gone", "go", [:]), id: "b4", dryRun: false, spentToday: "0")
+      try await p.execute(action("fake-gone", "go", [:]), id: "b4", dryRun: false)
     }
     #expect(w.calls.count == 1, "only fake-older's call went out")
     // The client itself: a server that dies at initialize never saw the request.
@@ -522,9 +522,9 @@ struct LocalPackActionTests {
     #expect(try await p.parseAction(["server": "fake-late", "tool": "go", "args": ["n": "x", "requestId": "model-made"]]) == .ok(action("fake-late", "go", ["n": "x"])), "no schema: taken as given, without the model's requestId")
     FS.rm(gate)
     await #expect(throws: BotError("인자가 도구와 맞지 않아 실행하지 않았어요 (args.n: integer이어야 해요)")) {
-      try await p.execute(action("fake-late", "go", ["n": "x"]), id: "r1", dryRun: false, spentToday: "0")
+      try await p.execute(action("fake-late", "go", ["n": "x"]), id: "r1", dryRun: false)
     }
-    #expect(try await p.execute(action("fake-late", "go", ["n": 2]), id: "r2", dryRun: false, spentToday: "0").result == "went 2 r2")
+    #expect(try await p.execute(action("fake-late", "go", ["n": 2]), id: "r2", dryRun: false).result == "went 2 r2")
     #expect(w.calls.count == 1)
   }
 
@@ -534,7 +534,7 @@ struct LocalPackActionTests {
     defer { w.remove() }
     let p = try await loadPack(w, [try txServer(w, script: try txScript(w))])
     do {
-      _ = try await p.execute(action("fake-tx", "unknown_tx", ["to": "0xFAKE"]), id: "u1", dryRun: false, spentToday: "0")
+      _ = try await p.execute(action("fake-tx", "unknown_tx", ["to": "0xFAKE"]), id: "u1", dryRun: false)
       Issue.record("an unknown outcome must not be a result")
     } catch let e as PackExecuteInterrupted {
       #expect(e.reason == "fake-tx 서버가 결과를 모른다고 해요 · 0xFAKEUNKNOWN")
@@ -547,24 +547,24 @@ struct LocalPackActionTests {
         """)
     }
     do {
-      _ = try await p.execute(action("fake-tx", "unknown_nohash_tx", [:]), id: "u3", dryRun: false, spentToday: "0")
+      _ = try await p.execute(action("fake-tx", "unknown_nohash_tx", [:]), id: "u3", dryRun: false)
       Issue.record("an unknown outcome without a hash must not be a result either")
     } catch let e as PackExecuteInterrupted {
       #expect(e.reason == "fake-tx 서버가 결과를 모른다고 해요" && e.url == nil)
       #expect(e.text == "`#u3` 실행 결과를 몰라요 다시 실행하지 않아요 직접 확인해 주세요\n요청 결과를 알 수 없어요\n{} (fake-tx.unknown_nohash_tx)")
     }
     do {
-      _ = try await p.execute(action("fake-tx", "pending_tx", [:]), id: "u2", dryRun: false, spentToday: "0")
+      _ = try await p.execute(action("fake-tx", "pending_tx", [:]), id: "u2", dryRun: false)
       Issue.record("a pending transaction must not be a result")
     } catch let e as PackExecuteInterrupted {
       #expect(e.url == nil && e.text == "`#u2` 실행 결과를 몰라요 다시 실행하지 않아요 직접 확인해 주세요\n보냈지만 영수증을 받지 못했어요 tx `0xFAKEPENDING`\n{} (fake-tx.pending_tx)")
     }
-    let reverted = try await p.execute(action("fake-tx", "revert_tx", [:]), id: "r1", dryRun: false, spentToday: "0")
+    let reverted = try await p.execute(action("fake-tx", "revert_tx", [:]), id: "r1", dryRun: false)
     #expect(reverted == ActionRun(
       status: .failed, result: "0xFAKEREVERT",
       text: "`#r1` 트랜잭션이 revert됐어요 https://explorer.example.com/tx/0xFAKEREVERT\ntx `0xFAKEREVERT` · 블록 9\n{} (fake-tx.revert_tx)",
       activity: ActionRun.Activity(status: "failed", url: "https://explorer.example.com/tx/0xFAKEREVERT")))
-    let plain = try await p.execute(action("fake-tx", "plain_tx", [:]), id: "p1", dryRun: false, spentToday: "0")
+    let plain = try await p.execute(action("fake-tx", "plain_tx", [:]), id: "p1", dryRun: false)
     #expect(plain == ActionRun(status: .done, result: "", text: "`#p1` 실행했어요\n{\"ok\":true}\n{} (fake-tx.plain_tx)", activity: ActionRun.Activity(status: "success")))
     #expect(w.calls.count == 5, "each called once")
   }
@@ -594,7 +594,7 @@ struct LocalPackActionTests {
         #expect(h.status.first == StatusLine(label: "fake-tx", value: "키 파일 없음 (FAKE_SIGNER_KEY_FILE)", warn: true))
         #expect(why == "실행 요청으로 봤는데 fake-tx 서버의 키 파일이 없어서 실행은 못 해요 (FAKE_SIGNER_KEY_FILE)\n{\"to\":\"0xFAKE\"} (fake-tx.send_tx)")
         await #expect(throws: BotError("fake-tx 서버의 키 파일이 없어서 실행하지 않았어요 (FAKE_SIGNER_KEY_FILE)")) {
-          try await p.execute(a, id: "k1", dryRun: false, spentToday: "0")
+          try await p.execute(a, id: "k1", dryRun: false)
         }
       }
     }
@@ -606,7 +606,7 @@ struct LocalPackActionTests {
     let w = try MCPWorld()
     defer { w.remove() }
     let p = try await loadPack(w, [try txServer(w, script: try txScript(w))])
-    let r = try await p.execute(action(["to": "0xFAKE", "summary": "보내기"]), id: "d1", dryRun: true, spentToday: "0")
+    let r = try await p.execute(action(["to": "0xFAKE", "summary": "보내기"]), id: "d1", dryRun: true)
     #expect(r == ActionRun(status: .done, result: "dry-run", text: "`#d1` dry run이라 사전 확인만 했어요 실제로 실행하지는 않았어요\n보내기 (fake-tx.send_tx)\n사전 확인: ok: gas 21000 for 0xFAKE · (simulated)"))
     #expect(w.calls.map { $0["msg"]?["params"]?["name"] } == ["simulate_tx"])
   }

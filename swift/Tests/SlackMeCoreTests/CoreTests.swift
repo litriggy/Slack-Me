@@ -195,7 +195,6 @@ struct CoreTests {
     let ap = Approvals(ttlMs: 60_000, name: "a.json", dir: root.paths.stateDir)
     let intent: JSObject = ["type": "fake_ping", "n": 1]
     let a = try await ap.create(ApprovalDraft(intent: intent, summary: "ping 1", amount: "1 FAKE", channel: "C", threadTs: "1", requestMsgTs: "1", approvalMsgTs: "2", requester: "U"))
-    #expect(ap.byApprovalMsg(channel: "C", ts: "2")?.id == a.id)
     #expect(ap.get(a.id)?.summary == "ping 1", "display-ready summary kept with the record")
     #expect(ap.get(a.id)?.amount == "1 FAKE")
     #expect(ap.get(a.id)?.expiresAt == (ap.get(a.id)?.createdAt ?? 0) + 60_000, "the deadline the app counts down to")
@@ -207,10 +206,6 @@ struct CoreTests {
     let c = try await ap.create(ApprovalDraft(intent: intent, channel: "C", threadTs: "1", requestMsgTs: "1", approvalMsgTs: "4", requester: "U"))
     #expect(try ap.reject(c.id))
     #expect(try ap.claimForExecution(c.id) == nil)
-    try ap.addSpent("2026-01-02", "5")
-    try ap.addSpent("2026-01-02", "7")
-    #expect(try ap.spentToday("2026-01-02") == "12")
-    #expect(Approvals.utcDay(1_767_398_340_000) == "2026-01-02")  // Date.UTC(2026, 0, 2, 23, 59)
   }
 
   // TS: approvals: equal actions in a thread are found whatever the key order

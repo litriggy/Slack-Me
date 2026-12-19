@@ -595,9 +595,9 @@ struct RexPackTests {
     let w = try RexWorld(hosts: [RexWorld.devbox, ["server": "studio", "run": false]])
     defer { w.remove() }
     let p = try #require(try await load(w) as? LocalPack)
-    #expect(try await p.policy(rexRun(["host": "devbox", "argv": ["make"], "requestId": "model-made"]), spentToday: "0").isEmpty)
-    #expect(try await p.policy(rexRun(["host": "studio", "argv": ["make"]]), spentToday: "0") == ["studio: 실행을 허용하지 않은 호스트예요"])
-    #expect(try await p.policy(rexRun(["host": "devbox"]), spentToday: "0") == ["argv나 command 중 하나가 필요해요"])
+    #expect(try await p.policy(rexRun(["host": "devbox", "argv": ["make"], "requestId": "model-made"])).isEmpty)
+    #expect(try await p.policy(rexRun(["host": "studio", "argv": ["make"]])) == ["studio: 실행을 허용하지 않은 호스트예요"])
+    #expect(try await p.policy(rexRun(["host": "devbox"])) == ["argv나 command 중 하나가 필요해요"])
     #expect(try await p.alwaysAsk(rexRun(["host": "devbox", "argv": ["make"]])))
     #expect(try await !p.alwaysAsk(ActionRecord(type: "mcp_call", fields: ["server": "rex", "tool": "rex_capture", "args": [:]])))
     #expect(try await !p.alwaysAsk(ActionRecord(type: "other", fields: [:])))
@@ -630,26 +630,26 @@ struct RexPackTests {
     try w.approval("ab12cd34", args)
     try w.reply("run", out: #"{"block_ids":["b1"]}"#)
     try w.reply("capture", out: "ok 1\nok 2\n")
-    let done = try await p.execute(a, id: "ab12cd34", dryRun: false, spentToday: "0")
+    let done = try await p.execute(a, id: "ab12cd34", dryRun: false)
     #expect(done.status == .done && done.result == "devbox에서 실행했어요 · 종료 코드 0 · 블록 `b1`" && done.activity?.status == "success")
     #expect(done.text == "`#ab12cd34` devbox에서 실행했어요 · 종료 코드 0 · 블록 `b1`\n출력 (마지막 2줄)\nok 1\nok 2\n테스트 돌리기 (rex.rex_run)")
     #expect(w.calls.first?.arguments.contains("--label=slackme-ab12cd34") == true)
 
     try w.reply("run", out: #"{"block_ids":["b2"]}"#, code: 1)
-    let exited = try await p.execute(a, id: "ab12cd34", dryRun: false, spentToday: "0")
+    let exited = try await p.execute(a, id: "ab12cd34", dryRun: false)
     #expect(exited.status == .failed && exited.activity?.status == "failed")
     #expect(exited.text == "`#ab12cd34` devbox에서 실행했지만 종료 코드 1로 끝났어요 · 블록 `b2`\n출력 (마지막 2줄)\nok 1\nok 2\n테스트 돌리기 (rex.rex_run)")
 
     try w.reply("run", err: "Error: refused\n", code: 2)
     await #expect(throws: BotError("devbox에서 실행하지 못했어요 · rex 종료 코드 2 · Error: refused")) {
-      _ = try await p.execute(a, id: "ab12cd34", dryRun: false, spentToday: "0")
+      _ = try await p.execute(a, id: "ab12cd34", dryRun: false)
     }
     // A run the core never claimed after ✅ (here: no such approval) is refused by the server itself.
     let before = w.calls.count
     await #expect(throws: BotError("승인된 요청이 아니라서 실행하지 않았어요 (승인 기록에 #ef56ab78이 없어요)")) {
-      _ = try await p.execute(a, id: "ef56ab78", dryRun: false, spentToday: "0")
+      _ = try await p.execute(a, id: "ef56ab78", dryRun: false)
     }
-    let dry = try await p.execute(a, id: "ab12cd34", dryRun: true, spentToday: "0")
+    let dry = try await p.execute(a, id: "ab12cd34", dryRun: true)
     #expect(dry.result == "dry-run" && w.calls.count == before, "dry run: the preflight only")
   }
 }
