@@ -678,7 +678,7 @@ struct RexSaveTests {
     let (badAbout, _) = try await run(["hosts": [["server": "devbox", "about": "{{refusalPersonal}}"]]])
     #expect(badAbout["ok"] == false && badAbout["error"]?.stringValue?.hasPrefix("설정 검사 실패: ") == true, "braces never reach a prompt")
     let (plain, none) = try await run(nil)
-    #expect(plain["ok"] == true && none?.rex == nil && none?.json["rex"] == nil, "no rex key: the config as before")
+    #expect(plain["ok"] == true && none?.rex == nil, "no rex key: the config as before")
     #expect(try await run(.null).1?.rex == nil)
     let refused: [JSONValue] = [["hosts": []], ["hosts": [["server": "devbox"]], "bin": "/x"], "devbox", ["hosts": "devbox"]]
     for bad in refused {

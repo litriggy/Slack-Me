@@ -16,11 +16,9 @@ struct RexConfigTests {
     }
   }
 
-  @Test("absent: no rex, the TS-equivalent output exactly as without; an empty block or no hosts is no Rex either")
+  @Test("absent: no rex; an empty block or no hosts is no Rex either")
   func absent() throws {
     #expect(Config.defaults.rex == nil)
-    let none = try ConfigLoader.parse(text: "{}")
-    #expect(none.rex == nil && JSONWriter.stringify(none.json) == JSONWriter.stringify(Config.defaults.json))
     #expect(try ConfigLoader.parse(text: #"{"rex":{}}"#).rex == Config.Rex())
     #expect(try ConfigLoader.parse(text: #"{"rex":{"hosts":[]}}"#).rex?.hosts.isEmpty == true)
   }
@@ -38,7 +36,6 @@ struct RexConfigTests {
     ])
     #expect(r.bin == "~/bin/rex")
     #expect(r.readHosts.map(\.label) == ["devbox", "local"] && r.runHosts.map(\.label) == ["빌드 서버", "local"])
-    #expect(cfg.json["rex"]?["hosts"]?.arrayValue?.first == ["server": "devbox"], "the raw block stays as given (defaults are not written into it)")
     // A tool names a host by its label, then the label ignoring case, then its server.
     #expect(r.host("local")?.server == "[::1]:7000" && r.host("DEVBOX")?.label == "devbox" && r.host("ssh://fake@fake-host:2222")?.label == "빌드 서버")
     #expect(r.host("nope") == nil && r.host("") == nil)
@@ -70,7 +67,6 @@ struct RexConfigTests {
     let hosts = try #require(cfg.rex?.hosts)
     #expect(hosts.map(\.about) == [" 검증자 노드 로그,\n인덱서 DB 상태 ", nil])
     #expect(hosts.map(\.aboutLine) == ["검증자 노드 로그, · 인덱서 DB 상태", nil])
-    #expect(cfg.json["rex"]?["hosts"]?.arrayValue?.first?["about"] == " 검증자 노드 로그,\n인덱서 DB 상태 ", "the raw block keeps it as given")
     let aboutRe = "/^[^\\u0000-\\u0009\\u000B-\\u001F\\u007F{}<>`\"\\\\]{1,300}$/"
     for bad in ["", "a {{name}}", "tab\there", "q\"uote", String(repeating: "가", count: 301)] {
       #expect(issues(#"{"hosts":[{"server":"devbox","about":"# + JSONWriter.stringify(.string(bad)) + "}]}") == [

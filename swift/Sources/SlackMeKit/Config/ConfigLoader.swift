@@ -8,12 +8,10 @@ public enum ConfigError: JSErrorConvertible, CustomStringConvertible, Equatable 
   case syntax(JSONParseError)
   /// The schema refused it: a ZodError with these issues (message = JSON.stringify(issues, null, 2)).
   case invalid([ConfigIssue])
-  /// A pack's config check (describe's configError) refused its own block.
-  case pack(message: String)
 
   public var jsName: String {
     switch self {
-    case .read, .pack: return "Error"
+    case .read: return "Error"
     case .syntax: return "SyntaxError"
     case .invalid: return "ZodError"
     }
@@ -21,7 +19,7 @@ public enum ConfigError: JSErrorConvertible, CustomStringConvertible, Equatable 
 
   public var jsMessage: String {
     switch self {
-    case let .read(m), let .pack(m): return m
+    case let .read(m): return m
     case let .syntax(e): return e.message
     case let .invalid(issues): return JSONWriter.stringify(.array(issues.map { .object($0.object) }), indent: 2)
     }
@@ -32,20 +30,19 @@ public enum ConfigError: JSErrorConvertible, CustomStringConvertible, Equatable 
 }
 
 public enum ConfigLoader {
-  /// `loadConfig(file)`: read, parse, validate, filter the question/knowledge channels to the allowlist, then run
-  /// `checks` (a pack's checkConfig, as describe reports it; a throw fails the load like any core field).
-  public static func load(file: String, checks: [(Config) throws -> Void] = []) throws(ConfigError) -> Config {
+  /// `loadConfig(file)`: read, parse, validate, filter the question/knowledge channels to the allowlist.
+  public static func load(file: String) throws(ConfigError) -> Config {
     let data: Data
     do {
       data = try Data(contentsOf: URL(fileURLWithPath: file))
     } catch {
       throw .read(message: nodeReadError(error, file))
     }
-    return try parse(text: String(decoding: data, as: UTF8.self), checks: checks)
+    return try parse(text: String(decoding: data, as: UTF8.self))
   }
 
   /// The same from the file's text.
-  public static func parse(text: String, checks: [(Config) throws -> Void] = []) throws(ConfigError) -> Config {
+  public static func parse(text: String) throws(ConfigError) -> Config {
     let raw: JSONValue
     do {
       raw = try JSONParser.parse(text)
@@ -96,9 +93,6 @@ public enum ConfigLoader {
     let allow = Set(cfg.trigger.channels.map(JSKey.init))
     cfg.trigger.questionChannels = cfg.trigger.questionChannels.filter { allow.contains(JSKey($0)) }
     cfg.knowledge.channels = cfg.knowledge.channels.filter { allow.contains(JSKey($0)) }
-    for check in checks {
-      do { try check(cfg) } catch { throw .pack(message: jsMessage(error)) }
-    }
     return cfg
   }
 
@@ -332,12 +326,6 @@ public enum ConfigLoader {
     let t = ob(o, "trigger")
     let k = ob(o, "knowledge")
     let r = ob(o, "review")
-    var extra = JSObject()
-    let known: Set<String> = [
-      "principal", "slack", "watcher", "persona", "scope", "repos", "repoMaxAgeSec", "repoRefreshIntervalSec", "answer",
-      "trigger", "poll", "knowledge", "review",
-    ]
-    for (key, v) in o where !known.contains(key) { extra[key] = v }
     return Config(
       principal: .init(
         name: s(p, "name"), role: s(p, "role"), roleShort: s(p, "roleShort"),
@@ -375,8 +363,7 @@ public enum ConfigLoader {
         site: r["site"]?.objectValue.map { .init(slug: s($0, "slug"), url: s($0, "url")) }),
       backends: .init(),
       sessionMemory: .init(),
-      hub: .init(),
-      extra: extra)
+      hub: .init())
   }
 
   private static func decodeBackends(_ v: JSONValue) -> Config.Backends {

@@ -17,14 +17,16 @@ struct ConfigTests {
     for v in vs {
       let text = v["text"]?.stringValue ?? ""
       let expected = v.output
+      let raw = (try? JSONParser.parse(text)) ?? .null
       do {
         let cfg = try ConfigLoader.parse(text: text)
         guard expected["ok"] == true else {
           bad.append("\(v.location): Swift accepted what TS refused: \(jsSlice(text, 0, 120))")
           continue
         }
-        if !Vectors.same(cfg.json, expected["config"] ?? .null) {
-          bad.append("\(v.location): config differs\n  expected \(jsSlice(JSONWriter.stringify(expected["config"] ?? .null), 0, 400))\n  actual   \(jsSlice(JSONWriter.stringify(cfg.json), 0, 400))")
+        let actual = cfg.json(raw: raw)
+        if !Vectors.same(actual, expected["config"] ?? .null) {
+          bad.append("\(v.location): config differs\n  expected \(jsSlice(JSONWriter.stringify(expected["config"] ?? .null), 0, 400))\n  actual   \(jsSlice(JSONWriter.stringify(actual), 0, 400))")
         }
       } catch {
         if expected["ok"] == true {
@@ -95,10 +97,9 @@ struct ConfigTests {
     ]))
   }
 
-  @Test("importers is no setting: the key loads as any unknown top-level block, kept raw")
+  @Test("importers is no setting: a config that still has the key loads (unknown top-level keys are ignored)")
   func importersGone() throws {
-    let cfg = try ConfigLoader.parse(text: #"{"importers":{"codex":{"enabled":true}}}"#)
-    #expect(cfg[block: "importers"] == ["codex": ["enabled": true]])
+    _ = try ConfigLoader.parse(text: #"{"importers":{"codex":{"enabled":true}}}"#)
   }
 
   @Test("sessionMemory: absent → the named defaults; present → typed; invalid → zod-style issues under sessionMemory")
@@ -114,8 +115,6 @@ struct ConfigTests {
     let m = full.sessionMemory
     #expect(m.enabled && m.record.decisions && !m.record.results && m.record.process && m.audience == .owner)
     #expect(m.idleMin == 45 && m.intervalMin == 30 && m.keepDays == 30 && m.retention == .delete)
-    // The raw block stays in the TS-equivalent output, as TS keeps unknown top-level keys.
-    #expect(full.json["sessionMemory"]?["audience"] == "owner")
 
     let e = try #require(throws: ConfigError.self) {
       try ConfigLoader.parse(text: #"{"sessionMemory":{"enabled":"yes","audience":"everyone","idleMin":0,"record":{"decisions":1,"x":true},"keepDays":1.5,"retention":"shred","other":1}}"#)
@@ -147,11 +146,9 @@ struct ConfigTests {
     #expect(chain.timeoutSec == 60 && chain.secretEnv.isEmpty && chain.approvalTools.isEmpty && chain.preflight.isEmpty)
     #expect(tx.command == "/opt/fake/mcp-tx" && tx.args.isEmpty && tx.env.isEmpty && tx.secretEnv == ["FAKE_KEY_FILE"] && tx.timeoutSec == 300)
     #expect(tx.preflightTool(for: "send_tx") == "simulate_tx" && tx.preflightTool(for: "simulate_tx") == nil)
-    #expect(cfg.json["mcpServers"]?["fake-tx"]?["timeoutSec"] == 300, "the raw block stays in the TS-equivalent output")
-    #expect(cfg.json["mcpServers"]?["fake-chain"]?["timeoutSec"] == nil, "defaults are not written into it")
     // An old install's own blocks (chain, ops) are unknown top-level keys: they still load, and change nothing.
     let old = try ConfigLoader.parse(text: #"{"chain":{"rpc":"http://127.0.0.1:1"},"ops":{"host":"example-host"}}"#)
-    #expect(old.mcpServers.isEmpty && old.json["chain"]?["rpc"] == "http://127.0.0.1:1")
+    #expect(old.mcpServers.isEmpty)
     #expect(try ConfigLoader.parse(text: #"{"mcpServers":{}}"#).mcpServers.isEmpty)
   }
 
@@ -204,7 +201,7 @@ struct ConfigTests {
     #expect(try ConfigLoader.parse(text: "{}").answerSkills == false)
     #expect(try ConfigLoader.parse(text: #"{"answerSkills":false}"#).answerSkills == false)
     let on = try ConfigLoader.parse(text: #"{"answerSkills":true}"#)
-    #expect(on.answerSkills && on.json["answerSkills"] == true)
+    #expect(on.answerSkills)
     for bad in [#""yes""#, "1", "null"] {
       let e = try #require(throws: ConfigError.self) { try ConfigLoader.parse(text: #"{"answerSkills":"# + bad + "}") }
       #expect(e.issues?.map(\.pathString) == ["answerSkills"] && e.issues?.first?.message.hasPrefix("Invalid input: expected boolean") == true, "\(bad)")
