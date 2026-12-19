@@ -9,7 +9,7 @@ import test from "node:test";
 // Rollback (Swift → TS): the frozen TS bot must read what the Swift bot wrote. test/fixtures/swift-state holds files the
 // Swift code itself produced (swift/Tests/SlackMeCoreTests/RollbackFixtureTests.swift pins them, invented data):
 // approvals.json with the Swift-only `key`, reviews.json from the Swift review store, and a config slackme-save wrote
-// with the Swift-only blocks (backends, importers, sessionMemory).
+// with the Swift-only blocks (backends, sessionMemory).
 const repo = path.resolve(import.meta.dirname, "..");
 const FIX = path.join(repo, "test", "fixtures", "swift-state");
 const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), "acs-rollback-state-"));
@@ -19,7 +19,7 @@ const { Approvals, utcDay } = await import("../src/approvals.ts");
 const R = await import("../src/review.ts");
 const { loadConfig } = await import("../src/config.ts");
 
-const swiftBlocks = { backends: { slack: "webapi" }, importers: { claude: { enabled: true } }, sessionMemory: { enabled: true, audience: "owner" } };
+const swiftBlocks = { backends: { slack: "webapi" }, sessionMemory: { enabled: true, audience: "owner" } };
 const sha = (f: string) => createHash("sha256").update(fs.readFileSync(f)).digest("hex");
 
 test("rollback: TS loadConfig reads a config slackme-save wrote with the Swift-only blocks", () => {

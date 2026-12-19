@@ -536,9 +536,9 @@ final class ChannelLookup: ObservableObject {
 let channelSettingsSection = SettingsSection(
   id: "channels", title: "채널", icon: "number",
   about: "봇이 읽는 Slack 채널이에요. 채널 링크를 붙여 넣으면 이름과 ID를 찾아 추가해요", fields: [
-    Field(path: ChannelRules.channelsPath, label: "부르면 답하는 채널", kind: .list, help: "여기서 나를 부르면 답해요", risk: .asOwner, fallback: [Any]()),
-    Field(path: ChannelRules.questionsPath, label: "질문에도 답하는 채널", kind: .list, help: "나를 부르지 않은 질문에도 답해요", risk: .asOwner, fallback: [Any]()),
-    Field(path: ChannelRules.decisionsPath, label: "결정을 모으는 채널", kind: .list, risk: .privateData, fallback: [Any]()),
+    Field(path: ChannelRules.channelsPath, label: "부르면 답하는 채널", kind: .list, help: "여기서 나를 부르면 답해요", fallback: [Any]()),
+    Field(path: ChannelRules.questionsPath, label: "질문에도 답하는 채널", kind: .list, help: "나를 부르지 않은 질문에도 답해요", fallback: [Any]()),
+    Field(path: ChannelRules.decisionsPath, label: "결정을 모으는 채널", kind: .list, fallback: [Any]()),
     Field(path: ChannelRules.namesPath, label: "채널 이름", kind: .map, help: "봇이 찾은 이름 · 화면에만 써요", fallback: [String: Any]()),
     Field(path: ChannelRules.workspacePath, label: "Slack 주소", kind: .text, help: "비어 있으면 붙여 넣은 링크에서 채워요", fallback: ""),
   ])
@@ -677,7 +677,7 @@ final class ChannelSettings: ObservableObject {
     let found = rows.filter { ids.contains($0.id) && $0.name != nil && listed.contains($0.id) }
     if found.count < ids.count { namesWaiting = true }
     guard !found.isEmpty, let f = s.field(ChannelRules.namesPath.joined(separator: ".")) else { return }
-    s.saveFields([(f, ChannelRules.names(found, config: s.original))], confirmedByCaller: true, restart: false) { [weak self] reply in
+    s.saveFields([(f, ChannelRules.names(found, config: s.original))], confirmedByCaller: false, restart: false) { [weak self] reply in
       if reply["ok"] as? Bool != true, reply["cancelled"] == nil, reply["conflict"] == nil { self?.namesWaiting = true }
     }
   }
@@ -1136,9 +1136,8 @@ func channelsSelftest(_ check: (String, Bool) -> Void) {
       && ChannelRules.confirm(old: ["C0FAKECHAN1", "C0FAKECHAN2"], new: ["C0FAKECHAN2", "C0FAKECHAN1"], names: [:]).new == "2개 · 순서만 바뀜"
       && ChannelRules.confirm(old: nil, new: ["C0FAKECHAN1", "C0FAKECHAN2", "C0FAKECHAN3", "C0FAKECHAN4"], names: [:]).new
         == "4개 · 추가 C0FAKECHAN1, C0FAKECHAN2, C0FAKECHAN3 외 1개")
-  check("settings: the 채널 section edits the three lists (risky as before), the names and the workspace",
+  check("settings: the 채널 section edits the three lists, the names and the workspace",
     channelSettingsSection.fields.map(\.id) == ["trigger.channels", "trigger.questionChannels", "knowledge.channels", "trigger.channelNames", "slack.workspaceUrl"]
-      && channelSettingsSection.fields.map(\.risk) == [.asOwner, .asOwner, .privateData, nil, nil]
       && !settingsSections.filter { $0.id != "channels" }.flatMap(\.fields).contains { channelSettingsSection.fields.map(\.id).contains($0.id) })
 
   // onboard channel's answers.

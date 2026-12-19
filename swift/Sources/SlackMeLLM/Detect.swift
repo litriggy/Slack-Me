@@ -49,9 +49,8 @@ public enum Detect {
 
   /// The configured executable for a CLI (trimmed, "~/" expanded), in order; bare names are searched like the default.
   static func configured(_ id: BackendID, _ cfg: Config) -> [String] {
-    var v = [cfg.backends.bins[id]]
-    if id == .agy { v.append(cfg.review.agyBin) }
-    return v.compactMap { $0.map(jsTrim) }.filter { !$0.isEmpty }
+    let v = id == .agy ? cfg.review.agyBin : cfg.backends.bins[id]
+    return [v].compactMap { $0.map(jsTrim) }.filter { !$0.isEmpty }
   }
 
   /// <home>/.nvm/versions/node/<newest>/bin (numeric version order), when there is one.
@@ -191,14 +190,14 @@ public enum Detect {
   /// state/backends.json (v1), one flat object per CLI under its id:
   /// `{"v":1,"checkedAt":ISO,"claude":{…},"codex":{…},"agy":{…}}`, each
   /// `{"state","path","source","version","problem","login","loginMethod","use","roles"}` (+ claude's "sandboxAuth"); an
-  /// unknown value is null, `roles` = the config roles set to that CLI.
+  /// unknown value is null, `roles` = the roles that CLI runs in this build (RoleEligibility).
   public static func backendsJSON(_ found: [Found], config: Config, env: BotEnv, checkedAtMs: Int) -> JSONValue {
     var root: JSObject = ["v": 1, "checkedAt": .string(jsISOString(checkedAtMs))]
     for f in found {
       var o: JSObject = [
         "state": .string(f.state.rawValue), "path": opt(f.path), "source": opt(f.source), "version": opt(f.version),
         "problem": opt(f.problem), "login": .string(f.login.rawValue), "loginMethod": opt(f.loginMethod), "use": .string(use(f.id)),
-        "roles": .array(ModelRole.allCases.filter { config.backends.roles[$0] == f.id }.map { .string($0.rawValue) }),
+        "roles": .array(ModelRole.allCases.filter { RoleEligibility.backend(for: $0) == f.id }.map { .string($0.rawValue) }),
       ]
       if f.id == .claude { o["sandboxAuth"] = .string(sandboxAuth(env)) }
       root[f.id.rawValue] = .object(o)
@@ -214,7 +213,7 @@ public enum Detect {
     if let problem = f.problem { parts.append("문제: \(problem)") }
     if f.state == .ok { parts.append("로그인: \(f.login.rawValue)\(f.loginMethod.map { " (\($0))" } ?? "")") }
     if f.id == .claude { parts.append("봇 실행 인증: \(sandboxAuth(env))") }
-    let roles = ModelRole.allCases.filter { config.backends.roles[$0] == f.id }.map(\.rawValue)
+    let roles = ModelRole.allCases.filter { RoleEligibility.backend(for: $0) == f.id }.map(\.rawValue)
     parts.append("\(use(f.id))\(roles.isEmpty ? "" : ": \(roles.joined(separator: ", "))")")
     return parts.joined(separator: "  ")
   }

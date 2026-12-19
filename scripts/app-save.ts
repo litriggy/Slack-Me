@@ -4,8 +4,9 @@
  *   {"kind":"config","mode":"patch","baseSha":"…","changes":[{"path":["review","maxQueue"],"value":6},{"path":["poll"],"delete":true}],"confirmedPaths":[]}
  *   {"kind":"config","mode":"replace","baseSha":"…","text":"{…}\n","confirmedPaths":["trigger.dms"]}
  *
- * A risky change is written only if the owner saw it: every changed path under RISKY must be covered by confirmedPaths
- * (the same path or a parent). Anything uncovered comes back as needsConfirm (changed leaf paths) and nothing is written.
+ * A risky change is written only if the owner saw it: every changed path under RISKY, and every RISKY path whose value
+ * a whole added or dropped block changes, must be covered by confirmedPaths (the same path or a parent). Anything
+ * uncovered comes back as needsConfirm (with confirmGroups: each path's group) and nothing is written.
  * Packs add their own read-only and risky paths for the config blocks they own (packs.ts).
  *   {"kind":"doc","file":"agents"|"chat-decisions"|"decisions"|"profile:<basename>","baseSha":"…","text":"…"}
  *
@@ -14,7 +15,7 @@
  *    "channels":[{"id":"C…","name":"…"}],"repos":["https://github.com/org/repo"],"postMode":"shadow","workspaceUrl":"https://x.slack.com"}
  *   {"kind":"secret","key":"CLAUDE_CODE_OAUTH_TOKEN"|"ANTHROPIC_API_KEY","value":"…"}   → .env (0600); the value is never echoed
  *
- * Prints ONE JSON line: {ok, sha?, changed?, warnings?, error?, conflict?, currentSha?, needsConfirm?}. Never echoes file
+ * Prints ONE JSON line: {ok, sha?, changed?, warnings?, error?, conflict?, currentSha?, needsConfirm?, confirmGroups?}. Never echoes file
  * text, private terms or secrets. The bot's own rules apply: ConfigSchema via loadConfig, egressProblem with the bot's
  * PRIVATE_TERMS and known secrets. Writes are tmp + rename after a last baseSha check; the previous bytes go to
  * <STATE_DIR>/edits/<name>-<ts>.bak (0600, last 30 kept). Tests run it from a COPY of the repo (ROOT follows the file)
@@ -47,7 +48,7 @@ type InitOp = {
   workspaceUrl?: string;
 };
 type SecretOp = { kind: "secret"; key: string; value: string };
-type Out = { ok: boolean; sha?: string; changed?: string[]; warnings?: string[]; error?: string; conflict?: boolean; currentSha?: string; needsConfirm?: string[] };
+type Out = { ok: boolean; sha?: string; changed?: string[]; warnings?: string[]; error?: string; conflict?: boolean; currentSha?: string; needsConfirm?: string[]; confirmGroups?: Record<string, string> };
 
 const EDITS = path.join(STATE_DIR, "edits");
 /** Never editable from the app: paths a pack pins (e.g. what a safety check compares against). */
@@ -58,9 +59,11 @@ const RISKY: [string, string[]][] = [
   ["신원", ["principal"]],
   ["공개", ["review.site", "review.doc"]],
   ["실행", ["review.agyBin", "review.repos", "repos"]],
-  ["비공개 자료", ["knowledge.chatDecisions.projects", "knowledge.ownerNotesDirs", "knowledge.ownerProfileFiles", "knowledge.channels"]],
-  ["비용", ["answer.model", "answer.deepEffort", "answer.quickModel", "answer.quickEffort", "answer.routerModel", "review.claudeModel", "review.agyModel", "knowledge.model", "knowledge.chatDecisions.model"]],
+  ["비공개 자료", ["knowledge.chatDecisions.projects", "knowledge.ownerNotesDirs", "knowledge.ownerProfileFiles", "knowledge.channels", "knowledge.teamAuthors", "review.agyFullCheckout"]],
+  ["비용", ["answer.model", "answer.deepEffort", "answer.quickModel", "answer.quickEffort", "answer.routerModel", "trigger.posterModel", "review.claudeModel", "review.codeReviewLevel", "review.agyModel", "knowledge.model", "knowledge.chatDecisions.model"]],
 ];
+/** Narrowing what goes out under the owner's name needs no confirm: practice mode on, the bot mark on. */
+const isSafe = (p: string, v: unknown) => (p === "trigger.postMode" && v === "shadow") || (p === "trigger.markPosts" && v === true);
 for (const [label, paths] of packRiskyPaths()) {
   const group = RISKY.find(([l]) => l === label);
   if (group) group[1].push(...paths);
@@ -144,8 +147,14 @@ function saveConfig(op: Extract<Op, { kind: "config" }>): Out {
   if (!changed.length) return { ok: true, sha: sha(raw), changed: [] };
   const under = (c: string, p: string) => c === p || c.startsWith(`${p}.`);
   const seen = op.confirmedPaths ?? [];
-  const unconfirmed = changed.filter((c) => RISKY.some(([, ps]) => ps.some((p) => under(c, p))) && !seen.some((k) => under(c, k)));
-  if (unconfirmed.length) return { ok: false, needsConfirm: unconfirmed, error: "확인이 필요한 항목" };
+  const asked: [string, string][] = [];
+  const ask = (p: string, g: string) => { if (!asked.some(([q]) => q === p)) asked.push([p, g]); };
+  for (const c of changed) for (const [g, ps] of RISKY) for (const p of ps) {
+    if (under(c, p)) { if (!isSafe(c, get(after, c.split(".")))) ask(c, g); }
+    else if (under(p, c) && !same(get(before, p.split(".")), get(after, p.split("."))) && !isSafe(p, get(after, p.split(".")))) ask(p, g);
+  }
+  const unconfirmed = asked.filter(([p]) => !seen.some((k) => under(p, k)));
+  if (unconfirmed.length) return { ok: false, needsConfirm: unconfirmed.map(([p]) => p), confirmGroups: Object.fromEntries(unconfirmed), error: "확인이 필요한 항목" };
   // Validate with the bot's own loader on a temp copy (zod defaults, enums, regexes, allowlist filtering).
   const tmp = `${CONFIG_FILE}.app-save.${process.pid}.check.json`;
   fs.writeFileSync(tmp, text, { mode: 0o600 });

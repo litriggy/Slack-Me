@@ -7,7 +7,7 @@
 //   ClaudeBackend   the LLMBackend for claude (runClaude's cwd, stdin, timeout and error texts)
 //   ReviewArgs      review.ts agyArgs / codeReviewArgs / verifyArgs, byte for byte (vectors llm-review)
 //   ReviewStages    the ReviewEngine for the three PR review stages, exactly as ReviewStage's doc pins them (SEAMS L3)
-//   RoleRouter      role → backend from config backends.roles on RoleEligibility: refuses, never falls back
+//   RoleRouter      role → backend from RoleEligibility: refuses, never falls back
 //   Detect          claude/codex/agy detection, versions and login state (`doctor`, state/backends.json)
 import SlackMeKit
 

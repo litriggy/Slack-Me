@@ -15,7 +15,7 @@
     "src/chat-decisions.ts": "9f6fcca782c158069d0a96e6b8a1dad88fdf1b9ac88dedd70de74ab6d5d521ab",
     "src/claude.ts": "91cb66a32003623fc0a6987eead3063e662601399d0c169ccae2e6491ef5795a",
     "src/cli.ts": "35d08f75decd8d9cbfd1001a557c637b962d82f7b9a0b14154212f5fe0ad2b40",
-    "src/config.ts": "d82c6926d5a2b6fcdcc00f9329bf89f1088eca9dc5f37b96076df7a9d63630a8",
+    "src/config.ts": "d375ef8b23d721d95b22eec0164e6ec0aa2685e5f36e5da2f46dca1d0d965a04",
     "src/connector-env.ts": "78acb01bb64121c431d7da88dae31d2a750ceedcf06eb933ace86613f53e04b7",
     "src/core.ts": "c6eb6576905dde6329ea266ce674fc713542070f8fdcfd4e569116c7c986c54a",
     "src/docs.ts": "c35f88e56878f68304339931ee28629c45c88088cb09c094274ff10e2c56f165",
@@ -70,7 +70,7 @@
     "scripts/parity/render-tour.ts": "44d58169f89e54f9a9b17311f621c54068a9009497e2f4e4d186cd00e5aea7cc",
     "scripts/parity/review-pure.ts": "75cac6d94ce903b777c6c78ba93964a3790b285c200a847a164ec6db67fe4da9",
     "scripts/parity/review-stubs.ts": "a939b6f6651067da154a86785ef4d9395666ea428e69c832d07874d5bb5269ef",
-    "scripts/parity/save-ops.ts": "68502d5d7151de1c472e1ed8753cf47efaeefc828d0b5a732c7804c232db2a1b",
+    "scripts/parity/save-ops.ts": "6acf3bc466e7dba3a0656b0d53b9278d9367b6cb5a9c35c7e35124c0580d7cbd",
     "scripts/parity/slack-connector.ts": "9f6fd9e1efd2d5e19c663fbf97fedbd66e1bdd4186cf16f7134eb8034887bd57"
   }
 }

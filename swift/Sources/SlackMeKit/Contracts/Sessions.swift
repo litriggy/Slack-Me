@@ -25,13 +25,6 @@ public struct OwnerTurn: Sendable, Equatable {
   }
 }
 
-/// One session source. Its cursor is opaque JSON, stored per source in state/importers.json.
-public protocol SessionSource: Sendable {
-  var id: String { get }
-  /// New owner turns under `roots` (project allowlist, prefix match) since `cursor`, and the next cursor.
-  func discover(roots: [String], cursor: JSONValue?) async throws -> (turns: [OwnerTurn], cursor: JSONValue)
-}
-
 /// One line of state/claude-sessions.queue: a POINTER to a transcript, never content. Field names are exactly what the
 /// global Claude Code hook writes today with
 ///   jq -c '{session_id, transcript_path, cwd, hook_event_name, reason, trigger, at: (now|floor)}'

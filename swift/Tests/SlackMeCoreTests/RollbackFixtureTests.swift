@@ -99,7 +99,7 @@ struct RollbackFixtureTests {
     try pin("reviews.json", try FS.readText(root.paths.state("reviews.json")))
   }
 
-  @Test("config.json as slackme-save writes it with the Swift-only blocks (backends, importers, sessionMemory)")
+  @Test("config.json as slackme-save writes it with the Swift-only blocks (backends, sessionMemory)")
   func config() async throws {
     let base = try TempDataRoot.makeTempDir("acs-rollback-cfg-")
     defer { FS.rm(base, recursive: true) }
@@ -110,12 +110,12 @@ struct RollbackFixtureTests {
     let paths = Paths(codeRoot: TestRepo.root, dataRoot: data)
     let env = BotEnv.load(paths: paths, base: ["PATH": "/usr/bin:/bin", "HOME": base, "SLACKME_DATA_ROOT": data])
     let changes: JSONValue = [
-      ["path": ["backends", "slack"], "value": "webapi"], ["path": ["importers", "claude", "enabled"], "value": true],
+      ["path": ["backends", "slack"], "value": "webapi"],
       ["path": ["sessionMemory", "enabled"], "value": true], ["path": ["sessionMemory", "audience"], "value": "owner"],
     ]
     let op: JSONValue = [
       "kind": "config", "mode": "patch", "baseSha": .string(sha256Hex(bytes: try FS.readFile(file))), "changes": changes,
-      "confirmedPaths": ["backends", "importers", "sessionMemory"],
+      "confirmedPaths": ["backends", "sessionMemory"],
     ]
     let reply = await Save.handle(Array(JSONWriter.stringify(op).utf8), Save.Context(paths: paths, env: env, home: base, guardBinary: "/nonexistent/slackme-guard"))
     #expect((try JSONParser.parse(reply))["ok"] == true, "\(reply)")

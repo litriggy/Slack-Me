@@ -56,7 +56,6 @@ public enum ConfigLoader {
     let out = zParseValue(raw, schema, path: [], issues: &issues)
     // Swift-only blocks: validated with the same rules (TS ignores them).
     var backends = Config.Backends()
-    var importers = Config.Importers()
     var sessionMemory = Config.SessionMemory()
     var hub = Config.Hub()
     var mcpServers: [Config.MCPServer] = []
@@ -65,9 +64,6 @@ public enum ConfigLoader {
     if issues.isEmpty, case let .object(o)? = out {
       if let b = o["backends"], let parsed = zParseValue(b, backendsSchema, path: ["backends"], issues: &issues) {
         backends = decodeBackends(parsed)
-      }
-      if let i = o["importers"], let parsed = zParseValue(i, importersSchema, path: ["importers"], issues: &issues) {
-        importers = decodeImporters(parsed)
       }
       if let m = o["sessionMemory"], let parsed = zParseValue(m, sessionMemorySchema, path: ["sessionMemory"], issues: &issues) {
         sessionMemory = decodeSessionMemory(parsed)
@@ -91,7 +87,6 @@ public enum ConfigLoader {
     guard issues.isEmpty, case let .object(o)? = out else { throw .invalid(issues) }
     var cfg = decode(o)
     cfg.backends = backends
-    cfg.importers = importers
     cfg.sessionMemory = sessionMemory
     cfg.hub = hub
     cfg.mcpServers = mcpServers
@@ -166,7 +161,7 @@ public enum ConfigLoader {
       ("trigger", obj([
         ("channels", ZField(schema: .array(.string(regex: JSRegex(#"^[CG][A-Z0-9]+$"#))), presence: .defaulted([]))),
         ("questionChannels", ZField(schema: strings(), presence: .defaulted([]))),
-        ("dms", bool(false)), ("poster", en(["mcp", "bot"], "mcp")), ("posterModel", str("haiku")),
+        ("dms", bool(false)), ("posterModel", str("haiku")),
         ("postMode", en(["live", "shadow"], "live")), ("markPosts", bool(false)),
         ("maxRepliesPerThread", intField(0, [.min(0)])),
       ], .prefaulted([:]))),
@@ -208,33 +203,13 @@ public enum ConfigLoader {
 
   // MARK: the Swift-only blocks (strict: an unknown key, e.g. "gemini", is refused)
 
-  private static func role(_ r: ModelRole, _ d: Config.BackendID) -> (String, ZField) {
-    (r.rawValue, en(RoleEligibility.allowed(r).map(\.rawValue), d.rawValue))
-  }
-  private static func perBackend() -> ZField {
-    obj(Config.BackendID.allCases.map { ($0.rawValue, ZField(schema: .string(regex: nil), presence: .optional)) }, .prefaulted([:]), mode: .strict)
-  }
-
   static let backendsSchema: ZSchema = .object(
     [
-      ("roles", obj([
-        role(.answer, .claude), role(.router, .claude), role(.scope, .claude), role(.text, .claude),
-        role(.reviewA, .agy), role(.reviewB, .claude), role(.reviewVerify, .claude),
+      ("bins", obj([
+        ("claude", ZField(schema: .string(regex: nil), presence: .optional)), ("codex", ZField(schema: .string(regex: nil), presence: .optional)),
       ], .prefaulted([:]), mode: .strict)),
-      ("models", perBackend()),
-      ("bins", perBackend()),
       ("slack", en(Config.SlackTransport.allCases.map(\.rawValue), "connector")),
     ], mode: .strict)
-
-  /// An importer this build has (claude) may be switched; the others (codex, agy: a later wave, plan §11.A) must stay
-  /// off. `processWith` runs a text role, so it takes RoleEligibility.allowed(.text).
-  private static func importer(_ source: Config.BackendID, enabled: Bool) -> ZField {
-    let toggle = Config.Importers.implemented.contains(source)
-      ? bool(enabled) : ZField(schema: .oneOf([.bool(false)]), presence: .defaulted(.bool(false)))
-    return obj([("enabled", toggle), ("processWith", en(RoleEligibility.allowed(.text).map(\.rawValue), "claude"))], .prefaulted([:]), mode: .strict)
-  }
-  static let importersSchema: ZSchema = .object(
-    [("claude", importer(.claude, enabled: true)), ("codex", importer(.codex, enabled: false)), ("agy", importer(.agy, enabled: false))], mode: .strict)
 
   private static func positiveInt(_ d: Int) -> ZField { intField(Double(d), [.positive]) }
   static let sessionMemorySchema: ZSchema = .object(
@@ -371,7 +346,7 @@ public enum ConfigLoader {
         timeoutSec: i(an, "timeoutSec"), maxConcurrent: i(an, "maxConcurrent"), threadMessages: i(an, "threadMessages")),
       trigger: .init(
         channels: a(t, "channels"), questionChannels: a(t, "questionChannels"), dms: b(t, "dms"),
-        poster: Config.Poster(rawValue: s(t, "poster")) ?? .mcp, posterModel: s(t, "posterModel"),
+        posterModel: s(t, "posterModel"),
         postMode: Config.PostMode(rawValue: s(t, "postMode")) ?? .live, markPosts: b(t, "markPosts"),
         maxRepliesPerThread: i(t, "maxRepliesPerThread")),
       poll: o["poll"]?.objectValue.map {
@@ -390,40 +365,17 @@ public enum ConfigLoader {
         doc: r["doc"]?.objectValue.map { .init(id: s($0, "id"), bodyId: s($0, "bodyId"), anchorId: $0["anchorId"]?.stringValue, url: s($0, "url")) },
         site: r["site"]?.objectValue.map { .init(slug: s($0, "slug"), url: s($0, "url")) }),
       backends: .init(),
-      importers: .init(),
       sessionMemory: .init(),
       hub: .init(),
       extra: extra)
   }
 
-  private static func backendID(_ o: JSObject, _ k: String, _ d: Config.BackendID) -> Config.BackendID {
-    Config.BackendID(rawValue: s(o, k)) ?? d
-  }
-
   private static func decodeBackends(_ v: JSONValue) -> Config.Backends {
     var out = Config.Backends()
     guard let o = v.objectValue else { return out }
-    let r = ob(o, "roles")
-    for role in ModelRole.allCases { out.roles[role] = backendID(r, role.rawValue, out.roles[role]) }
-    func per(_ x: JSObject) -> Config.PerBackend {
-      Config.PerBackend(claude: x["claude"]?.stringValue, codex: x["codex"]?.stringValue, agy: x["agy"]?.stringValue)
-    }
-    out.models = per(ob(o, "models"))
-    out.bins = per(ob(o, "bins"))
+    let bins = ob(o, "bins")
+    out.bins = Config.Bins(claude: bins["claude"]?.stringValue, codex: bins["codex"]?.stringValue)
     out.slack = Config.SlackTransport(rawValue: s(o, "slack")) ?? .connector
-    return out
-  }
-
-  private static func decodeImporters(_ v: JSONValue) -> Config.Importers {
-    var out = Config.Importers()
-    guard let o = v.objectValue else { return out }
-    func imp(_ k: String, _ d: Config.Importer) -> Config.Importer {
-      guard let x = o[k]?.objectValue else { return d }
-      return .init(enabled: b(x, "enabled"), processWith: backendID(x, "processWith", .claude))
-    }
-    out.claude = imp("claude", out.claude)
-    out.codex = imp("codex", out.codex)
-    out.agy = imp("agy", out.agy)
     return out
   }
 

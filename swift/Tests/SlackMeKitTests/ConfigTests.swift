@@ -1,11 +1,11 @@
-// config.ts loadConfig parity (zod output, issues, ZodError.message) plus the Swift-only blocks (backends, importers,
+// config.ts loadConfig parity (zod output, issues, ZodError.message) plus the Swift-only blocks (backends,
 // sessionMemory) that TS keeps as unknown keys.
 import Foundation
 import SlackMeTesting
 import Testing
 
 /// Top-level blocks only Swift validates (TS passes them through untouched).
-private let swiftOnly: Set<String> = ["backends", "importers", "sessionMemory"]
+private let swiftOnly: Set<String> = ["backends", "sessionMemory"]
 
 @Suite("config")
 struct ConfigTests {
@@ -74,16 +74,20 @@ struct ConfigTests {
     #expect(cfg.trigger.postMode == .shadow)
   }
 
-  @Test("backends: defaults are today's behaviour; a role may only be set to a backend this build runs for it")
+  @Test("backends: the Slack transport and the CLI paths; roles and models are no settings (RoleEligibility fixes them)")
   func backends() throws {
     let d = Config.defaults.backends
-    #expect(d.roles.answer == .claude && d.roles.reviewA == .agy && d.slack == .connector)
-    let ok = try ConfigLoader.parse(text: #"{"backends":{"roles":{"reviewA":"agy"},"bins":{"agy":"/opt/agy","codex":"/x/codex"},"models":{"claude":"opus"},"slack":"webapi"}}"#)
-    #expect(ok.backends.bins.agy == "/opt/agy" && ok.backends.bins.codex == "/x/codex" && ok.backends.models.claude == "opus" && ok.backends.slack == .webapi)
-    // Not implemented yet (codex/agy as general backends): refused, never silently run on Claude.
-    let e = try #require(throws: ConfigError.self) { try ConfigLoader.parse(text: #"{"backends":{"roles":{"text":"codex","answer":"agy"}}}"#) }
-    #expect(e.issues?.map(\.pathString) == ["backends.roles.answer", "backends.roles.text"])
-    #expect(e.issues?.first?.message == #"Invalid input: expected "claude""#)
+    #expect(d.slack == .connector && d.bins == Config.Bins())
+    let ok = try ConfigLoader.parse(text: #"{"backends":{"bins":{"claude":"/opt/claude","codex":"/x/codex"},"slack":"webapi"}}"#)
+    #expect(ok.backends.bins.claude == "/opt/claude" && ok.backends.bins.codex == "/x/codex" && ok.backends.slack == .webapi)
+    // agy's path has one key, review.agyBin; a key that is no setting is refused, not dropped.
+    for (text, path) in [
+      (#"{"backends":{"bins":{"agy":"/opt/agy"}}}"#, ["backends", "bins"]), (#"{"backends":{"roles":{"answer":"claude"}}}"#, ["backends"]),
+      (#"{"backends":{"models":{"claude":"opus"}}}"#, ["backends"]),
+    ] {
+      let e = try #require(throws: ConfigError.self) { try ConfigLoader.parse(text: text) }
+      #expect(e.issues?.first?.object["code"] == "unrecognized_keys" && e.issues?.first?.object["path"] == .strings(path), "\(text)")
+    }
     // No Gemini anywhere: an unknown key is refused, not dropped.
     let g = try #require(throws: ConfigError.self) { try ConfigLoader.parse(text: #"{"backends":{"bins":{"gemini":"/x"}}}"#) }
     #expect(g.issues?.first?.object == JSObject([
@@ -91,14 +95,10 @@ struct ConfigTests {
     ]))
   }
 
-  @Test("importers: claude on by default; codex/agy importers are not in this build and must stay off")
-  func importers() throws {
-    let d = Config.defaults.importers
-    #expect(d.claude.enabled && !d.codex.enabled && !d.agy.enabled)
-    let off = try ConfigLoader.parse(text: #"{"importers":{"claude":{"enabled":false}}}"#)
-    #expect(!off.importers.claude.enabled)
-    let e = try #require(throws: ConfigError.self) { try ConfigLoader.parse(text: #"{"importers":{"codex":{"enabled":true,"processWith":"codex"}}}"#) }
-    #expect(e.issues?.map(\.message) == ["Invalid input: expected false", #"Invalid input: expected "claude""#])
+  @Test("importers is no setting: the key loads as any unknown top-level block, kept raw")
+  func importersGone() throws {
+    let cfg = try ConfigLoader.parse(text: #"{"importers":{"codex":{"enabled":true}}}"#)
+    #expect(cfg[block: "importers"] == ["codex": ["enabled": true]])
   }
 
   @Test("sessionMemory: absent → the named defaults; present → typed; invalid → zod-style issues under sessionMemory")
@@ -214,18 +214,21 @@ struct ConfigTests {
     for role in ModelRole.allCases {
       #expect(Set(RoleEligibility.implemented(role)).isSubset(of: RoleEligibility.permitted(role)), "\(role)")
       #expect(!RoleEligibility.allowed(role).isEmpty, "\(role)")
-      #expect(RoleEligibility.isAllowed(Config.defaults.backends.roles[role], for: role), "default for \(role)")
+      #expect(RoleEligibility.allowed(role) == [RoleEligibility.backend(for: role)], "one backend runs \(role)")
     }
     for role in [ModelRole.answer, .reviewB, .reviewVerify] { #expect(RoleEligibility.permitted(role) == [.claude]) }
     #expect(RoleEligibility.implementedBackends == [.claude])
     #expect(Config.BackendID.allCases == [.claude, .codex, .agy])
   }
 
-  @Test("risky paths: the TS groups plus backends, mcpServers, answerSkills and rex (실행), importers, sessionMemory and hub (비공개 자료); a pack group joins by label")
+  @Test("risky paths: the TS groups plus backends, mcpServers, answerSkills and rex (실행), sessionMemory and hub (비공개 자료); a pack group joins by label")
   func risky() {
     let g = ConfigRisk.groups(pack: [RiskyPaths(group: "실행", paths: ["fake.block", "mcpServers"]), RiskyPaths(group: "새 그룹", paths: ["x"])])
     #expect(g.first { $0.group == "실행" }?.paths == ["review.agyBin", "review.repos", "repos", "backends", "mcpServers", "answerSkills", "rex", "fake.block"], "a path the group has already is not repeated")
-    #expect(g.first { $0.group == "비공개 자료" }?.paths.suffix(3) == ["importers", "sessionMemory", "hub"])
+    #expect(g.first { $0.group == "비공개 자료" }?.paths.suffix(4) == ["knowledge.teamAuthors", "review.agyFullCheckout", "sessionMemory", "hub"])
+    #expect(g.first { $0.group == "비용" }.map { ["trigger.posterModel", "review.codeReviewLevel"].allSatisfy($0.paths.contains) } == true)
+    #expect(ConfigRisk.isSafe("trigger.postMode", after: "shadow") && !ConfigRisk.isSafe("trigger.postMode", after: "live"))
+    #expect(ConfigRisk.isSafe("trigger.markPosts", after: true) && !ConfigRisk.isSafe("trigger.markPosts", after: false) && !ConfigRisk.isSafe("trigger.dms", after: false))
     #expect(g.last?.group == "새 그룹")
   }
 }

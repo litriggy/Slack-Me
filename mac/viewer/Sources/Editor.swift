@@ -162,8 +162,6 @@ final class DocsModel: ObservableObject {
   @Published private(set) var note: (String, Level)?
   /// Called after a config save went through (the settings model reloads, the supervisor restarts the bot when idle).
   var onConfigSaved: (() -> Void)?
-  /// Settings-page risk check for raw JSON saves.
-  var confirmConfig: ((_ old: String, _ new: String) -> ConfirmResult)?
 
   var dirty: Bool { text != loaded }
   /// A doc the save script knows can be written even before it exists (saving creates it).
@@ -219,16 +217,9 @@ final class DocsModel: ObservableObject {
         note = ("JSON 형식이 맞지 않아요", .bad)
         return
       }
-      var confirmed: [String] = []
-      if let check = confirmConfig {
-        switch check(loaded, sent) {
-        case .cancel: return
-        case .proceed(let ids): confirmed = ids
-        }
-      }
       saving = true
       let old = try? JSONSerialization.jsonObject(with: Data(loaded.utf8))
-      sendConfig(["kind": "config", "mode": "replace", "baseSha": base, "text": sent], confirmed: confirmed, old: old, new: new) { [weak self] reply in
+      sendConfig(["kind": "config", "mode": "replace", "baseSha": base, "text": sent], confirmed: [], old: old, new: new) { [weak self] reply in
         self?.finish(reply, f, sent)
       }
     } else {

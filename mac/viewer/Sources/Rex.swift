@@ -249,9 +249,8 @@ let rexSettingsSection = SettingsSection(
   id: "rex", title: "원격 (Rex)", icon: "server.rack",
   about: "다른 컴퓨터의 Rex 터미널: 읽기를 켜면 답할 때 그 내용을 참고하고, 명령 실행은 항상 내 ✅ 승인 뒤에만 해요 (Swift 봇)", fields: [
     Field(
-      path: ["rex", "hosts"], label: "원격 호스트", kind: .list, help: "rex hosts의 이름이나 서버 주소 · 읽기는 답변에 쓰이고, 실행은 항상 ✅ 승인 뒤에만 해요",
-      risk: .runsCode, fallback: [Any]()),
-    Field(path: ["rex", "bin"], label: "rex 실행 파일", kind: .text, help: "비워 두면 PATH와 Rex 앱 안에서 찾아요", risk: .runsCode, optional: true),
+      path: ["rex", "hosts"], label: "원격 호스트", kind: .list, help: "rex hosts의 이름이나 서버 주소 · 읽기는 답변에 쓰이고, 실행은 항상 ✅ 승인 뒤에만 해요", fallback: [Any]()),
+    Field(path: ["rex", "bin"], label: "rex 실행 파일", kind: .text, help: "비워 두면 PATH와 Rex 앱 안에서 찾아요", optional: true),
   ])
 
 /// 원격 호스트: the hosts with their switches, 추가, Rex에서 불러오기. Every change is an edit of rex.hosts, saved (with the
@@ -414,8 +413,8 @@ func rexSelftest(_ check: (String, Bool) -> Void) {
   check("settings: the confirm names a host's about, cut short",
     RexRules.summary(RexHost.json(described)) == "devbox(읽기 — 검증자 노드 로그), studio(읽기)"
       && RexRules.summary([["server": "x", "about": String(repeating: "가", count: 30)]]) == "x(읽기 — \(String(repeating: "가", count: 20))…)")
-  check("settings: the section edits rex.hosts and rex.bin, both risky (실행)",
-    rexSettingsSection.fields.map(\.id) == ["rex.hosts", "rex.bin"] && rexSettingsSection.fields.allSatisfy { $0.risk == .runsCode }
+  check("settings: the section edits rex.hosts and rex.bin",
+    rexSettingsSection.fields.map(\.id) == ["rex.hosts", "rex.bin"]
       && rexSettingsSection.about.contains("✅"))
 }
 #endif

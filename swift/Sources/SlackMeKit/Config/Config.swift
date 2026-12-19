@@ -1,17 +1,16 @@
 import Foundation
 
 /// config/slackme.json, parsed exactly as config.ts `loadConfig` does (zod schema, defaults, validation messages, the
-/// allowlist filtering), plus the Swift-only top-level keys `backends`, `importers`, `sessionMemory`, `hub`,
-/// `mcpServers`, `answerSkills` and `rex` (TS keeps them as unknown keys).
+/// allowlist filtering), plus the Swift-only top-level keys `backends`, `sessionMemory`, `hub`, `mcpServers`,
+/// `answerSkills` and `rex` (TS keeps them as unknown keys).
 ///
 /// `json` is what TS `loadConfig()` returns, byte for byte when stringified: known blocks in schema order with
-/// defaults, unknown nested keys dropped, unknown TOP-LEVEL keys (pack blocks, backends, importers) kept as given.
+/// defaults, unknown nested keys dropped, unknown TOP-LEVEL keys (pack blocks, backends) kept as given.
 /// Mutable on purpose (tests change fields as TS tests do); `json` is re-derived from the typed fields.
 public struct Config: Sendable {
   public enum Pronoun: String, Sendable, CaseIterable { case he, she, they }
   public enum Effort: String, Sendable, CaseIterable { case low, medium, high, xhigh, max }
   public enum CodeReviewLevel: String, Sendable, CaseIterable { case low, medium, high, xhigh }
-  public enum Poster: String, Sendable, CaseIterable { case mcp, bot }
   public enum PostMode: String, Sendable, CaseIterable { case live, shadow }
 
   /// Who the bot speaks as (empty name → APPROVER_NAME, else "the owner": Persona.principal).
@@ -75,16 +74,14 @@ public struct Config: Sendable {
     public var channels: [String]
     public var questionChannels: [String]
     public var dms: Bool
-    public var poster: Poster
     public var posterModel: String
     public var postMode: PostMode
     public var markPosts: Bool
     public var maxRepliesPerThread: Int
-    public init(channels: [String], questionChannels: [String], dms: Bool, poster: Poster, posterModel: String, postMode: PostMode, markPosts: Bool, maxRepliesPerThread: Int) {
+    public init(channels: [String], questionChannels: [String], dms: Bool, posterModel: String, postMode: PostMode, markPosts: Bool, maxRepliesPerThread: Int) {
       self.channels = channels
       self.questionChannels = questionChannels
       self.dms = dms
-      self.poster = poster
       self.posterModel = posterModel
       self.postMode = postMode
       self.markPosts = markPosts
@@ -200,89 +197,26 @@ public struct Config: Sendable {
   /// The Slack transport: the claude.ai connector (default for new installs, plan §10) or the Web API (user token).
   public enum SlackTransport: String, Sendable, CaseIterable { case connector, webapi }
 
-  /// Which backend runs each model role (RoleRouter, agent A). Every value is within RoleEligibility (the loader
-  /// refuses anything else).
-  public struct Roles: Sendable, Equatable {
-    public var answer: BackendID = .claude
-    public var router: BackendID = .claude
-    public var scope: BackendID = .claude
-    public var text: BackendID = .claude
-    public var reviewA: BackendID = .agy
-    public var reviewB: BackendID = .claude
-    public var reviewVerify: BackendID = .claude
-    public init() {}
-    public subscript(role: ModelRole) -> BackendID {
-      get {
-        switch role {
-        case .answer: answer
-        case .router: router
-        case .scope: scope
-        case .text: text
-        case .reviewA: reviewA
-        case .reviewB: reviewB
-        case .reviewVerify: reviewVerify
-        }
-      }
-      set {
-        switch role {
-        case .answer: answer = newValue
-        case .router: router = newValue
-        case .scope: scope = newValue
-        case .text: text = newValue
-        case .reviewA: reviewA = newValue
-        case .reviewB: reviewB = newValue
-        case .reviewVerify: reviewVerify = newValue
-        }
-      }
-    }
-  }
-
-  /// One optional string per backend (backends.models, backends.bins): no other key is accepted.
-  public struct PerBackend: Sendable, Equatable {
+  /// Executable paths for the model CLIs (they come first in CLI detection). agy's is `review.agyBin`, its one key.
+  public struct Bins: Sendable, Equatable {
     public var claude: String?
     public var codex: String?
-    public var agy: String?
-    public init(claude: String? = nil, codex: String? = nil, agy: String? = nil) {
+    public init(claude: String? = nil, codex: String? = nil) {
       self.claude = claude
       self.codex = codex
-      self.agy = agy
     }
     public subscript(id: BackendID) -> String? {
       switch id {
       case .claude: claude
       case .codex: codex
-      case .agy: agy
+      case .agy: nil
       }
     }
   }
 
   public struct Backends: Sendable, Equatable {
-    public var roles = Roles()
-    /// Model overrides per backend (meaning defined by agent A).
-    public var models = PerBackend()
-    /// Executable paths per backend (config bins come first in CLI detection; risky like review.agyBin).
-    public var bins = PerBackend()
+    public var bins = Bins()
     public var slack: SlackTransport = .connector
-    public init() {}
-  }
-
-  /// One session importer (plan §5): opt-in per (source, processing backend).
-  public struct Importer: Sendable, Equatable {
-    public var enabled: Bool
-    public var processWith: BackendID
-    public init(enabled: Bool, processWith: BackendID = .claude) {
-      self.enabled = enabled
-      self.processWith = processWith
-    }
-  }
-
-  /// Session sources: claude (Claude Code, on by default), codex and agy (off; later wave, plan §11.A).
-  public struct Importers: Sendable, Equatable {
-    /// The importers this build has; the loader refuses enabling any other.
-    public static let implemented: [BackendID] = [.claude]
-    public var claude = Importer(enabled: true)
-    public var codex = Importer(enabled: false)
-    public var agy = Importer(enabled: false)
     public init() {}
   }
 
@@ -417,7 +351,6 @@ public struct Config: Sendable {
   public var knowledge: Knowledge
   public var review: Review
   public var backends: Backends
-  public var importers: Importers
   public var sessionMemory: SessionMemory
   public var hub: Hub
   /// `mcpServers`, in the file's key order (none: no local MCP servers; the block also stays raw in `extra`).
@@ -432,7 +365,7 @@ public struct Config: Sendable {
   public var answerSkills: Bool = false
   /// `rex` (Swift only, RexConfig.swift): remote Rex hosts. nil: the key is absent (nothing changes).
   public var rex: Rex?
-  /// Unknown top-level keys as given, in order (pack blocks, and `backends`/`importers` raw).
+  /// Unknown top-level keys as given, in order (pack blocks, and `backends` raw).
   public var extra: JSObject
 
   /// The block a pack owns (or any unknown top-level key), raw.
@@ -466,7 +399,7 @@ extension Config {
     ]
     o["trigger"] = [
       "channels": strs(trigger.channels), "questionChannels": strs(trigger.questionChannels), "dms": .bool(trigger.dms),
-      "poster": .string(trigger.poster.rawValue), "posterModel": .string(trigger.posterModel),
+      "posterModel": .string(trigger.posterModel),
       "postMode": .string(trigger.postMode.rawValue), "markPosts": .bool(trigger.markPosts),
       "maxRepliesPerThread": int(trigger.maxRepliesPerThread),
     ]

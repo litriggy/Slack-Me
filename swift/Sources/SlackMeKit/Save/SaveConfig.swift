@@ -5,6 +5,14 @@
 import Darwin
 
 extension Save {
+  /// {"kind":"risky"}: the table a config save asks by (ConfigRisk with the pack's groups), for the app's hints. The
+  /// decision stays with saveConfig: the app shows what needsConfirm names.
+  static func riskyTable(_ ctx: Context) async throws -> JSObject {
+    let info = try await packParts(ctx, configFile: ctx.paths.configFile).info
+    let groups = ConfigRisk.groups(pack: info.riskyPaths).map { g -> JSONValue in ["group": .string(g.group), "paths": .array(g.paths.map { .string($0) })] }
+    return ["ok": true, "groups": .array(groups)]
+  }
+
   static func saveConfig(_ op: JSObject, _ ctx: Context) async throws -> JSObject {
     let file = ctx.paths.configFile
     let info = try await packParts(ctx, configFile: file).info
@@ -42,21 +50,40 @@ extension Save {
     }
     let changed = diffPaths(before, after, [])
     if changed.isEmpty { return ["ok": true, "sha": .string(rawSha), "changed": []] }
-    let risky = ConfigRisk.groups(pack: info.riskyPaths).flatMap(\.paths)
     let under = { (c: String, p: String) in jsStrictEquals(c, p) || jsStartsWith(c, "\(p).") }
+    // What needs the owner's confirm, with its group: a change at or under a risky path, and a risky path inside a
+    // block the change adds or drops whole (a review block written fresh with autoApprove on is asked, not slipped by).
+    var asked: [(path: String, group: String)] = []
+    func ask(_ path: String, _ group: String) {
+      if !asked.contains(where: { jsStrictEquals($0.path, path) }) { asked.append((path, group)) }
+    }
+    for c in changed {
+      for g in ConfigRisk.groups(pack: info.riskyPaths) {
+        for p in g.paths {
+          if under(c, p) {
+            if !ConfigRisk.isSafe(c, after: get(after, jsSplit(c, "."))) { ask(c, g.group) }
+          } else if under(p, c) {
+            let (was, now) = (get(before, jsSplit(p, ".")), get(after, jsSplit(p, ".")))
+            if !same(was, now) && !ConfigRisk.isSafe(p, after: now) { ask(p, g.group) }
+          }
+        }
+      }
+    }
     let seen = op["confirmedPaths"]
-    var unconfirmed: [String] = []
-    for c in changed where risky.contains(where: { under(c, $0) }) {
+    var unconfirmed: [(path: String, group: String)] = []
+    for c in asked {
       let confirmed: Bool
       switch seen {
       case nil, .null?: confirmed = false  // `op.confirmedPaths ?? []`
-      case let .array(a)?: confirmed = a.contains { k in (k.stringValue.map { jsStrictEquals(c, $0) } ?? false) || jsStartsWith(c, "\(jsToString(k)).") }
+      case let .array(a)?: confirmed = a.contains { k in (k.stringValue.map { jsStrictEquals(c.path, $0) } ?? false) || jsStartsWith(c.path, "\(jsToString(k)).") }
       default: throw JSThrown.type("seen.some is not a function")
       }
       if !confirmed { unconfirmed.append(c) }
     }
     if !unconfirmed.isEmpty {
-      return ["ok": false, "needsConfirm": .array(unconfirmed.map { .string($0) }), "error": "확인이 필요한 항목"]
+      var groups = JSObject()
+      for c in unconfirmed { groups[c.path] = .string(c.group) }
+      return ["ok": false, "needsConfirm": .array(unconfirmed.map { .string($0.path) }), "confirmGroups": .object(groups), "error": "확인이 필요한 항목"]
     }
     // The bot's own loader decides (zod defaults, enums, regexes, allowlist filtering), then the pack's check.
     let cfg: Config

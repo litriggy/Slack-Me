@@ -110,6 +110,7 @@ public enum Save {
     case .string("doc-import"): return try await importDoc(o, ctx)
     case .string("doc-delete"): return try deleteDoc(o, ctx)
     case .string("doc-import-link"): return try await importLink(o, ctx)
+    case .string("risky"): return try await riskyTable(ctx)
     default: return ["ok": false, "error": "알 수 없는 요청"]
     }
   }

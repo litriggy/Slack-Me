@@ -34,20 +34,31 @@ public enum HubDefaults {
   public static let maxDocsPerRun = 3
 }
 
-/// The app's risky config paths (scripts/app-save.ts RISKY): a change under any of them is saved only when the owner
-/// confirmed it. The TS groups verbatim, plus the Swift-only blocks: backends.*, mcpServers.*, answerSkills and rex.* in
-/// "실행" (programs the bot starts, like review.agyBin; what answering runs may do; remote hosts it reads and runs on),
-/// importers.*, sessionMemory.* and hub.* in "비공개 자료". A pack's riskyPaths join by group label (a path a group
-/// already has is not repeated).
+/// The risky config paths, the one table (the app asks the save tool, which answers needsConfirm): a change at or
+/// under any of them is saved only when the owner confirmed it. 말하기·승인 widens what is said or approved under the
+/// owner's name; 신원 is who the bot speaks as; 공개 is what it publishes; 실행 is programs the bot starts and hosts it
+/// reads and runs on (review.agyBin, repos, backends, mcpServers, answerSkills, rex); 비공개 자료 is what answering or
+/// review runs get to read; 비용 is model spend. A pack's riskyPaths join by group label (a path a group already has is
+/// not repeated).
 public enum ConfigRisk {
   public static let core: [RiskyPaths] = [
     RiskyPaths(group: "말하기·승인", paths: ["trigger.channels", "trigger.questionChannels", "trigger.dms", "trigger.postMode", "trigger.markPosts", "review.enabled", "review.autoApprove", "review.ownerAutoPost"]),
     RiskyPaths(group: "신원", paths: ["principal"]),
     RiskyPaths(group: "공개", paths: ["review.site", "review.doc"]),
     RiskyPaths(group: "실행", paths: ["review.agyBin", "review.repos", "repos", "backends", "mcpServers", "answerSkills", "rex"]),
-    RiskyPaths(group: "비공개 자료", paths: ["knowledge.chatDecisions.projects", "knowledge.ownerNotesDirs", "knowledge.ownerProfileFiles", "knowledge.channels", "importers", "sessionMemory", "hub"]),
-    RiskyPaths(group: "비용", paths: ["answer.model", "answer.deepEffort", "answer.quickModel", "answer.quickEffort", "answer.routerModel", "review.claudeModel", "review.agyModel", "knowledge.model", "knowledge.chatDecisions.model"]),
+    RiskyPaths(group: "비공개 자료", paths: ["knowledge.chatDecisions.projects", "knowledge.ownerNotesDirs", "knowledge.ownerProfileFiles", "knowledge.channels", "knowledge.teamAuthors", "review.agyFullCheckout", "sessionMemory", "hub"]),
+    RiskyPaths(group: "비용", paths: ["answer.model", "answer.deepEffort", "answer.quickModel", "answer.quickEffort", "answer.routerModel", "trigger.posterModel", "review.claudeModel", "review.codeReviewLevel", "review.agyModel", "knowledge.model", "knowledge.chatDecisions.model"]),
   ]
+
+  /// A change that only narrows what goes out under the owner's name needs no confirm: practice mode on
+  /// (trigger.postMode "shadow"), the bot mark on (trigger.markPosts true).
+  public static func isSafe(_ path: String, after: JSONValue?) -> Bool {
+    switch path {
+    case "trigger.postMode": after == .string("shadow")
+    case "trigger.markPosts": after == .bool(true)
+    default: false
+    }
+  }
 
   /// The groups in force: core, then each pack group appended to the group with its label (or added at the end).
   public static func groups(pack: [RiskyPaths] = []) -> [RiskyPaths] {

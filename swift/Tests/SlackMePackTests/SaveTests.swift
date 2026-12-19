@@ -167,7 +167,7 @@ struct SaveTests {
     #expect(r["error"] == "요청을 읽지 못했어요")
   }
 
-  @Test("save: the Swift-only blocks are risky too (backends ·실행·, importers and sessionMemory ·비공개 자료·)")
+  @Test("save: the Swift-only blocks are risky too (backends ·실행·, sessionMemory ·비공개 자료·)")
   func swiftOnlyRisky() async throws {
     let w = try SaveWorld()
     defer { w.remove() }
@@ -178,11 +178,22 @@ struct SaveTests {
     ]).0
     // A block the patch creates differs as a whole (TS diffPaths compares it with undefined): its top path.
     #expect(r["needsConfirm"] == ["sessionMemory", "backends"], "\(r)")
+    #expect(r["confirmGroups"] == ["sessionMemory": "비공개 자료", "backends": "실행"], "each path says its group: \(r)")
     let bad = await w.save([
       "kind": "config", "mode": "patch", "baseSha": .string(try sha(w.config)), "confirmedPaths": ["sessionMemory"],
       "changes": [["path": ["sessionMemory", "retention"], "value": "shred"]],
     ]).0
     #expect(bad["ok"] == false && bad["error"]?.stringValue?.hasPrefix("sessionMemory.retention: ") == true, "validated strictly: \(bad)")
+  }
+
+  @Test("risky: the table a config save asks by, for the app's hints (the core groups in order)")
+  func riskyTable() async throws {
+    let w = try SaveWorld()
+    defer { w.remove() }
+    let r = await w.save(["kind": "risky"]).0
+    #expect(r["ok"] == true, "\(r)")
+    #expect(r["groups"]?.arrayValue?.compactMap { $0["group"]?.stringValue } == ConfigRisk.core.map(\.group))
+    #expect(r["groups"]?.arrayValue?.first?["paths"] == .strings(ConfigRisk.core[0].paths))
   }
 
   @Test("save: one saver at a time (a fresh lock is busy, a stale one is taken over); an unchanged config is not written")

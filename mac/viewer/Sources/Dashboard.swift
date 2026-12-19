@@ -128,7 +128,6 @@ final class DashboardModel: ObservableObject {
       self.supervisor?.restartWhenIdle("Claude 연결")
     }
     link.onChange = { [weak self] in self?.recomputeClaude() }
-    docs.confirmConfig = { [weak self] old, new in self?.settings.confirmRaw(old: old, new: new) ?? .proceed([]) }
     imports.onChanged = { [weak self] in self?.refresh() }
     settings.onTutorial = { [weak self] in self?.openOnboarding() }
     setup.supervisor = supervisor

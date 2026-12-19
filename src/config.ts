@@ -104,7 +104,6 @@ const ConfigSchema = z.looseObject({
     questionChannels: z.array(z.string()).default([]),
     /** Also answer 1:1 DMs sent to the approver (group DMs never). Off-topic DMs are skipped silently. */
     dms: z.boolean().default(false),
-    poster: z.enum(["mcp", "bot"]).default("mcp"),
     posterModel: z.string().default("haiku"),
     /** live: post. shadow: write the answer to the log only (a shared install starts here). POST_MODE in .env wins. */
     postMode: z.enum(["live", "shadow"]).default("live"),

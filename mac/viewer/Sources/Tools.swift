@@ -450,7 +450,7 @@ enum ToolRules {
 
   /// The field the save goes through: mcpServers.<id>, risky (실행).
   static func field(_ id: String, _ name: String) -> Field {
-    Field(path: ["mcpServers", id], label: "도구 \(name)", kind: .map, risk: .runsCode)
+    Field(path: ["mcpServers", id], label: "도구 \(name)", kind: .map)
   }
 
   /// 빼기's config request: the entry deleted; and what the owner confirmed for it.
@@ -716,7 +716,7 @@ enum ToolRules {
   static func confirmText(name: String, server: [String: Any], replacing: Bool) -> String {
     let s = self.server("", server)
     func clip(_ t: String, _ n: Int) -> String { t.count > n ? String(t.prefix(n)) + "…" : t }
-    var lines = [Risk.runsCode.rawValue, "  • 도구 \(name)\(replacing ? " (지금 설정을 바꿔요)" : "")", "    실행: " + clip(commandLine(s.command, s.args), 400)]
+    var lines = [ConfirmWhy.text("실행"), "  • 도구 \(name)\(replacing ? " (지금 설정을 바꿔요)" : "")", "    실행: " + clip(commandLine(s.command, s.args), 400)]
     for k in s.env.keys.sorted() { lines.append("    환경: " + clip("\(k)=\(s.env[k] ?? "")", 120)) }
     lines.append("    답변 중에 써요: " + (s.tools.isEmpty ? "없음" : s.tools.joined(separator: ", ")))
     lines.append("    ✅ 후 실행: " + (s.approvalTools.isEmpty ? "없음" : s.approvalTools.joined(separator: ", ")))
@@ -1840,7 +1840,7 @@ func toolsSelftest(_ check: (String, Bool) -> Void) {
     ran[2] == ["tool", "install", pkgPath, "--data-root", D, "--set", "rpcUrl=https://rpc.fake.invalid", "--set", "accounts=acct-fake-1", "--set", "accounts=acct-fake-2",
       "--approval", "get_balance,send_tx", "--trust"])
   check("추가: the confirm names the command, each tool's mode and the key, under 실행",
-    asked.count == 1 && asked[0].hasPrefix(ToolRules.confirmTitle) && asked[0].contains(Risk.runsCode.rawValue)
+    asked.count == 1 && asked[0].hasPrefix(ToolRules.confirmTitle) && asked[0].contains(ConfirmWhy.text("실행"))
       && asked[0].contains("실행: /tmp/FAKE/data/tools/fake-chain/bin/fake-chain --rpc https://rpc.fake.invalid") && asked[0].contains("✅ 후 실행: get_balance, send_tx")
       && asked[0].contains("답변 중에 써요: 없음") && asked[0].contains("키 (.env): FAKE_CHAIN_KEY_FILE"))
   check("추가: mcpServers.fake-chain = the install's server, verbatim, through 설정's save",
@@ -1852,8 +1852,8 @@ func toolsSelftest(_ check: (String, Bool) -> Void) {
     events == ["config", "secret", "applied"] && applied == 1 && m.flow == nil && m.note?.1 == .ok && ran.last == ["tool", "list", "--data-root", D]
       && m.list.map(\.id) == ["fake-chain", "fake-notes"])
   let field = ToolRules.field("fake-chain", "Fake Chain")
-  check("the save's field: mcpServers.<id>, risky (실행), a block (no form check)",
-    field.path == ["mcpServers", "fake-chain"] && field.risk == .runsCode && field.id == "mcpServers.fake-chain")
+  check("the save's field: mcpServers.<id>, a block (no form check)",
+    field.path == ["mcpServers", "fake-chain"] && field.id == "mcpServers.fake-chain")
 
   // Cancelled at the confirm: a fresh install goes again, nothing is saved.
   ran = []

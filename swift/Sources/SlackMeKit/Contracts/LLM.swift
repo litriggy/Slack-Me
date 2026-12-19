@@ -3,7 +3,7 @@
 public typealias BackendID = Config.BackendID
 public typealias Effort = Config.Effort
 
-/// The model roles: the keys of config `backends.roles`.
+/// The model roles. Which backend runs each is fixed by RoleEligibility (no config key).
 public enum ModelRole: String, Sendable, CaseIterable {
   /// Answering from the repos (read-only tools + the pack's MCP).
   case answer
@@ -52,6 +52,9 @@ public enum RoleEligibility {
   }
 
   public static func isAllowed(_ backend: BackendID, for role: ModelRole) -> Bool { allowed(role).contains(backend) }
+
+  /// The backend that runs a role in this build: `allowed(role)` has exactly one.
+  public static func backend(for role: ModelRole) -> BackendID { allowed(role)[0] }
 
   /// Backends this build has an LLMBackend implementation for (codex/agy as general backends: interface and
   /// `doctor` detection only; agy's review-stage-A call is the legacy path, not a general backend).

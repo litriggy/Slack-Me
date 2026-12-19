@@ -1,19 +1,25 @@
-// 설정: the bot's config file as a form, one section at a time. Saves go through the bot's own save tool (app-save.ts or slackme-save)
-// (validated with the bot's zod schema, written atomically, previous version kept in state/edits/). Changes that widen
-// what the bot does under the owner's name, run programs, feed private material to the answering model or cost more are
-// listed for a confirm first; paths the form does not know (mcpServers …) the save tool names, and sendConfig asks. A
-// saved config applies at the bot's next start: the app restarts it as soon as nothing is in flight.
+// 설정: the bot's config file as a form, one section at a time. Saves go through the bot's own save tool (slackme-save)
+// (validated with the bot's schema, written atomically, previous version kept in state/edits/). Which changes need a
+// confirm is the save tool's table alone (ConfigRisk): it names them (needsConfirm, with each one's group) and
+// sendConfig shows them, old → new, before the same request goes again. A saved config applies at the bot's next
+// start: the app restarts it as soon as nothing is in flight.
 
 import AppKit
 import SwiftUI
 
-/// Why a change needs a second look (shown in the confirm, grouped).
-enum Risk: String {
-  case identity = "봇이 누구로 말하는지"
-  case asOwner = "내 이름으로 답하거나 승인하는 범위"
-  case runsCode = "실행하는 프로그램과 접속하는 곳"
-  case privateData = "답변 모델이 읽게 되는 내 자료"
-  case cost = "모델 비용"
+/// Why the save tool asks (a group of its ConfigRisk table), in the confirm's words.
+enum ConfirmWhy {
+  static func text(_ group: String) -> String {
+    switch group {
+    case "말하기·승인": return "내 이름으로 답하거나 승인하는 범위"
+    case "신원": return "봇이 누구로 말하는지"
+    case "공개": return "봇이 공개하는 것"
+    case "실행": return "실행하는 프로그램과 접속하는 곳"
+    case "비공개 자료": return "답변 모델이 읽게 되는 내 자료"
+    case "비용": return "모델 비용"
+    default: return group  // a pack's own group, by its label
+    }
+  }
 }
 
 struct Field: Identifiable {
@@ -33,13 +39,10 @@ struct Field: Identifiable {
   let label: String
   let kind: Kind
   var help = ""
-  var risk: Risk? = nil
   /// Text that may be left empty: empty removes the key.
   var optional = false
   /// What the bot uses while the key is absent (shown, and setting it is no change).
   var fallback: Any? = nil
-  /// Only this change (old, new; absent → fallback) needs the confirm, e.g. switching to live.
-  var riskIf: ((Any?, Any?) -> Bool)? = nil
   var id: String { path.joined(separator: ".") }
 
   /// A value as the confirm shows it: an option's name, else shortValue.
@@ -63,34 +66,38 @@ private let efforts = ["low", "medium", "high", "xhigh", "max"]
 /// review.codeReviewLevel (ConfigSchema): no "max".
 private let reviewLevels = ["low", "medium", "high", "xhigh"]
 
-/// The outcome of the app's own check before a config save: the field paths the owner saw and accepted.
-enum ConfirmResult { case cancel, proceed([String]) }
-
-/// Paths the save script still wants confirmed (it is stricter in places, e.g. lowering a cap): shown old → new from
-/// the SAME request that will be resent.
+/// The confirm for what the save tool names (needsConfirm, each path's group in confirmGroups): old → new from the SAME
+/// request that will be resent, grouped by why it asks. A channel list says what is added and taken out, by name.
 @MainActor
-func confirmScriptPaths(_ paths: [String], old: Any?, new: Any?) -> Bool {
+func confirmSavePaths(_ paths: [String], groups: [String: String], old: Any?, new: Any?) -> Bool {
   let fields = settingsSections.flatMap(\.fields)
+  let names = ChannelRules.knownNames(jsonGet(old, ChannelRules.namesPath), jsonGet(new, ChannelRules.namesPath))
   var seen = Set<String>()
-  let lines: [String] = paths.compactMap { p in
+  var rows: [(why: String, line: String)] = []
+  for p in paths {
     let f = fields.first { $0.id == p || p.hasPrefix($0.id + ".") }
     let key = f?.id ?? p
-    guard seen.insert(key).inserted else { return nil }
+    guard seen.insert(key).inserted else { continue }
     let at = key.split(separator: ".").map(String.init)
-    return "• \(f?.label ?? p): \(shortValue(jsonGet(old, at))) → \(shortValue(jsonGet(new, at)))"
+    let (was, now) = (jsonGet(old, at) ?? f?.fallback, jsonGet(new, at) ?? f?.fallback)
+    let words = ChannelRules.listIds.contains(key) ? ChannelRules.confirm(old: was, new: now, names: names) : (f.map { ($0.show(was), $0.show(now)) } ?? (shortValue(was), shortValue(now)))
+    rows.append((ConfirmWhy.text(groups[p] ?? ""), "  • \(f?.label ?? p): \(words.0) → \(words.1)"))
   }
+  var order: [String] = []
+  for r in rows where !order.contains(r.why) { order.append(r.why) }
+  let text = order.map { why in ([why.isEmpty ? "확인이 필요한 설정" : why] + rows.filter { $0.why == why }.map(\.line)).joined(separator: "\n") }
   NSApp.activate(ignoringOtherApps: true)
   let a = NSAlert()
-  a.messageText = "확인이 필요한 설정이에요"
-  a.informativeText = lines.joined(separator: "\n") + "\n\n저장할까요? 이전 설정은 state/edits/에 남아요."
+  a.messageText = "봇이 하는 일이 바뀌어요"
+  a.informativeText = text.joined(separator: "\n\n") + "\n\n저장하면 봇이 쉴 때 다시 시작하며 적용해요. 이전 설정은 state/edits/에 남아요."
   a.addButton(withTitle: "저장")
   a.addButton(withTitle: "취소")
   return a.runModal() == .alertFirstButtonReturn
 }
 
-/// Sends ONE config request. While the script names changed paths the owner has not seen, shows them and resends the
-/// SAME request with them added — never rebuilt from the live form or editor, so nothing typed meanwhile rides along,
-/// and confirmedPaths only ever lists what the owner was shown.
+/// Sends ONE config request. While the save tool names changed paths the owner has not seen, shows them and resends
+/// the SAME request with them added — never rebuilt from the live form or editor, so nothing typed meanwhile rides
+/// along, and confirmedPaths only ever lists what the owner was shown (`confirmed`: what a caller's own confirm showed).
 @MainActor
 func sendConfig(_ op: [String: Any], confirmed: [String], old: Any?, new: Any?, _ done: @escaping @MainActor ([String: Any]) -> Void) {
   var req = op
@@ -99,7 +106,7 @@ func sendConfig(_ op: [String: Any], confirmed: [String], old: Any?, new: Any?, 
     guard let paths = reply["needsConfirm"] as? [String], !paths.isEmpty else { return done(reply) }
     let fresh = paths.filter { p in !confirmed.contains { p == $0 || p.hasPrefix($0 + ".") } }
     guard !fresh.isEmpty else { return done(["ok": false, "error": "확인 처리 오류 · 저장 안 함"]) }
-    guard confirmScriptPaths(fresh, old: old, new: new) else { return done(["ok": false, "cancelled": true]) }
+    guard confirmSavePaths(fresh, groups: reply["confirmGroups"] as? [String: String] ?? [:], old: old, new: new) else { return done(["ok": false, "cancelled": true]) }
     sendConfig(op, confirmed: confirmed + fresh, old: old, new: new, done)
   }
 }
@@ -117,28 +124,28 @@ let settingsSections: [SettingsSection] = builtInSections
 
 private let builtInSections: [SettingsSection] = [
   SettingsSection(id: "principal", title: "나", icon: "person", about: "봇이 누구로 말하는지", fields: [
-    Field(path: ["principal", "name"], label: "이름", kind: .text, help: "봇이 이 이름으로 답해요", risk: .identity),
-    Field(path: ["principal", "role"], label: "역할 한 줄", kind: .text, help: "비워 두면 쓰지 않아요", risk: .identity, optional: true),
-    Field(path: ["principal", "pronoun"], label: "호칭", kind: .options([("he", "그"), ("she", "그녀"), ("they", "they")]), risk: .identity),
+    Field(path: ["principal", "name"], label: "이름", kind: .text, help: "봇이 이 이름으로 답해요"),
+    Field(path: ["principal", "role"], label: "역할 한 줄", kind: .text, help: "비워 두면 쓰지 않아요", optional: true),
+    Field(path: ["principal", "pronoun"], label: "호칭", kind: .options([("he", "그"), ("she", "그녀"), ("they", "they")])),
   ]),
   SettingsSection(id: "trigger", title: "감시", icon: "eye", about: "어느 대화에 내 이름으로 답할지", fields: [
     Field(
       path: ["trigger", "postMode"], label: "보내기", kind: .options([("shadow", "연습"), ("live", "실제로 보내기")]),
-      help: "연습: 답을 쓰기만 하고 Slack에 보내지 않아요", risk: .asOwner, fallback: "live", riskIf: { _, new in (new as? String) == "live" }),
+      help: "연습: 답을 쓰기만 하고 Slack에 보내지 않아요", fallback: "live"),
     Field(
-      path: ["trigger", "markPosts"], label: "봇 표시", kind: .bool, help: "보내는 답 앞에 로봇 표시를 붙여 봇이 쓴 걸 알려요", risk: .asOwner,
-      fallback: false, riskIf: { _, new in (new as? Bool) == false }),
+      path: ["trigger", "markPosts"], label: "봇 표시", kind: .bool, help: "보내는 답 앞에 로봇 표시를 붙여 봇이 쓴 걸 알려요",
+      fallback: false),
     Field(path: ["trigger", "maxRepliesPerThread"], label: "스레드당 답 한도", kind: .int("개"), help: "0이면 제한 없음", fallback: 0),
-    Field(path: ["trigger", "dms"], label: "1:1 DM에 답하기", kind: .bool, risk: .asOwner),
-    Field(path: ["trigger", "posterModel"], label: "게시 모델", kind: .choice(models), help: "답을 Slack에 올리는 단계", risk: .cost),
+    Field(path: ["trigger", "dms"], label: "1:1 DM에 답하기", kind: .bool),
+    Field(path: ["trigger", "posterModel"], label: "게시 모델", kind: .choice(models), help: "답을 Slack에 올리는 단계"),
   ]),
   channelSettingsSection,  // Channels.swift: 답하는 채널, 질문 채널, 결정 채널, 채널 이름 as one list of channels
   SettingsSection(id: "answer", title: "답변", icon: "text.bubble", about: "답을 만드는 모델과 한도", fields: [
-    Field(path: ["answer", "model"], label: "깊게 답할 때", kind: .choice(models), risk: .cost),
-    Field(path: ["answer", "deepEffort"], label: "깊게 · 생각 수준", kind: .choice(efforts), risk: .cost),
-    Field(path: ["answer", "quickModel"], label: "빠르게 답할 때", kind: .choice(models), risk: .cost),
-    Field(path: ["answer", "quickEffort"], label: "빠르게 · 생각 수준", kind: .choice(efforts), risk: .cost),
-    Field(path: ["answer", "routerModel"], label: "빠르게/깊게 고르는 모델", kind: .choice(models), risk: .cost),
+    Field(path: ["answer", "model"], label: "깊게 답할 때", kind: .choice(models)),
+    Field(path: ["answer", "deepEffort"], label: "깊게 · 생각 수준", kind: .choice(efforts)),
+    Field(path: ["answer", "quickModel"], label: "빠르게 답할 때", kind: .choice(models)),
+    Field(path: ["answer", "quickEffort"], label: "빠르게 · 생각 수준", kind: .choice(efforts)),
+    Field(path: ["answer", "routerModel"], label: "빠르게/깊게 고르는 모델", kind: .choice(models)),
     Field(path: ["answer", "timeoutSec"], label: "답변 제한 시간", kind: .int("초")),
     Field(path: ["answer", "maxConcurrent"], label: "동시에 만드는 답", kind: .int("개")),
     Field(path: ["answer", "threadMessages"], label: "읽는 스레드 메시지", kind: .int("개")),
@@ -155,62 +162,62 @@ private let builtInSections: [SettingsSection] = [
   ]),
   SettingsSection(id: "knowledge", title: "팀 지식", icon: "books.vertical", about: "봇이 답할 때 읽는 자료를 어디서 모으는지 · 결정을 모으는 채널은 채널에서 골라요", fields: [
     Field(path: ["knowledge", "intervalSec"], label: "정리 간격", kind: .int("초")),
-    Field(path: ["knowledge", "model"], label: "정리 모델", kind: .choice(models), risk: .cost),
+    Field(path: ["knowledge", "model"], label: "정리 모델", kind: .choice(models)),
     Field(path: ["knowledge", "maxDecisionsKb"], label: "팀 결정 문서 한도", kind: .int("KB"), help: "넘으면 오래된 내용을 보관함으로 옮겨요"),
-    Field(path: ["knowledge", "teamAuthors"], label: "팀원", kind: .list, help: "결정으로 인정하는 사람의 Slack ID", risk: .privateData),
-    Field(path: ["knowledge", "ownerNotesDirs"], label: "내 메모 폴더", kind: .list, risk: .privateData),
-    Field(path: ["knowledge", "ownerProfileFiles"], label: "내 프로필 파일", kind: .list, risk: .privateData),
-    Field(path: ["knowledge", "chatDecisions", "projects"], label: "결정을 찾는 Claude 프로젝트", kind: .list, risk: .privateData),
+    Field(path: ["knowledge", "teamAuthors"], label: "팀원", kind: .list, help: "레포 커밋 기록을 모을 사람 · git 작성자 이름이나 이메일"),
+    Field(path: ["knowledge", "ownerNotesDirs"], label: "내 메모 폴더", kind: .list),
+    Field(path: ["knowledge", "ownerProfileFiles"], label: "내 프로필 파일", kind: .list),
+    Field(path: ["knowledge", "chatDecisions", "projects"], label: "결정을 찾는 Claude 프로젝트", kind: .list),
     Field(path: ["knowledge", "chatDecisions", "intervalMin"], label: "대화 결정 확인 간격", kind: .int("분")),
-    Field(path: ["knowledge", "chatDecisions", "model"], label: "대화 결정 모델", kind: .choice(models), risk: .cost),
+    Field(path: ["knowledge", "chatDecisions", "model"], label: "대화 결정 모델", kind: .choice(models)),
     Field(path: ["repoRefreshIntervalSec"], label: "레포 갱신 간격", kind: .int("초")),
     Field(path: ["repoMaxAgeSec"], label: "레포 최대 나이", kind: .int("초")),
   ]),
   // The Swift bot's session records (plan §11.G). Fallbacks mirror SlackMeKit's SessionMemoryDefaults (the app is built
   // apart from the bot's Swift package). The whole block is risky for the save tool (·비공개 자료·), so every field asks.
   SettingsSection(id: "sessions", title: "작업 기록", icon: "clock.arrow.circlepath", about: "내 Claude Code 작업 세션에서 결정·결과·과정을 기록해요 (Swift 봇)", fields: [
-    Field(path: ["sessionMemory", "enabled"], label: "작업 기록", kind: .bool, help: "끝났거나 한동안 쉰 세션을 정리해 기록해요", risk: .privateData, fallback: false),
-    Field(path: ["knowledge", "chatDecisions", "projects"], label: "기록하는 프로젝트", kind: .list, help: "이 폴더 아래의 세션만 (팀 지식의 같은 목록)", risk: .privateData),
-    Field(path: ["sessionMemory", "record", "decisions"], label: "결정 기록", kind: .bool, risk: .privateData, fallback: true),
-    Field(path: ["sessionMemory", "record", "results"], label: "결과 기록", kind: .bool, risk: .privateData, fallback: true),
-    Field(path: ["sessionMemory", "record", "process"], label: "과정 기록", kind: .bool, risk: .privateData, fallback: true),
+    Field(path: ["sessionMemory", "enabled"], label: "작업 기록", kind: .bool, help: "끝났거나 한동안 쉰 세션을 정리해 기록해요", fallback: false),
+    Field(path: ["knowledge", "chatDecisions", "projects"], label: "기록하는 프로젝트", kind: .list, help: "이 폴더 아래의 세션만 (팀 지식의 같은 목록)"),
+    Field(path: ["sessionMemory", "record", "decisions"], label: "결정 기록", kind: .bool, fallback: true),
+    Field(path: ["sessionMemory", "record", "results"], label: "결과 기록", kind: .bool, fallback: true),
+    Field(path: ["sessionMemory", "record", "process"], label: "과정 기록", kind: .bool, fallback: true),
     Field(
       path: ["sessionMemory", "audience"], label: "누가 읽나", kind: .options([("answer", "답변에도 씀"), ("owner", "나만 봄")]),
-      help: "답변에도 씀: 봇의 답변 자료에 두어 답할 때 읽어요 · 나만 봄: 앱에서만", risk: .privateData, fallback: "answer"),
-    Field(path: ["sessionMemory", "model"], label: "정리 모델", kind: .choice(models), risk: .cost, fallback: "sonnet"),
-    Field(path: ["sessionMemory", "maxChunksPerRun"], label: "한 번에 정리하는 조각", kind: .int("개"), risk: .cost, fallback: 4),
-    Field(path: ["sessionMemory", "idleMin"], label: "쉬는 세션으로 볼 시간", kind: .int("분"), risk: .privateData, fallback: 30),
-    Field(path: ["sessionMemory", "intervalMin"], label: "확인 간격", kind: .int("분"), risk: .privateData, fallback: 30),
-    Field(path: ["sessionMemory", "keepSessions"], label: "목록에 남기는 세션", kind: .int("개"), risk: .privateData, fallback: 200),
-    Field(path: ["sessionMemory", "keepDays"], label: "보관 기간", kind: .int("일"), risk: .privateData, fallback: 180),
+      help: "답변에도 씀: 봇의 답변 자료에 두어 답할 때 읽어요 · 나만 봄: 앱에서만", fallback: "answer"),
+    Field(path: ["sessionMemory", "model"], label: "정리 모델", kind: .choice(models), fallback: "sonnet"),
+    Field(path: ["sessionMemory", "maxChunksPerRun"], label: "한 번에 정리하는 조각", kind: .int("개"), fallback: 4),
+    Field(path: ["sessionMemory", "idleMin"], label: "쉬는 세션으로 볼 시간", kind: .int("분"), fallback: 30),
+    Field(path: ["sessionMemory", "intervalMin"], label: "확인 간격", kind: .int("분"), fallback: 30),
+    Field(path: ["sessionMemory", "keepSessions"], label: "목록에 남기는 세션", kind: .int("개"), fallback: 200),
+    Field(path: ["sessionMemory", "keepDays"], label: "보관 기간", kind: .int("일"), fallback: 180),
     Field(
-      path: ["sessionMemory", "retention"], label: "기간이 지나면", kind: .options([("archive", "보관함으로"), ("delete", "지우기")]), risk: .privateData,
+      path: ["sessionMemory", "retention"], label: "기간이 지나면", kind: .options([("archive", "보관함으로"), ("delete", "지우기")]),
       fallback: "archive"),
   ]),
   // 지식 폴더 (private/knowledge-hub/PLAN.md §3.1). Fallbacks mirror SlackMeKit's HubDefaults; the whole block is risky for
   // the save tool (·비공개 자료·), so every field asks. The location is also checked by the save tool (HubLayout.check).
   SettingsSection(id: "hub", title: "지식 폴더", icon: "folder", about: "프로젝트마다 결정·작업 기록·설계 문서·회의록 요약·이어가기 메모를 한 폴더에 모아 Claude Code 작업에 참고해요. 직접 넣은 파일은 코드 작업에서만 써요 · Slack 답변에는 봇이 정리한 것만 들어가요 (Swift 봇)", fields: [
-    Field(path: ["hub", "enabled"], label: "지식 폴더", kind: .bool, help: "켜면 봇이 정리 간격마다 폴더를 새로 정리해요", risk: .privateData, fallback: false),
-    Field(path: ["hub", "dir"], label: "위치", kind: .text, help: "봇 데이터 폴더와 작업 프로젝트 밖의 실제 폴더 · 없으면 봇이 만들어요", risk: .privateData, fallback: Hub.defaultDir),
-    Field(path: ["hub", "collect", "memory"], label: "Claude 프로젝트 메모", kind: .bool, help: "~/.claude/projects/…/memory의 프로젝트 메모", risk: .privateData, fallback: true),
-    Field(path: ["hub", "collect", "dualBrain"], label: "dual-brain 메모", kind: .bool, help: "프로젝트의 .dual-brain/MEMORY.md", risk: .privateData, fallback: true),
-    Field(path: ["hub", "collect", "plans"], label: "계획 문서", kind: .bool, help: ".omc · .omx의 plans · 결정이 아닐 수 있다고 표시해요", risk: .privateData, fallback: true),
-    Field(path: ["hub", "collect", "notes"], label: "노트", kind: .bool, help: ".omc · .omx의 notepad와 project-memory", risk: .privateData, fallback: true),
-    Field(path: ["hub", "collect", "recaps"], label: "압축 요약", kind: .bool, help: "Claude Code가 대화를 압축할 때 남긴 요약을 작업 기록에 넣어요", risk: .privateData, fallback: true),
-    Field(path: ["hub", "intervalMin"], label: "정리 간격", kind: .int("분"), risk: .privateData, fallback: 30),
-    Field(path: ["hub", "docsModel"], label: "자료 요약 모델", kind: .choice(models), risk: .cost, fallback: "sonnet"),
-    Field(path: ["hub", "maxDocsPerRun"], label: "한 번에 요약하는 자료", kind: .int("개"), risk: .cost, fallback: 3),
+    Field(path: ["hub", "enabled"], label: "지식 폴더", kind: .bool, help: "켜면 봇이 정리 간격마다 폴더를 새로 정리해요", fallback: false),
+    Field(path: ["hub", "dir"], label: "위치", kind: .text, help: "봇 데이터 폴더와 작업 프로젝트 밖의 실제 폴더 · 없으면 봇이 만들어요", fallback: Hub.defaultDir),
+    Field(path: ["hub", "collect", "memory"], label: "Claude 프로젝트 메모", kind: .bool, help: "~/.claude/projects/…/memory의 프로젝트 메모", fallback: true),
+    Field(path: ["hub", "collect", "dualBrain"], label: "dual-brain 메모", kind: .bool, help: "프로젝트의 .dual-brain/MEMORY.md", fallback: true),
+    Field(path: ["hub", "collect", "plans"], label: "계획 문서", kind: .bool, help: ".omc · .omx의 plans · 결정이 아닐 수 있다고 표시해요", fallback: true),
+    Field(path: ["hub", "collect", "notes"], label: "노트", kind: .bool, help: ".omc · .omx의 notepad와 project-memory", fallback: true),
+    Field(path: ["hub", "collect", "recaps"], label: "압축 요약", kind: .bool, help: "Claude Code가 대화를 압축할 때 남긴 요약을 작업 기록에 넣어요", fallback: true),
+    Field(path: ["hub", "intervalMin"], label: "정리 간격", kind: .int("분"), fallback: 30),
+    Field(path: ["hub", "docsModel"], label: "자료 요약 모델", kind: .choice(models), fallback: "sonnet"),
+    Field(path: ["hub", "maxDocsPerRun"], label: "한 번에 요약하는 자료", kind: .int("개"), fallback: 3),
   ]),
   SettingsSection(id: "review", title: "PR 리뷰", icon: "checklist", about: "요청받은 PR 리뷰와 GitHub 게시", fields: [
-    Field(path: ["review", "enabled"], label: "리뷰 받기", kind: .bool, risk: .asOwner),
-    Field(path: ["review", "autoApprove"], label: "문제 없으면 자동 승인", kind: .bool, help: "내 GitHub 계정으로 APPROVE", risk: .asOwner),
-    Field(path: ["review", "ownerAutoPost"], label: "내 요청은 코멘트 자동 게시", kind: .bool, help: "✅ 없이 내 계정으로 코멘트", risk: .asOwner),
-    Field(path: ["review", "repos"], label: "리뷰하는 레포", kind: .list, risk: .runsCode),
-    Field(path: ["review", "claudeModel"], label: "검증 모델", kind: .choice(models), risk: .cost),
-    Field(path: ["review", "codeReviewLevel"], label: "코드 리뷰 수준", kind: .choice(reviewLevels), risk: .cost),
-    Field(path: ["review", "agyModel"], label: "Gemini 모델", kind: .text, risk: .cost, fallback: "gemini-4-neon-xhigh"),
-    Field(path: ["review", "agyFullCheckout"], label: "Gemini에 전체 코드 보여주기", kind: .bool, help: "끄면 PR 정보와 diff만", risk: .privateData),
-    Field(path: ["review", "agyBin"], label: "agy 실행 파일", kind: .text, risk: .runsCode, fallback: "agy"),
+    Field(path: ["review", "enabled"], label: "리뷰 받기", kind: .bool),
+    Field(path: ["review", "autoApprove"], label: "문제 없으면 자동 승인", kind: .bool, help: "내 GitHub 계정으로 APPROVE"),
+    Field(path: ["review", "ownerAutoPost"], label: "내 요청은 코멘트 자동 게시", kind: .bool, help: "✅ 없이 내 계정으로 코멘트"),
+    Field(path: ["review", "repos"], label: "리뷰하는 레포", kind: .list),
+    Field(path: ["review", "claudeModel"], label: "검증 모델", kind: .choice(models)),
+    Field(path: ["review", "codeReviewLevel"], label: "코드 리뷰 수준", kind: .choice(reviewLevels)),
+    Field(path: ["review", "agyModel"], label: "Gemini 모델", kind: .text, fallback: "gemini-4-neon-xhigh"),
+    Field(path: ["review", "agyFullCheckout"], label: "Gemini에 전체 코드 보여주기", kind: .bool, help: "끄면 PR 정보와 diff만"),
+    Field(path: ["review", "agyBin"], label: "agy 실행 파일", kind: .text, fallback: "agy"),
     Field(path: ["review", "timeoutMin"], label: "리뷰 제한 시간", kind: .int("분")),
     Field(path: ["review", "maxDiffKb"], label: "diff 한도", kind: .int("KB")),
     Field(path: ["review", "maxQueue"], label: "대기열 한도", kind: .int("개")),
@@ -291,12 +298,33 @@ final class SettingsModel: ObservableObject {
   @Published var hubPointerNote: (String, Level)?
   /// 처음 설정 다시 보기 (the dashboard opens the first-run guide).
   var onTutorial: (() -> Void)?
+  /// The save tool's risky table ({"kind":"risky"}), for the fields' hint only: what is asked is the save tool's call.
+  @Published private(set) var risky: [(group: String, paths: [String])] = []
   /// 채널's rows and name lookups (Channels.swift): kept here, so a section switch never loses a lookup.
   let channels = ChannelSettings()
   /// 도구's packages, sheet and runs (Tools.swift): kept here for the same reason. Its init runs nothing.
   let tools = ToolsModel()
 
   init() { reload() }
+
+  private var riskyAsked = false
+  /// Asks the save tool for its table once it answers (again on a reload while it has not).
+  private func loadRisky() {
+    guard risky.isEmpty, !riskyAsked else { return }
+    riskyAsked = true
+    BotScript.run(["kind": "risky"]) { [weak self] reply in
+      guard let self else { return }
+      self.riskyAsked = false
+      self.risky = ((reply["groups"] as? [[String: Any]]) ?? []).compactMap { g in
+        (g["group"] as? String).map { ($0, (g["paths"] as? [String]) ?? []) }
+      }
+    }
+  }
+
+  /// The group a save of this field may be asked under (the save tool's table, a path at, over or under the field's).
+  func riskGroup(_ f: Field) -> String? {
+    risky.first { g in g.paths.contains { $0 == f.id || f.id.hasPrefix($0 + ".") || $0.hasPrefix(f.id + ".") } }?.group
+  }
 
   /// A field by its dotted path (one setting, even when two sections show it).
   func field(_ id: String) -> Field? { allFields.first { $0.id == id } }
@@ -341,6 +369,7 @@ final class SettingsModel: ObservableObject {
   func changedCount(_ s: SettingsSection) -> Int { s.fields.filter(changed).count }
 
   func reload() {
+    loadRisky()
     let path = DocFile.find("config").path
     guard let data = FileManager.default.contents(atPath: path),
       let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
@@ -387,15 +416,13 @@ final class SettingsModel: ObservableObject {
       section = settingsSections.first { $0.fields.contains { $0.id == bad.field.id } }?.id ?? section
       return
     }
-    let risky = list.filter { isRisky($0.field, old: $0.old, new: $0.new) }
-    if !risky.isEmpty && !confirmRisky(risky.map(confirmLine)) { return }
     saving = true
-    // Frozen here: what the owner confirmed is exactly what is sent (and resent).
+    // Frozen here: what the owner confirms is exactly what is sent (and resent).
     var after = original
     for c in list { setJSON(&after, c.field.path, c.new) }
     let changes: [[String: Any]] = list.map { $0.new is NSNull ? ["path": $0.field.path, "delete": true] : ["path": $0.field.path, "value": $0.new] }
     let op: [String: Any] = ["kind": "config", "mode": "patch", "baseSha": sha, "changes": changes]
-    sendConfig(op, confirmed: confirmedPaths(risky.map(\.field)), old: original, new: after) { [weak self] reply in
+    sendConfig(op, confirmed: [], old: original, new: after) { [weak self] reply in
       guard let self else { return }
       self.saving = false
       if reply["ok"] as? Bool == true {
@@ -419,17 +446,9 @@ final class SettingsModel: ObservableObject {
     }
   }
 
-  /// A change as the confirm lists it: a channel list by what is added and taken out, by name (Channels.swift).
-  private func confirmLine(_ c: (field: Field, old: Any?, new: Any)) -> (Risk, String, Any?, Any?) {
-    guard ChannelRules.listIds.contains(c.field.id) else { return (c.field.risk!, c.field.label, c.field.show(c.old), c.field.show(c.new)) }
-    let names = ChannelRules.knownNames(jsonGet(original, ChannelRules.namesPath), edits[ChannelRules.namesPath.joined(separator: ".")])
-    let words = ChannelRules.confirm(old: c.old, new: c.new, names: names)
-    return (c.field.risk!, c.field.label, words.old, words.new)
-  }
-
-  /// What the owner saw, for the save tool: each risky field's path, plus the shallowest of its blocks the file does not
-  /// have yet (the save tool sees that whole new block change, and it holds exactly the confirmed fields), so nothing is
-  /// asked twice.
+  /// What a caller's own confirm showed, for the save tool: each field's path, plus the shallowest of its blocks the file
+  /// does not have yet (the save tool sees that whole new block change, and it holds exactly these fields), so nothing
+  /// is asked twice.
   private func confirmedPaths(_ fields: [Field]) -> [String] {
     var out = fields.map(\.id)
     for f in fields {
@@ -440,8 +459,9 @@ final class SettingsModel: ObservableObject {
     return out
   }
 
-  /// Saves only `values` (a step of the first-run guide), everything else as it is on disk: the same risky confirm
-  /// (skipped when the caller already showed exactly these values), the same save path, the same restart when idle.
+  /// Saves only `values` (a step of the first-run guide), everything else as it is on disk: the same confirm of what the
+  /// save tool asks (`confirmedByCaller`: the caller's own confirm showed exactly these values), the same save path, the
+  /// same restart when idle.
   /// Edits pending in the form stay edits. `done` gets the save tool's reply ({"ok": true, "changed": []}: nothing to save).
   /// `restart` false: nothing the bot reads (a channel's name), so no restart and no 적용 대기.
   func saveFields(
@@ -454,15 +474,11 @@ final class SettingsModel: ObservableObject {
     }
     if list.isEmpty { return done(["ok": true, "changed": [String]()]) }
     if let bad = list.first(where: { invalid($0.field, $0.new) != nil }) { return done(["ok": false, "error": "\(bad.field.label): \(invalid(bad.field, bad.new)!)"]) }
-    let risky = list.filter { isRisky($0.field, old: $0.old, new: $0.new) }
-    if !confirmedByCaller && !risky.isEmpty && !confirmRisky(risky.map(confirmLine)) {
-      return done(["ok": false, "cancelled": true])
-    }
     saving = true
     var after = original
     for c in list { setJSON(&after, c.field.path, c.new) }
     let op: [String: Any] = ["kind": "config", "mode": "patch", "baseSha": sha, "changes": list.map { ["path": $0.field.path, "value": $0.new] }]
-    sendConfig(op, confirmed: confirmedPaths(risky.map(\.field)), old: original, new: after) { [weak self] reply in
+    sendConfig(op, confirmed: confirmedByCaller ? confirmedPaths(list.map(\.field)) : [], old: original, new: after) { [weak self] reply in
       guard let self else { return }
       self.saving = false
       if reply["ok"] as? Bool == true {
@@ -475,38 +491,6 @@ final class SettingsModel: ObservableObject {
     }
   }
 
-  /// Raw JSON saves (문서 → 설정 원본) get the same check: risky changes confirmed.
-  func confirmRaw(old: String, new: String) -> ConfirmResult {
-    guard let o = try? JSONSerialization.jsonObject(with: Data(old.utf8)), let n = try? JSONSerialization.jsonObject(with: Data(new.utf8))
-    else { return .proceed([]) }  // unparsable: the script reports it
-    let a = flatten(o), b = flatten(n)
-    let changedPaths = Set(a.keys).union(b.keys).filter { canonical(a[$0]) != canonical(b[$0]) }
-    var risky: [(Risk, String, Any?, Any?)] = []
-    var ids: [String] = []
-    for f in allFields where f.risk != nil {
-      // A field covers its own path and anything under it (maps are flattened per key). Absent reads as the fallback.
-      let hit = changedPaths.contains { $0 == f.id || $0.hasPrefix(f.id + ".") }
-      let (old, new) = (jsonGet(o, f.path) ?? f.fallback, jsonGet(n, f.path) ?? f.fallback)
-      if hit && canonical(old) != canonical(new) && isRisky(f, old: old, new: new) {
-        risky.append((f.risk!, f.label, f.show(old), f.show(new)))
-        ids.append(f.id)
-      }
-    }
-    // Paths the form does not know (repos, review.doc …) that touch code or accounts.
-    if changedPaths.contains(where: { $0 == "repos" || $0.hasPrefix("repos.") }) {
-      risky.append((.runsCode, "레포 목록", jsonGet(o, ["repos"]), jsonGet(n, ["repos"])))
-      ids.append("repos")
-    }
-    if risky.isEmpty { return .proceed([]) }
-    return confirmRisky(risky) ? .proceed(ids) : .cancel
-  }
-
-  private func isRisky(_ f: Field, old: Any?, new: Any?) -> Bool {
-    guard f.risk != nil else { return false }
-    if let only = f.riskIf { return only(old ?? f.fallback, new ?? f.fallback) }
-    return true
-  }
-
   /// A reason the value cannot be saved, or nil.
   private func invalid(_ f: Field, _ v: Any) -> String? {
     switch f.kind {
@@ -514,19 +498,6 @@ final class SettingsModel: ObservableObject {
     case .text: return !f.optional && (v as? String)?.trimmingCharacters(in: .whitespaces).isEmpty == true ? "비어 있어요" : nil
     default: return nil
     }
-  }
-
-  private func confirmRisky(_ items: [(Risk, String, Any?, Any?)]) -> Bool {
-    let lines = Dictionary(grouping: items, by: { $0.0.rawValue }).sorted { $0.key < $1.key }.map { risk, rows in
-      "\(risk)\n" + rows.map { "  • \($0.1): \(shortValue($0.2)) → \(shortValue($0.3))" }.joined(separator: "\n")
-    }
-    NSApp.activate(ignoringOtherApps: true)
-    let a = NSAlert()
-    a.messageText = "봇이 하는 일이 바뀌어요"
-    a.informativeText = lines.joined(separator: "\n\n") + "\n\n저장하면 봇이 쉴 때 다시 시작하며 적용해요. 이전 설정은 state/edits/에 남아요."
-    a.addButton(withTitle: "저장")
-    a.addButton(withTitle: "취소")
-    return a.runModal() == .alertFirstButtonReturn
   }
 }
 
@@ -636,7 +607,7 @@ struct FieldRow: View {
         HStack(spacing: 6) {
           Text(f.label).font(TS.body).foregroundStyle(p.fg)
           if s.changed(f) { Circle().fill(p.fg).frame(width: 6, height: 6).help("바뀜 · 아직 저장 안 함") }
-          if f.risk != nil { Image(systemName: "checkmark.shield").font(.system(size: 11)).foregroundStyle(p.faint).help("저장 전에 확인: \(f.risk!.rawValue)") }
+          if let g = s.riskGroup(f) { Image(systemName: "checkmark.shield").font(.system(size: 11)).foregroundStyle(p.faint).help("저장 전에 확인: \(ConfirmWhy.text(g))") }
         }
         if !f.help.isEmpty { Text(f.help).font(TS.caption).foregroundStyle(p.mutedFg).fixedSize(horizontal: false, vertical: true) }
       }

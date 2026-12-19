@@ -45,7 +45,6 @@ struct LLMDetectTests {
     let agy = try home.stub(home.path("tools"), "agy", [StubResponse(stdout: "1.5.31\n"), StubResponse(exitCode: 1)])
     var cfg = try root.config()
     cfg.review.agyBin = "~/tools/bin/agy"
-    cfg.backends.roles.reviewA = .agy
     let env = BotEnv(["PATH": "/usr/bin:/bin", "HOME": home.dir, "CLAUDE_CODE_OAUTH_TOKEN": "sk-ant-oat01-FAKE", "SLACK_BOT_TOKEN": "xoxb-FAKE"])
     let rows = try await Detect.doctor(config: cfg, paths: root.paths, env: env, home: home.dir, systemDirs: [], clock: FakeClock(1_700_000_000_000))
 
@@ -126,14 +125,16 @@ struct LLMDetectTests {
     }
     for v in ["v18.20.1", "v20.9.0", "v20.10.0", "lts"] { try FS.mkdirp(home.path(".nvm", "versions", "node", v, "bin")) }
     var cfg = try root.config()
-    cfg.backends.bins.agy = "agy-nightly"
-    cfg.review.agyBin = "/opt/FAKE/agy"
+    cfg.review.agyBin = "agy-nightly"
+    cfg.backends.bins.codex = "/opt/FAKE/codex"
+    let codex = Detect.candidates(.codex, config: cfg, env: BotEnv(["PATH": "/a::/b"]), home: home.dir, systemDirs: ["/sys1"])
+    #expect(codex.first?.path == "/opt/FAKE/codex" && codex.first?.source == "config" && codex.dropFirst().first?.path == "/a/codex", "an absolute path comes first, the name is still searched")
     let c = Detect.candidates(.agy, config: cfg, env: BotEnv(["PATH": "/a::/b"]), home: home.dir, systemDirs: ["/sys1"])
     #expect(c.map(\.path) == [
-      "/opt/FAKE/agy", "/a/agy-nightly", "/b/agy-nightly", home.path(".local", "bin", "agy-nightly"), "/sys1/agy-nightly",
+      "/a/agy-nightly", "/b/agy-nightly", home.path(".local", "bin", "agy-nightly"), "/sys1/agy-nightly",
       home.path(".nvm", "versions", "node", "v20.10.0", "bin", "agy-nightly"), home.path(".bun", "bin", "agy-nightly"), home.path(".volta", "bin", "agy-nightly"),
     ])
-    #expect(c.map(\.source) == ["config", "PATH", "PATH", "~/.local/bin", "/sys1", "nvm", "~/.bun/bin", "~/.volta/bin"])
+    #expect(c.map(\.source) == ["PATH", "PATH", "~/.local/bin", "/sys1", "nvm", "~/.bun/bin", "~/.volta/bin"])
   }
 
   @Test("claude auth status: a pretty-printed JSON object counts over the exit code; no JSON → the exit code")

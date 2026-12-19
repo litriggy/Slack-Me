@@ -48,11 +48,6 @@
   "backends": {
     "slack": "webapi"
   },
-  "importers": {
-    "claude": {
-      "enabled": true
-    }
-  },
   "sessionMemory": {
     "enabled": true,
     "audience": "owner"

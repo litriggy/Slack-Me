@@ -90,28 +90,19 @@ struct LLMRouterTests {
     #expect(try await runs(answerSkills: true) == [true, false, false, false, false])
   }
 
-  @Test("a role set to a backend this build does not run is refused, never run on claude")
+  @Test("a role whose backend has no runner here is refused, never run on another backend")
   func refusesUnimplemented() async throws {
     let root = try TempDataRoot()
     defer { root.remove() }
-    var cfg = try root.config()
-    cfg.backends.roles.text = .codex
-    cfg.backends.roles.reviewA = .codex
-    cfg.backends.roles.scope = .agy
-    let claude = Recording()
-    let stages = Stages()
-    let router = RoleRouter(config: cfg, paths: root.paths, env: root.env(), backends: [.claude: claude], stages: stages)
+    let router = RoleRouter(config: try root.config(), paths: root.paths, env: root.env(), backends: [:], stages: nil)
     await #expect(throws: RoleRefused.self) { _ = try await router.run(TextRequest(prompt: "q", system: "s", model: "m", timeoutSec: 60)) }
     await #expect(throws: RoleRefused.self) { _ = try await router.run(request(.adversarial)) }
     await #expect(throws: RoleRefused.self) { _ = try await router.run(QuickRequest(prompt: "q", system: "s", model: "m")) }
-    await #expect(throws: RoleRefused.self) { _ = try await router.quickEngine(for: .scope).run(QuickRequest(prompt: "q", system: "s", model: "m")) }
-    _ = try await router.quickEngine(for: .router).run(QuickRequest(prompt: "q", system: "s", model: "m"))
-    #expect(claude.runs.count == 1 && stages.stages.isEmpty, "only the router role (still claude) ran")
     do {
       _ = try await router.run(TextRequest(prompt: "q", system: "s", model: "m", timeoutSec: 60))
     } catch let e as RoleRefused {
-      #expect(e.role == .text && e.backend == .codex)
-      #expect(jsMessage(e) == "text 역할을 codex로 실행하지 않음: 이 빌드에서 허용되지 않음 (가능: claude)")
+      #expect(e.role == .text && e.backend == .claude)
+      #expect(jsMessage(e) == "text 역할을 claude로 실행하지 않음: 이 빌드에 실행기가 없음")
     }
   }
 

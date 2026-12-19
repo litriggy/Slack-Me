@@ -16,7 +16,7 @@ public struct RoleRefused: JSErrorConvertible, CustomStringConvertible, Equatabl
   public var description: String { jsMessage }
 }
 
-/// Role → backend (config `backends.roles`), on RoleEligibility: a role whose backend is not allowed in this build,
+/// Role → backend, on RoleEligibility (`backend(for:)`, no config key): a role whose backend is not allowed in this build,
 /// has no runner here, or lacks a capability `RoleEligibility.required(role, schema:)` asks for is REFUSED (throws
 /// RoleRefused) — never run on another backend. Failure handling stays with the callers, as in TS (the scope gate fails
 /// closed to off_topic, the router falls back to deep).
@@ -63,10 +63,7 @@ public struct RoleRouter: AnswerEngine, QuickEngine, TextEngine, ReviewEngine {
 
   /// The backend for a role, or why not.
   public func backend(for role: ModelRole, schema: Bool = false) throws -> any LLMBackend {
-    let id = config.backends.roles[role]
-    guard RoleEligibility.isAllowed(id, for: role) else {
-      throw RoleRefused(role: role, backend: id, reason: "이 빌드에서 허용되지 않음 (가능: \(RoleEligibility.allowed(role).map(\.rawValue).joined(separator: ", ")))")
-    }
+    let id = RoleEligibility.backend(for: role)
     guard let b = backends[id] else { throw RoleRefused(role: role, backend: id, reason: "이 빌드에 실행기가 없음") }
     try Self.check(role: role, backend: id, have: b.capabilities(auth), need: RoleEligibility.required(role, schema: schema))
     return b
@@ -120,7 +117,7 @@ public struct RoleRouter: AnswerEngine, QuickEngine, TextEngine, ReviewEngine {
     let router: RoleRouter
     let role: ModelRole
     func run(_ r: QuickRequest) async throws -> ModelOutput {
-      guard role == .router || role == .scope else { throw RoleRefused(role: role, backend: router.config.backends.roles[role], reason: "quick 역할이 아님") }
+      guard role == .router || role == .scope else { throw RoleRefused(role: role, backend: RoleEligibility.backend(for: role), reason: "quick 역할이 아님") }
       return try await router.quick(try router.backend(for: role), r)
     }
   }
@@ -156,10 +153,7 @@ public struct RoleRouter: AnswerEngine, QuickEngine, TextEngine, ReviewEngine {
 
   public func run(_ r: ReviewStageRequest) async throws -> ModelOutput {
     let role = Self.role(r.stage)
-    let id = config.backends.roles[role]
-    guard RoleEligibility.isAllowed(id, for: role) else {
-      throw RoleRefused(role: role, backend: id, reason: "이 빌드에서 허용되지 않음 (가능: \(RoleEligibility.allowed(role).map(\.rawValue).joined(separator: ", ")))")
-    }
+    let id = RoleEligibility.backend(for: role)
     guard id == Self.stageBackend(r.stage), let stages else { throw RoleRefused(role: role, backend: id, reason: "이 빌드에 실행기가 없음") }
     try Self.check(role: role, backend: id, have: ReviewStages.capabilities(r.stage), need: RoleEligibility.required(role, schema: false))
     return try await stages.run(r)
