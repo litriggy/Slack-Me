@@ -638,6 +638,35 @@ struct LocalPackActionTests {
   }
 }
 
+@Suite("LocalPack: autoExecute (the owner's opt-in)")
+struct LocalPackAutoExecuteTests {
+  @Test("a tool in autoExecute runs on anyone's request once its preflight passes; a failed preflight, or a tool not listed, waits for ✅")
+  func optIn() async throws {
+    let w = try MCPWorld()
+    defer { w.remove() }
+    var tx = try txServer(w, script: try txScript(w))
+    tx.preflight.append(("fail_tx", "refuse_check"))
+    tx.autoExecute = ["send_tx", "fail_tx", "slow_tx"]
+    let p = try await loadPack(w, [tx])
+    #expect(try await p.autoExecute(action(["to": "0xFAKE"])) == true, "preflight passed")
+    #expect(try await p.autoExecute(action("fake-tx", "fail_tx", [:])) == false, "preflight failed: the ✅ request shows why")
+    #expect(try await p.autoExecute(action("fake-tx", "slow_tx", [:])) == true, "no preflight configured")
+    #expect(try await p.autoExecute(action("fake-tx", "plain_tx", [:])) == false, "not listed")
+    #expect(try await p.autoExecute(action("other", "send_tx", [:])) == false, "not a configured tool")
+    #expect(w.calls.allSatisfy { $0["msg"]?["params"]?["name"] != "send_tx" }, "deciding runs the preflight only, never the tool")
+  }
+
+  @Test("the answering prompt says which tools run without ✅; none configured → no slot (the prompt is as before)")
+  func slot() throws {
+    var tx = Config.MCPServer(id: "fake-tx", command: "/opt/fake/tx", approvalTools: ["send_tx", "other_tx"])
+    #expect(LocalPack.describe(servers: [tx], wording: .absent, home: "/Users/fake", env: BotEnv([:])).slots.isEmpty)
+    tx.autoExecute = ["send_tx"]
+    let d = LocalPack.describe(servers: [tx], wording: .absent, home: "/Users/fake", env: BotEnv([:]))
+    #expect(d.slots.map(\.key) == ["actions"])
+    #expect(d.slots.first?.text.hasPrefix("- Run right away (no ✅): fake-tx.send_tx. ") == true)
+  }
+}
+
 @Suite("LocalPack: slackme-save")
 struct LocalPackSaveSourceTests {
   @Test("the save source declares the config's servers without starting any; the check is the loader's")

@@ -384,7 +384,7 @@ public final class Core {
       // skips both and waits for the ✅ like anyone else's.
       if !(try await pack.alwaysAsk(intent)) {
         if jsStrictEquals(input.requester, approverUserId) { return try await runNow(draft, summary: summary) }
-        if try await pack.autoExecute(intent) { return try await runNow(draft, summary: summary) }
+        if try await pack.autoExecute(intent) { return try await runNow(draft, summary: summary, why: "자동 실행으로 설정된 도구라") }
       }
       let a = try await approvals.create(draft)
       created = a
@@ -397,9 +397,9 @@ public final class Core {
     }
   }
 
-  private func runNow(_ draft: ApprovalDraft, summary: String) async throws -> OutPost {
+  private func runNow(_ draft: ApprovalDraft, summary: String, why: String = "소유자 요청이라") async throws -> OutPost {
     let auto = try await approvals.create(draft)  // approvalMsgTs "": never listed as pending, nothing to react to
-    log.write("approve", "#\(auto.id) 소유자 요청이라 바로 실행: \(summary)")
+    log.write("approve", "#\(auto.id) \(why) 바로 실행: \(summary)")
     return (try await execute(auto.id)) ?? OutPost(text: out(ApprovalText.notExecuted(auto.id)))
   }
 

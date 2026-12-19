@@ -180,12 +180,13 @@ struct ConfigTests {
       "mcpServers.a.timeoutSec: Too small: expected number to be >0",
       #"mcpServers.a: Unrecognized key: "other""#,
     ])
-    #expect(issues(#"{"a":{"command":"bin/fake"},"b":{"command":"~/"},"c":{"command":"~/x","tools":["t","u"],"approvalTools":["u","v"],"secretEnv":["K"],"preflight":{"t":"x","v":"u"}}}"#) == [
+    #expect(issues(#"{"a":{"command":"bin/fake"},"b":{"command":"~/"},"c":{"command":"~/x","tools":["t","u"],"approvalTools":["u","v"],"secretEnv":["K"],"preflight":{"t":"x","v":"u"},"autoExecute":["v","w"]}}"#) == [
       "mcpServers.a.command: Invalid command: must be an absolute path or start with ~/",
       "mcpServers.b.command: Invalid command: must be an absolute path or start with ~/",
       #"mcpServers.c.approvalTools.0: "u" is also in tools: a tool is either read-only (tools) or approved first (approvalTools)"#,
       #"mcpServers.c.preflight.t: "t" is not in approvalTools"#,
       #"mcpServers.c.preflight.v: "u" is an approval tool: a preflight must be read-only"#,
+      #"mcpServers.c.autoExecute.1: "w" is not in approvalTools: only an approval tool can run without the ✅"#,
       "mcpServers.c.secretEnv: Invalid secretEnv: a server with tools is started by claude from its MCP config, so it gets no secrets (put the secret tools on a server of their own)",
     ])
     // The key's own issue rides inside the invalid_key issue (zod v4), and the message is a ZodError's.

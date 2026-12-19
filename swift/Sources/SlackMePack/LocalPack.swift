@@ -12,7 +12,8 @@
 // Read-only `tools` reach answering runs through claude's --mcp-config (claude starts those servers, with the config's
 // `env`). `approvalTools` are never given to a model: the model proposes one with
 // <action>{"type":"mcp_call","server":…,"tool":…,"args":{…}}</action>, the core's approval flow asks the approver
-// (anyone else's request waits for ✅; the approver's own request is its approval), and only then does the bot start the
+// (anyone else's request waits for ✅; the approver's own request is its approval; a tool in the server's `autoExecute`
+// runs on anyone's request once its preflight passes), and only then does the bot start the
 // server itself — with HOME, PATH, the config's `env` and the `secretEnv` values — and call the tool once. Never
 // retried: a call cut off after it was sent, or one whose result says status "unknown"/"pending", is
 // PackExecuteInterrupted (its post carries the hash and link to check); status "reverted" is a failure with the hash.
@@ -157,13 +158,28 @@ public struct LocalPack: Pack {
       for n in s.secretEnv where !secretNames.contains(n) { secretNames.append(n) }
     }
     return PackDescription(
-      names: [], slots: RexPack.merged(w.slots, wording.problem == nil ? rex?.slots ?? [] : []), texts: w.texts, flags: flags, flagsNone: none,
+      names: [], slots: RexPack.merged(RexPack.merged(w.slots, wording.problem == nil ? rex?.slots ?? [] : []), autoSlots(servers)), texts: w.texts, flags: flags, flagsNone: none,
       readOnlyPaths: [],
       riskyPaths: [RiskyPaths(group: "실행", paths: ["mcpServers"])],
       // A secret env name is stripped from every other child (connector, git/gh, review), and what its file holds is a
       // known secret (the egress checks refuse it).
       stripEnv: secretNames, secretFileEnvs: secretNames, actionTypes: approvals ? [actionType] : [],
       mcp: mcp.isEmpty ? .empty : MCPBundle(servers: mcp, allowedTools: allowed, deniedTools: denied), controls: nil, cli: [], configError: wording.problem)
+  }
+
+  /// The answering prompt's line for tools that run without the ✅ (none configured: nothing, so the prompt is as before).
+  static func autoSlots(_ servers: [Config.MCPServer]) -> [(key: String, text: String)] {
+    let auto = servers.flatMap { s in s.autoExecute.filter { t in s.approvalTools.contains { jsStrictEquals($0, t) } }.map { "\(s.id).\($0)" } }
+    guard !auto.isEmpty else { return [] }
+    return [(
+      "actions",
+      """
+      - Run right away (no ✅): \(auto.joined(separator: ", ")). For these, an <action> runs as soon as the bot's own check
+        passes, whoever asks: say in one short line that it is being sent and the result follows in this thread. Do not
+        say it waits for approval, and never say it is already done. Only when the check fails does it wait for the ✅.
+
+      """
+    )]
   }
 
   static func commandExists(_ s: Config.MCPServer, home: String) -> Bool {
@@ -418,7 +434,16 @@ public struct LocalPack: Pack {
     }
   }
 
-  public func autoExecute(_ a: ActionRecord) async throws -> Bool { false }
+  /// The owner's opt-in (`autoExecute` on the server): anyone's request for that tool runs without the ✅, but only when
+  /// its preflight passes (a failed one goes to the ✅ request, which shows why). A remote run never: it is alwaysAsk.
+  public func autoExecute(_ a: ActionRecord) async throws -> Bool {
+    guard let t = target(a), t.server.autoExecute.contains(where: { jsStrictEquals($0, t.tool) }) else { return false }
+    if let rex, rex.isRun(t.server, t.tool) { return false }
+    return !Self.preflightFailed(try await preflight(a))
+  }
+
+  /// A preflight line that says the check failed (preflight's own prefix).
+  static func preflightFailed(_ line: String) -> Bool { jsStartsWith(line, "사전 확인 실패") }
 
   /// DESIGN A2: never only the model's summary — the call itself, the preflight line, then the controls and deadline.
   public func approvalRequest(_ r: ApprovalRequestInput) async throws -> String {

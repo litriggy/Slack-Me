@@ -310,11 +310,15 @@ public struct Config: Sendable {
     public var approvalTools: [String]
     /// Approval tool → the read-only tool the bot runs with the same arguments for the approval request.
     public var preflight: [(tool: String, check: String)]
+    /// Approval tools the bot runs right away on anyone's request (no ✅), once their preflight passes: the owner's
+    /// opt-in, default none. A failed preflight, or an action the pack marks alwaysAsk, still waits for the ✅.
+    public var autoExecute: [String]
     public var timeoutSec: Int
 
     public init(
       id: String, command: String, args: [String] = [], env: [(key: String, value: String)] = [], secretEnv: [String] = [],
-      tools: [String] = [], approvalTools: [String] = [], preflight: [(tool: String, check: String)] = [], timeoutSec: Int = 60
+      tools: [String] = [], approvalTools: [String] = [], preflight: [(tool: String, check: String)] = [], autoExecute: [String] = [],
+      timeoutSec: Int = 60
     ) {
       self.id = id
       self.command = command
@@ -324,6 +328,7 @@ public struct Config: Sendable {
       self.tools = tools
       self.approvalTools = approvalTools
       self.preflight = preflight
+      self.autoExecute = autoExecute
       self.timeoutSec = timeoutSec
     }
 
@@ -333,7 +338,7 @@ public struct Config: Sendable {
     public static func == (a: MCPServer, b: MCPServer) -> Bool {
       a.id == b.id && a.command == b.command && a.args == b.args && a.env.elementsEqual(b.env, by: ==) && a.secretEnv == b.secretEnv
         && a.tools == b.tools && a.approvalTools == b.approvalTools && a.preflight.elementsEqual(b.preflight, by: ==)
-        && a.timeoutSec == b.timeoutSec
+        && a.autoExecute == b.autoExecute && a.timeoutSec == b.timeoutSec
     }
   }
 

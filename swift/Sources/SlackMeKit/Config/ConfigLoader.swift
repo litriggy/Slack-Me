@@ -263,6 +263,7 @@ public enum ConfigLoader {
         ("tools", list(mcpToolName)),
         ("approvalTools", list(mcpToolName)),
         ("preflight", ZField(schema: .record(.string(regex: mcpToolName), key: mcpToolName), presence: .defaulted([:]))),
+        ("autoExecute", list(mcpToolName)),
         ("timeoutSec", positiveInt(60)),
       ], mode: .strict),
     key: mcpServerId)
@@ -290,6 +291,9 @@ public enum ConfigLoader {
           out.append(custom(at + ["preflight", .string(p.tool)], "\"\(p.check)\" is an approval tool: a preflight must be read-only"))
         }
       }
+      for (i, t) in s.autoExecute.enumerated() where !s.approvalTools.contains(where: { jsStrictEquals($0, t) }) {
+        out.append(custom(at + ["autoExecute", .number(Double(i))], "\"\(t)\" is not in approvalTools: only an approval tool can run without the ✅"))
+      }
       if !s.tools.isEmpty && !s.secretEnv.isEmpty {
         out.append(custom(at + ["secretEnv"], "Invalid secretEnv: a server with tools is started by claude from its MCP config, so it gets no secrets (put the secret tools on a server of their own)"))
       }
@@ -304,7 +308,8 @@ public enum ConfigLoader {
       return Config.MCPServer(
         id: id, command: s(x, "command"), args: a(x, "args"), env: ob(x, "env").map { (key: $0.key, value: $0.value.stringValue ?? "") },
         secretEnv: a(x, "secretEnv"), tools: a(x, "tools"), approvalTools: a(x, "approvalTools"),
-        preflight: ob(x, "preflight").map { (tool: $0.key, check: $0.value.stringValue ?? "") }, timeoutSec: i(x, "timeoutSec"))
+        preflight: ob(x, "preflight").map { (tool: $0.key, check: $0.value.stringValue ?? "") }, autoExecute: a(x, "autoExecute"),
+        timeoutSec: i(x, "timeoutSec"))
     }
   }
 
