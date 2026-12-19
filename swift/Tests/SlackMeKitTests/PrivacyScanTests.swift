@@ -148,3 +148,44 @@ struct PrivacyScanTests {
     for value in [Self.token, Self.address, "Fakeowner", "fakeorg-alpha"] { #expect(!r.stdoutText.contains(value)) }
   }
 }
+
+@Suite("slackme-privacy-scan: names that are not private")
+struct PrivacyScanAllowlistTests {
+  /// A Slack app and a person with a two-letter name posted in a watched channel: both are digest "authors".
+  static func world(denylist: [String] = PrivacyScanTests.denylist) throws -> PrivacyScanTests.World {
+    let w = try PrivacyScanTests.World(denylist: denylist)
+    let state = JSPath.join(w.data.paths.dataRoot, "state")
+    try FS.mkdirp(state)
+    let item = { (author: String) -> JSONValue in ["ts": "1700000000.000100", "author": .string(author), "text": "x", "link": ""] }
+    try FS.writeFile(JSPath.join(state, "poll.json"), JSONWriter.stringify(["digestBuffer": ["C0FAKECHAN1": [item("Fakeappbot"), item("Bo")]]]))
+    try w.write("notes.txt", "Fakeappbot opened a pull request\nBo said hi\n")
+    return w
+  }
+
+  static func allow(_ w: PrivacyScanTests.World, _ names: [String]) throws {
+    try FS.writeFile(JSPath.join(w.data.paths.dataRoot, "private", "org-allowlist.txt"), (["# not private"] + names).joined(separator: "\n") + "\n")
+  }
+
+  @Test("without the list the install's names block; with it they pass, a short one too (no pattern made of it)", .enabled(if: PrivacyScanTests.binary != nil))
+  func dropsInstallNames() async throws {
+    let w = try Self.world()
+    defer { w.data.remove() }
+    let blocked = try await w.run(["--public"])
+    #expect(blocked.exitCode == 1 && PrivacyScanTests.findings(blocked) == ["org-term\tnotes.txt:1", "org-term\tnotes.txt:2"], "\(blocked.stdoutText)")
+    #expect(!blocked.stdoutText.contains("not private"))
+    try Self.allow(w, ["fakeappbot", "BO"])
+    let passed = try await w.run(["--public"])
+    #expect(passed.exitCode == 0 && passed.stdoutText.contains(" (not private: 2)\n"), "\(passed.stdoutText)")
+    let digest = try await w.run(["--public", "--terms-digest"])
+    #expect(digest.stdoutText.contains("terms-digest org-patterns 3 ") && digest.stdoutText.contains(" not-private 2\n"), "\(digest.stdoutText)")
+  }
+
+  @Test("it never drops a denylist line: the same name there still blocks", .enabled(if: PrivacyScanTests.binary != nil))
+  func neverTheDenylist() async throws {
+    let w = try Self.world(denylist: PrivacyScanTests.denylist + ["Fakeappbot"])
+    defer { w.data.remove() }
+    try Self.allow(w, ["fakeappbot", "BO"])
+    let r = try await w.run(["--public"])
+    #expect(r.exitCode == 1 && PrivacyScanTests.findings(r) == ["org-term\tnotes.txt:1"], "\(r.stdoutText)")
+  }
+}

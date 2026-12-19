@@ -19,8 +19,10 @@ import SlackMeKit
 // $SLACKME_ORG_DENYLIST, else private/org-denylist.txt in the install's data folder) plus what the install knows —
 // channel names, repos, people's names (digest buffer and decision log), the principal's role, contract addresses in
 // its wording file, skills and knowledge guides. The repository being published is one of the install's repos too:
-// SLACKME_PUBLIC_REPO (its URL; release/pre-push.sh passes it) keeps its own name out of the terms. --public findings
-// carry line numbers so they can be fixed.
+// SLACKME_PUBLIC_REPO (its URL; release/pre-push.sh passes it) keeps its own name out of the terms. Names the install
+// picks up that are not private — a Slack app posting in a watched channel is an "author" too — go in
+// org-allowlist.txt beside the denylist, kept by the owner like it: one whole name per line; it drops only names the
+// install supplied, never a denylist line. --public findings carry line numbers so they can be fixed.
 //
 // --terms-digest prints, instead of scanning, each rule's term count and a short hash of its terms (never a term): two
 // versions of the scan load the same terms when their digests match.
@@ -47,6 +49,8 @@ struct Terms {
   var orgPatterns: [JSRegex]
   var publicDevKeys: Int
   var skippedShort: Int
+  /// Names the install supplied that the owner's org-allowlist.txt says are not private.
+  var notPrivate: Int
 }
 
 enum PrivacyScan {
@@ -74,7 +78,7 @@ enum PrivacyScan {
     if args.contains("--terms-digest") {
       for r in terms.rules { print("terms-digest \(r.id) \(r.terms.count) \(digest(r.terms))") }
       print("terms-digest org-patterns \(terms.orgPatterns.count) \(digest(terms.orgPatterns.map { "/\($0.source)/\($0.flags)" }))")
-      print("terms-digest public-dev-keys \(terms.publicDevKeys) too-short \(terms.skippedShort)")
+      print("terms-digest public-dev-keys \(terms.publicDevKeys) too-short \(terms.skippedShort) not-private \(terms.notPrivate)")
       return 0
     }
     let scan = Scan(isPublic: isPublic, terms: terms)
@@ -165,6 +169,7 @@ enum PrivacyScan {
     ]
 
     var orgPatterns: [JSRegex] = []
+    var notPrivate = 0
     if isPublic {
       // The organisation's own denylist is never part of the repository: SLACKME_ORG_DENYLIST names it, else it is
       // private/org-denylist.txt in the install's data folder, with the rest of its private data.
@@ -228,9 +233,23 @@ enum PrivacyScan {
         let text = String(decoding: try RawFS.read(f), as: UTF8.self)
         for m in address.allMatches(in: text) where !placeholder.test(m.value) { fromInstall.append(m.value) }
       }
+      // Names the install supplied that are not private: whole names, compared as the rule compares them (ASCII ignoring
+      // case), before short names become patterns. Never a denylist line.
+      let allowFile = JSPath.join(JSPath.dirname(denyFile), "org-allowlist.txt")
+      var allowed = Set<[UInt8]>()
+      if FS.exists(allowFile) {
+        for line in jsSplit(try FS.readText(allowFile), "\n").map(jsTrim) where !line.isEmpty && !jsStartsWith(line, "#") { allowed.insert(sameName(line)) }
+      }
+      var dropped = Set<[UInt8]>()
+      let kept = fromInstall.map(jsTrim).filter { t in
+        guard allowed.contains(sameName(t)) else { return true }
+        dropped.insert(sameName(t))
+        return false
+      }
+      notPrivate = dropped.count
       // Short ASCII names as whole words (case-sensitive), everything else as substrings like the owner rules.
       var org: [String] = []
-      for t in (plain + fromInstall).map(jsTrim) where !t.isEmpty {
+      for t in (plain + kept).map(jsTrim) where !t.isEmpty {
         if ascii(t) && jsLength(t) < 4 {
           if jsLength(t) >= 2 { orgPatterns.append(try JSRegex(compiling: "\\b\(escapeRegex(t))\\b")) }
         } else {
@@ -258,7 +277,7 @@ enum PrivacyScan {
       print("privacy-scan: no install data in this checkout — only the shape checks run")
     }
     if !missing.isEmpty { throw Refusal("privacy-scan: could not load \(missing.joined(separator: ", ")) from this install — refusing to pass") }
-    return Terms(rules: rules, orgPatterns: orgPatterns, publicDevKeys: publicKeys.count, skippedShort: skippedShort)
+    return Terms(rules: rules, orgPatterns: orgPatterns, publicDevKeys: publicKeys.count, skippedShort: skippedShort, notPrivate: notPrivate)
   }
 
   /// Anvil / Hardhat default dev accounts 0–9 are public (every local Ethereum dev chain prints them), so they are not
@@ -271,6 +290,8 @@ enum PrivacyScan {
     publicDevKeyHashes.contains(String(sha256Hex(jsToLowerCase(jsStartsWith(v, "0x") ? jsSlice(v, 2) : v)).prefix(16)))
   }
 
+  /// What two names are compared by in org-allowlist.txt: ASCII ignoring case (as the rule matches it), else the NFC form.
+  static func sameName(_ t: String) -> [UInt8] { Array((ascii(t) ? jsToLowerCase(t) : t.precomposedStringWithCanonicalMapping).utf8) }
   /// Printable ASCII only.
   static func ascii(_ s: String) -> Bool { s.utf16.allSatisfy { $0 >= 0x20 && $0 <= 0x7E } }
   /// ASCII terms need 4+ characters (shorter ones match everywhere); others (e.g. a Korean name) 2+.
@@ -475,6 +496,7 @@ final class Scan {
     var counts = rules.map { "\($0.id) \($0.needles.count)" }.joined(separator: " · ")
     if terms.publicDevKeys > 0 { counts += " (public dev keys skipped: \(terms.publicDevKeys))" }
     if terms.skippedShort > 0 { counts += " (too short to scan: \(terms.skippedShort))" }
+    if terms.notPrivate > 0 { counts += " (not private: \(terms.notPrivate))" }
     print("privacy-scan: \(files) files · terms: \(counts)")
     if findings.isEmpty {
       print("privacy-scan: clean")

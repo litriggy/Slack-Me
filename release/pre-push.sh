@@ -7,6 +7,8 @@
 #
 #   data:     SLACKME_DATA_ROOT, else the app's (~/Library/Application Support/SlackMe)
 #   denylist: SLACKME_ORG_DENYLIST, else <data>/private/org-denylist.txt (a term per line; re: or rei: for a regex)
+#   not private: org-allowlist.txt beside the denylist (optional; names the install picks up that are public, such as
+#             a Slack app's own name; one whole name per line)
 #
 # As the pre-push hook (a missing gate blocks the push):
 #   printf '#!/bin/sh\nexec "$(git rev-parse --show-toplevel)/release/pre-push.sh" "$@"\n' > .git/hooks/pre-push
