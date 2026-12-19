@@ -136,12 +136,11 @@ private func cfgTokens(_ v: JSONValue?, packTexts: [String: String] = [:]) -> [(
 
 @Suite("persona vectors")
 struct PersonaVectorTests {
-  @Test("generated templates: each text matches its SHA-256 and the TS template byte for byte")
+  @Test("templates: each text is its vector line byte for byte")
   func templates() throws {
-    for t in PromptTemplates.all { #expect(sha256Hex(t.text) == t.sha256, "\(t.name)") }
     let bad = Vectors.check(try Vectors.load("persona"), fn: "template") { v in
       let t = PromptTemplates.all.first { $0.name == v["name"]?.stringValue }!
-      return ["text": .string(t.text), "sha256": .string(t.sha256)]
+      return ["text": .string(t.text)]
     }
     #expect(bad.isEmpty, "\(bad)")
   }

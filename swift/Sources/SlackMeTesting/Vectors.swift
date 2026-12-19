@@ -1,3 +1,4 @@
+import Foundation
 import SlackMeKit
 
 /// One vector: a line {"fn","input","output"} of swift/Tests/Vectors (the TypeScript bot's last export, kept by hand
@@ -44,17 +45,43 @@ public enum Vectors {
   public static func same(_ a: JSONValue, _ b: JSONValue) -> Bool { JSONWriter.data(a) == JSONWriter.data(b) }
 
   /// Runs `body` on every vector (optionally only those with `fn`); returns the mismatches. A throw counts as the
-  /// output {"error": message} (the exporter records JS throws that way).
+  /// output {"error": message} (the exporter recorded JS throws that way).
+  ///
+  /// With SLACKME_WRITE_VECTORS=1 each mismatched line gets the actual output written into its file instead (the
+  /// line's other fields and every other line stay as they are), and nothing counts as a mismatch: for a deliberate
+  /// change, whose `git diff` then shows every output it moved.
   public static func check(_ vectors: [Vector], fn: String? = nil, _ body: (Vector) throws -> JSONValue) -> [VectorMismatch] {
     var bad: [VectorMismatch] = []
+    var rewrite: [(vector: Vector, actual: JSONValue)] = []
     for v in vectors where fn == nil || v.fn == fn {
       let actual: JSONValue
       do { actual = try body(v) } catch { actual = ["error": .string(jsMessage(error))] }
       if !same(actual, v.output) {
         bad.append(VectorMismatch(vector: v, expected: JSONWriter.stringify(v.output), actual: JSONWriter.stringify(actual)))
+        rewrite.append((v, actual))
       }
     }
-    return bad
+    guard ProcessInfo.processInfo.environment["SLACKME_WRITE_VECTORS"] == "1", !rewrite.isEmpty else { return bad }
+    for (file, items) in Dictionary(grouping: rewrite, by: \.vector.file) {
+      writeOutputs(JSPath.join(dir, file), items.map { (line: $0.vector.line, output: $0.actual) })
+    }
+    return []
+  }
+
+  /// Tests run in parallel and several can check one file: each rewrite reads the file afresh under this lock.
+  private static let writeLock = NSLock()
+
+  private static func writeOutputs(_ file: String, _ items: [(line: Int, output: JSONValue)]) {
+    writeLock.lock()
+    defer { writeLock.unlock() }
+    guard let text = try? FS.readText(file) else { return }
+    var lines = jsSplit(text, "\n")
+    for (line, output) in items where line >= 1 && line <= lines.count {
+      guard case var .object(o)? = try? JSONParser.parse(lines[line - 1]) else { continue }
+      o["output"] = output
+      lines[line - 1] = JSONWriter.stringify(.object(o))
+    }
+    try? FS.writeFile(file, lines.joined(separator: "\n"))
   }
 }
 

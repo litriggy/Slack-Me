@@ -27,10 +27,10 @@ Products: `slackme-bot` (the bot and its subcommands), `slackme-guard` (Claude C
 ## Vectors
 
 `Tests/Vectors/*.jsonl` hold lines `{"fn","input","output"}` that the TypeScript bot computed (its last export, at
-`ts-final`); the Swift tests compare byte for byte. Nothing regenerates them any more: a deliberate change to what a line
-pins updates that line by hand (a failing vector test prints the input, the expected and the actual output).
-`Sources/SlackMeKit/Persona/PromptTemplates.swift` holds the prompt templates, each with its SHA-256 (PersonaTests
-checks both against `persona.jsonl`).
+`ts-final`); the Swift tests compare byte for byte. After a deliberate change to what lines pin (a prompt template in
+`Sources/SlackMeKit/Persona/PromptTemplates.swift`, say), run the tests with `SLACKME_WRITE_VECTORS=1`: every test that
+checks through `Vectors.check` writes its actual output into the lines that differ, and `git diff` shows what moved.
+The few tests that compare a vector by hand (the config and approvals ones) print the expected and the actual output.
 
 ## JS behaviour rules
 
