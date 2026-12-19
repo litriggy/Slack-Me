@@ -260,8 +260,25 @@ public final class Core {
 
   private func handles(_ type: String) -> Bool { PackActions.handles(pack, type) }
 
-  /// No visible marker: the loop records every post (posted.jsonl) as the loop guard. Redacted, no secret list.
-  public func out(_ text: String) -> String { Egress.redact(format == .markdown ? CoreText.toMarkdown(text) : text) }
+  /// What a post says, made safe to send: the bot's own secret values (knownSecrets) and every secret shape are
+  /// redacted from the text as given and again after each rewrite (`steps`, such as the reply's style guard and the
+  /// mrkdwn conversion; then Markdown for that format), since a rewrite may change a character a match needs. What
+  /// was found is logged with `at` (which message or approval), never the value. No visible marker: the loop records
+  /// every post (posted.jsonl) as the loop guard.
+  public func out(_ text: String, steps: [(String) -> String] = [], at: String? = nil) -> String {
+    let secrets = Egress.knownSecrets(env: env, secretFileEnvs: pack.info.secretFileEnvs)
+    var found: [String] = []
+    func clean(_ s: String) -> String {
+      let r = Egress.redacting(s, secrets: secrets)
+      for f in r.found where !found.contains(f) { found.append(f) }
+      return r.text
+    }
+    var s = clean(text)
+    for step in steps { s = clean(step(s)) }
+    if format == .markdown { s = clean(CoreText.toMarkdown(s)) }
+    if !found.isEmpty { log.write("egress", "비밀값으로 보이는 부분을 가리고 보냄 (\(found.joined(separator: ", ")))\(at.map { " \($0)" } ?? "")") }
+    return s
+  }
 
 
   // MARK: respond
@@ -347,7 +364,12 @@ public final class Core {
     var posts: [OutPost] = []
     // No automatic "기준: repo@sha" footer any more; old footers copied from earlier replies are still dropped.
     let body = Answer.replyBody(parsed.reply)
-    if !body.isEmpty { posts.append(OutPost(text: out(format == .mrkdwn ? Answer.toMrkdwn(body) : body))) }
+    if !body.isEmpty {
+      // From the reply as the model wrote it: the style guard and the conversion may rewrite part of a secret.
+      var steps: [(String) -> String] = [{ Answer.replyBody($0) }]
+      if format == .mrkdwn { steps.append { Answer.toMrkdwn($0) } }
+      posts.append(OutPost(text: out(parsed.reply, steps: steps, at: input.messageTs)))
+    }
     if let e = parsed.intentError { log.write("answer", "action 무시:", e) }
     // Several actions run one after another, in order (each is its own approval and result line).
     for intent in parsed.intents ?? [] { posts.append(await proposal(input, intent)) }
@@ -459,14 +481,14 @@ public final class Core {
       if let act = r.activity {
         activity.record(ActivityEvent(kind: .action, channel: a.channel, threadTs: a.threadTs, status: act.status, requester: a.requester, text: text, url: act.url))
       }
-      return OutPost(text: out(r.text))
+      return OutPost(text: out(r.text, at: "#\(id)"))
     } catch let e as PackExecuteInterrupted {
       try approvals.finishUnknown(id, result: e.jsMessage, at: clock.nowMs())
       activity.record(ActivityEvent(
         kind: .action, channel: a.channel, threadTs: a.threadTs, status: "failed", requester: a.requester, text: text, note: jsSlice(e.jsMessage, 0, 200),
         url: e.url))
       log.write("approve", "#\(id) 실행 중에 끊김 (\(e.reason)) — 다시 실행하지 않음")
-      return OutPost(text: out(e.text ?? ApprovalText.interrupted(id)))
+      return OutPost(text: out(e.text ?? ApprovalText.interrupted(id), at: "#\(id)"))
     } catch {
       let msg = jsMessage(error)
       try approvals.finish(id, status: .failed, result: msg)

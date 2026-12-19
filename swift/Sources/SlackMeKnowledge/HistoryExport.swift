@@ -33,9 +33,6 @@ public struct ProcessHistoryRunner: HistoryRunner {
 
 /// The pure parts of history.ts (file formats): byte-identical to TS (vectors knowledge-history).
 public enum HistoryExportText {
-  /// history.ts SECRET_RE (wider than owner.ts's: also a hex private key assignment).
-  static let secretRe = JSRegex(
-    #"(xox[abposr]-|xapp-|sk-ant-|ghp_|github_pat_|-----BEGIN [A-Z ]*PRIVATE KEY|private[_ ]?key\s*[:=]\s*0x[0-9a-f]{64})"#, "i")
   private static let blankRuns = JSRegex(#"\n{3,}"#, "g")
   private static let htmlComments = JSRegex(#"<!--[\s\S]*?-->"#, "g")
   static let noteType = JSRegex(#"^\s*type:\s*(\S+)"#, "m")
@@ -91,7 +88,7 @@ public enum HistoryExportText {
   /// A note worth copying: `type: project`, no private term, nothing secret-looking.
   public static func keepNote(_ s: String, terms: [String]) -> Bool {
     guard let type = noteType.exec(s)?[1], jsStrictEquals(type, "project") else { return false }
-    return Egress.containsPrivateTerm(s, terms: terms) == nil && !secretRe.test(s)
+    return Egress.containsPrivateTerm(s, terms: terms) == nil && !Egress.looksSecret(s)
   }
 }
 

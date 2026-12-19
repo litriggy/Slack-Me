@@ -472,6 +472,13 @@ public final class PollLoop {
   @discardableResult
   public func post(_ channel: String, _ threadTs: String, _ text: String) async throws -> String? {
     guard allowedTarget(channel) else { throw BotError("허용되지 않은 채널: \(channel)") }
+    // The last redaction, whatever made the text (Core.out redacted its own already; reviews and notices come here
+    // too), before any split could cut a secret in two.
+    let checked = Egress.redacting(text, secrets: Egress.knownSecrets(env: env, secretFileEnvs: parts.pack.info.secretFileEnvs))
+    if !checked.found.isEmpty {
+      log.write("egress", "게시 직전에 비밀값으로 보이는 부분을 가림 (\(checked.found.joined(separator: ", "))) \(channel) \(threadTs)")
+    }
+    let text = checked.text
     let pieces = cfg.backends.slack == .webapi ? CoreText.splitLong(text, limit: Self.webAPIPartLimit) : [text]
     var ts: String?
     do {

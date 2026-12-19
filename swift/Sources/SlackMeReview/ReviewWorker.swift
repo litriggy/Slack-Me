@@ -255,7 +255,7 @@ public final class ReviewWorker: ReviewService {
   @discardableResult
   func say(_ d: WorkerDeps, _ job: ReviewJob, _ text: String) async throws -> String? {
     let body = ctx.egressProblem(text) != nil ? ReviewText.leakBlocked(job.number) : text
-    let out = Egress.redact(body)
+    let out = Egress.redact(body, secrets: ctx.knownSecrets())
     ctx.posted.remember(channel: job.channel, ts: nil, text: out)  // before the send: it can land and still fail to return its ts
     let ts = try await d.post(job.channel, job.threadTs, out)
     if let ts, !ts.isEmpty { ctx.posted.remember(channel: job.channel, ts: ts, text: out) }

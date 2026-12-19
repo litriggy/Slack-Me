@@ -352,6 +352,18 @@ struct PollLoopTests {
     #expect(bot.activity().contains { $0["status"] == "failed" && $0["note"] == "MCP 호출 실패: timeout" })
   }
 
+  @Test("post(): the last redaction — a secret shape or the bot's own secret in any text is replaced before the send, logged without it")
+  func postRedacts() async throws {
+    let secret = "FAKEloopSecretValue0123"
+    let bot = try await Bot(env: liveEnv.merging(["FAKE_TOKEN": secret]) { $1 })
+    defer { bot.root.remove() }
+    _ = try await bot.loop.post("C0FAKECHAN1", "1.1", "리뷰 결과 \(FakeSecrets.aws) 그리고 \(secret)")
+    #expect(bot.slack.posts.last?.text == "리뷰 결과 [redacted] 그리고 [redacted]")
+    #expect(bot.logs.contains("[egress] 게시 직전에 비밀값으로 보이는 부분을 가림 (known-secret, token-pattern) C0FAKECHAN1 1.1"), "\(bot.logs.lines)")
+    #expect(!bot.logs.lines.contains { jsIncludes($0, secret) }, "the log never holds the value")
+    #expect(!bot.activity().contains { jsIncludes($0["text"]?.stringValue ?? "", secret) }, "nor does the activity record")
+  }
+
   @Test("review requests are queued (activity line) and wake the worker; a declined one is said")
   func reviewRequests() async throws {
     let bot = try await Bot()

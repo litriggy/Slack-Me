@@ -12,8 +12,6 @@ import SlackMeKit
 
 /// The pure parts of owner.ts (file formats, prompt, voice samples): byte-identical to TS (vectors knowledge-owner).
 public enum OwnerMemoryText {
-  /// owner.ts SECRET_RE (history.ts has its own, wider one).
-  static let secretRe = JSRegex(#"(xox[abposr]-|xapp-|sk-ant-|ghp_|github_pat_|-----BEGIN [A-Z ]*PRIVATE KEY|mnemonic)"#, "i")
   public static let voiceKeep = 150
   public static let distillEvery = 10
   public static let distillMaxAgeMs = 12 * 3_600_000
@@ -87,7 +85,7 @@ public enum OwnerMemoryText {
     for m in voice where !Knowledge.isDmChannel(m.channel) {
       let t = light(m.text)
       let len = jsLength(t)
-      guard len >= 2, len <= 120, Egress.containsPrivateTerm(t, terms: terms) == nil, !secretRe.test(t) else { continue }
+      guard len >= 2, len <= 120, Egress.containsPrivateTerm(t, terms: terms) == nil, !Egress.looksSecret(t) else { continue }
       if seen.insert(JSKey(t)).inserted { pool.append(t) }
     }
     JSLehmer.shuffle(&pool, seed: seed)
@@ -141,7 +139,7 @@ public final class OwnerMemory {
   public func capture(_ msgs: [OwnerMessage]) {
     let terms = ctx.privateTerms()
     let clean = msgs.filter {
-      jsLength(jsTrim($0.text)) >= 2 && Egress.containsPrivateTerm($0.text, terms: terms) == nil && !OwnerMemoryText.secretRe.test($0.text)
+      jsLength(jsTrim($0.text)) >= 2 && Egress.containsPrivateTerm($0.text, terms: terms) == nil && !Egress.looksSecret($0.text)
     }
     if clean.isEmpty { return }
     do {

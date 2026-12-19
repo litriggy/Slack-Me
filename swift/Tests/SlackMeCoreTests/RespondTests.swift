@@ -66,6 +66,29 @@ struct RespondTests {
     #expect(!jsIncludes(route.system, "{OWNER}") && jsIncludes(route.system, "Alex's bot"))
   }
 
+  @Test("an answer goes out without the bot's own secrets or any secret shape, in both formats; the log names what and where, never the value")
+  func answerRedacted() async throws {
+    // A key value the style guard and the conversions would rewrite (** and !! and *x*), so only redacting the reply as
+    // the model wrote it catches it; and a GitHub token shape.
+    let secret = "FAKE**q**w*e*r!!t<y&u_i_"
+    let token = FakeSecrets.githubPat
+    for format in [TextFormat.markdown, .mrkdwn] {
+      let root = try TempDataRoot()
+      defer { root.remove() }
+      let llm = FakeLLM()
+      llm.gates()
+      llm.onAnswer { _ in ModelOutput(text: "<reply>**키**는 \(secret) 이고 토큰은 \(token) 이에요</reply>") }
+      let logs = LogLines()
+      let core = try makeCore(root, llm: llm, env: ["FAKE_API_KEY": secret], format: format, log: logs.log)
+      let r = try await ask(core)
+      let text = r.posts.map(\.text).joined(separator: "\n")
+      #expect(r.status == .posted)
+      #expect(!jsIncludes(text, "FAKE") && !jsIncludes(text, "_pat_") && jsIncludes(text, "[redacted]"), "\(format): \(text)")
+      #expect(logs.contains("[egress] 비밀값으로 보이는 부분을 가리고 보냄 (known-secret, token-pattern) 1700000100.000100"), "\(logs.lines)")
+      #expect(!logs.lines.contains { jsIncludes($0, "FAKE**") || jsIncludes($0, "_pat_") }, "the log never holds the value")
+    }
+  }
+
   @Test("out of scope: refused for an explicit call, silent for passive triggers; personal gets its own refusal")
   func scopeGate() async throws {
     let root = try TempDataRoot()
