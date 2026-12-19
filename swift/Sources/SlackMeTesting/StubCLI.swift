@@ -63,7 +63,12 @@ public struct StubCLI: Sendable {
       calls=\(sq(calls))
       resp=\(sq(resp))
       n=0
-      while ! mkdir "$calls/$n" 2>/dev/null; do n=$((n+1)); done
+      while ! mkdir "$calls/$n" 2>/dev/null; do
+        # Its test already removed the stubs (a call that outlived it), or mkdir keeps failing: end, never spin.
+        [ -d "$calls" ] || exit 97
+        n=$((n+1))
+        [ "$n" -lt 10000 ] || exit 97
+      done
       c="$calls/$n"
       for a in "$@"; do printf '%s\\0' "$a"; done > "$c/argv"
       /usr/bin/env -0 > "$c/env"
