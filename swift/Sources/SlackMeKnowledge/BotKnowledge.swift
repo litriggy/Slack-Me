@@ -14,10 +14,13 @@ public final class BotKnowledge: KnowledgeService {
   /// The knowledge folder pass (H) and the imported-document digest (D), private/knowledge-hub.
   public let hub: KnowledgeHub
   public let docs: DocDigest
+  /// 진행 현황: knowledge/work-status.md and state/work-status.json.
+  public let work: WorkStatus
   let posted: PostedLog
 
   /// `text`: the text-role engine (distill, digest, extract, session memory). `posted`: the loop guard's log (default:
-  /// one over the state dir). `runner`: git/gh for the history export (default: ProcessRunner with the connector env).
+  /// one over the state dir). `runner`: git/gh for the history export and 진행 현황 (default: ProcessRunner with the
+  /// connector env).
   /// `projectsDir`: Claude Code transcripts (default <ctx.home>/.claude/projects).
   public init(
     ctx: KnowledgeContext, text: any TextEngine, posted: PostedLog? = nil, runner: (any HistoryRunner)? = nil, projectsDir: String? = nil
@@ -27,7 +30,9 @@ public final class BotKnowledge: KnowledgeService {
     self.posted = posted
     owner = OwnerMemory(ctx: ctx, text: text, posted: posted)
     decisions = DecisionLog(ctx: ctx, text: text, posted: posted)
-    history = HistoryExport(ctx: ctx, runner: runner ?? ProcessHistoryRunner(env: ctx.env, stripEnv: ctx.pack.stripEnv))
+    let runner = runner ?? ProcessHistoryRunner(env: ctx.env, stripEnv: ctx.pack.stripEnv)
+    history = HistoryExport(ctx: ctx, runner: runner)
+    work = WorkStatus(ctx: ctx, runner: runner)
     chat = ChatDecisions(ctx: ctx, text: text)
     sessions = SessionMemory(ctx: ctx, text: text, projectsDir: projectsDir)
     hub = KnowledgeHub(ctx: ctx, projectsDir: projectsDir)
@@ -50,4 +55,6 @@ public final class BotKnowledge: KnowledgeService {
   public func exportHistory() async throws { await history.exportAll(owner: owner) }
 
   public func maybeRecordSessions(secrets: [String]) async { await sessions.maybeRun(secrets: secrets) }
+
+  public func maybeBuildWorkStatus(secrets: [String]) async { await work.maybeRun(secrets: secrets) }
 }

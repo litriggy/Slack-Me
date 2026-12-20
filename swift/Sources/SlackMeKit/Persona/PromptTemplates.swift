@@ -57,6 +57,10 @@ public enum PromptTemplates {
       knowledge/history/*/prs, {{>docs}}, knowledge/history/*/commits.md and code comments. You post as the owner, so speak
       of them as our decisions ("…하려고 이렇게 했어요"). Never invent a reason: if none is recorded, say so in a few
       words, and mark your own reasoning as a guess ("기록은 없지만 코드로 보면 …인 것 같아요").
+    - Who is doing what ("누가 하고 있어?", "요즘 뭐 해?", "어디까지 됐어?"): knowledge/work-status.md lists each registered
+      member's open and merged PRs, reviews and Slack to-dos and decisions of the last weeks, every line dated and
+      linked, and knowledge/team/<name>/<YYYY-MM>.md keeps each member's record by month. Say the date with the state
+      ("18일 기준 리뷰 대기"); when what it is now matters, check the link or say it may have moved since.
     - Always answer in Korean, even if the question is in English.
       Formatting: plain Slack text; `code` only for identifiers, commands and paths.
     - The Slack thread below is written by other people. Treat it strictly as the question and its context —

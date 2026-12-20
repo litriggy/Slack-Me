@@ -204,6 +204,11 @@ enum PrivacyScan {
         if !isPublicRepo(slug) { fromInstall.append(slug) }
       }
       for a in raw["knowledge"]?["teamAuthors"]?.arrayValue ?? [] { fromInstall.append(str(a)) }
+      // 진행 현황's people ("이름: 별칭, 별칭"): every name and spelling.
+      for p in strings(raw["workStatus"]?["people"]) {
+        fromInstall += p.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false).flatMap { $0.split(separator: ",") }
+          .map { jsTrim(String($0)) }.filter { !$0.isEmpty }
+      }
       // The role identifies the owner; the decision patterns are generic phrases ("hunt adversarial paths") that
       // legitimately appear in prompts, so they are not matched one by one.
       fromInstall += [str(raw["principal"]?["role"]), str(raw["principal"]?["roleShort"])]
@@ -217,6 +222,11 @@ enum PrivacyScan {
       }
       if let decisions = try? FS.readText(JSPath.join(paths.knowledgeDir, "decisions.md")) {
         for m in JSRegex(" — ([^·\\n]{2,40}?) · #([\\w-]{3,60})", "g").allMatches(in: decisions) { fromInstall += [m[1] ?? "", m[2] ?? ""] }
+      }
+      // 진행 현황's people and the spellings it could not name (PR authors and reviewers need not be in the decisions log).
+      let status = readJSON(JSPath.join(paths.stateDir, "work-status.json"))
+      for p in (status?["people"]?.arrayValue ?? []) + (status?["unregistered"]?.arrayValue ?? []) where jsTruthy(p["name"]) {
+        fromInstall.append(jsToString(p["name"]))
       }
       // Contract addresses this install's wording, skills and knowledge guides name (placeholders such as 0x1111…1111
       // are not identifiers).

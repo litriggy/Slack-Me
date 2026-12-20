@@ -55,6 +55,7 @@ public enum ConfigLoader {
     var backends = Config.Backends()
     var sessionMemory = Config.SessionMemory()
     var hub = Config.Hub()
+    var workStatus = Config.WorkStatus()
     var mcpServers: [Config.MCPServer] = []
     var answerSkills = false
     var rex: Config.Rex?
@@ -67,6 +68,9 @@ public enum ConfigLoader {
       }
       if let h = o["hub"], let parsed = zParseValue(h, hubSchema, path: ["hub"], issues: &issues) {
         hub = decodeHub(parsed)
+      }
+      if let w = o["workStatus"], let parsed = zParseValue(w, workStatusSchema, path: ["workStatus"], issues: &issues) {
+        workStatus = decodeWorkStatus(parsed)
       }
       if let v = o["answerSkills"], let parsed = zParseValue(v, .boolean, path: ["answerSkills"], issues: &issues) {
         answerSkills = parsed == .bool(true)
@@ -86,6 +90,7 @@ public enum ConfigLoader {
     cfg.backends = backends
     cfg.sessionMemory = sessionMemory
     cfg.hub = hub
+    cfg.workStatus = workStatus
     cfg.mcpServers = mcpServers
     cfg.answerSkills = answerSkills
     cfg.rex = rex
@@ -229,6 +234,14 @@ public enum ConfigLoader {
       ], .prefaulted([:]), mode: .strict)),
       ("docsModel", str(HubDefaults.docsModel)),
       ("maxDocsPerRun", positiveInt(HubDefaults.maxDocsPerRun)),
+    ], mode: .strict)
+
+  static let workStatusSchema: ZSchema = .object(
+    [
+      ("enabled", bool(WorkStatusDefaults.enabled)),
+      ("intervalMin", positiveInt(WorkStatusDefaults.intervalMin)),
+      ("days", positiveInt(WorkStatusDefaults.days)),
+      ("people", ZField(schema: strings(), presence: .defaulted([]))),
     ], mode: .strict)
 
   // MARK: mcpServers (Swift only; private/mcp-skills/DESIGN.md §2.1)
@@ -395,6 +408,16 @@ public enum ConfigLoader {
     out.collect = .init(memory: b(c, "memory"), dualBrain: b(c, "dualBrain"), plans: b(c, "plans"), notes: b(c, "notes"), recaps: b(c, "recaps"))
     out.docsModel = s(o, "docsModel")
     out.maxDocsPerRun = i(o, "maxDocsPerRun")
+    return out
+  }
+
+  private static func decodeWorkStatus(_ v: JSONValue) -> Config.WorkStatus {
+    var out = Config.WorkStatus()
+    guard let o = v.objectValue else { return out }
+    out.enabled = b(o, "enabled")
+    out.intervalMin = i(o, "intervalMin")
+    out.days = i(o, "days")
+    out.people = a(o, "people")
     return out
   }
 }

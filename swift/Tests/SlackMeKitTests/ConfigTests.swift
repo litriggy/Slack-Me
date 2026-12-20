@@ -219,11 +219,11 @@ struct ConfigTests {
     #expect(Config.BackendID.allCases == [.claude, .codex, .agy])
   }
 
-  @Test("risky paths: the TS groups plus backends, mcpServers, answerSkills and rex (실행), sessionMemory and hub (비공개 자료); a pack group joins by label")
+  @Test("risky paths: the TS groups plus backends, mcpServers, answerSkills and rex (실행), sessionMemory, hub and workStatus (비공개 자료); a pack group joins by label")
   func risky() {
     let g = ConfigRisk.groups(pack: [RiskyPaths(group: "실행", paths: ["fake.block", "mcpServers"]), RiskyPaths(group: "새 그룹", paths: ["x"])])
     #expect(g.first { $0.group == "실행" }?.paths == ["review.agyBin", "review.repos", "repos", "backends", "mcpServers", "answerSkills", "rex", "fake.block"], "a path the group has already is not repeated")
-    #expect(g.first { $0.group == "비공개 자료" }?.paths.suffix(4) == ["knowledge.teamAuthors", "review.agyFullCheckout", "sessionMemory", "hub"])
+    #expect(g.first { $0.group == "비공개 자료" }?.paths.suffix(5) == ["knowledge.teamAuthors", "review.agyFullCheckout", "sessionMemory", "hub", "workStatus"])
     #expect(g.first { $0.group == "비용" }.map { ["trigger.posterModel", "review.codeReviewLevel"].allSatisfy($0.paths.contains) } == true)
     #expect(ConfigRisk.isSafe("trigger.postMode", after: "shadow") && !ConfigRisk.isSafe("trigger.postMode", after: "live"))
     #expect(ConfigRisk.isSafe("trigger.markPosts", after: true) && !ConfigRisk.isSafe("trigger.markPosts", after: false) && !ConfigRisk.isSafe("trigger.dms", after: false))

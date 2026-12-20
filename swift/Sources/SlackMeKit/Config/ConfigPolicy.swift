@@ -34,6 +34,14 @@ public enum HubDefaults {
   public static let maxDocsPerRun = 3
 }
 
+/// workStatus defaults (진행 현황): on — it reads only what the bot already has (the repos' pull requests through gh, the
+/// Slack decisions log) and needs no model; a pass at most every 30 minutes over the last 14 days.
+public enum WorkStatusDefaults {
+  public static let enabled = true
+  public static let intervalMin = 30
+  public static let days = 14
+}
+
 /// The risky config paths, the one table (the app asks the save tool, which answers needsConfirm): a change at or
 /// under any of them is saved only when the owner confirmed it. 말하기·승인 widens what is said or approved under the
 /// owner's name; 신원 is who the bot speaks as; 공개 is what it publishes; 실행 is programs the bot starts and hosts it
@@ -46,7 +54,7 @@ public enum ConfigRisk {
     RiskyPaths(group: "신원", paths: ["principal"]),
     RiskyPaths(group: "공개", paths: ["review.site"]),
     RiskyPaths(group: "실행", paths: ["review.agyBin", "review.repos", "repos", "backends", "mcpServers", "answerSkills", "rex"]),
-    RiskyPaths(group: "비공개 자료", paths: ["knowledge.chatDecisions.projects", "knowledge.ownerNotesDirs", "knowledge.ownerProfileFiles", "knowledge.channels", "knowledge.teamAuthors", "review.agyFullCheckout", "sessionMemory", "hub"]),
+    RiskyPaths(group: "비공개 자료", paths: ["knowledge.chatDecisions.projects", "knowledge.ownerNotesDirs", "knowledge.ownerProfileFiles", "knowledge.channels", "knowledge.teamAuthors", "review.agyFullCheckout", "sessionMemory", "hub", "workStatus"]),
     RiskyPaths(group: "비용", paths: ["answer.model", "answer.deepEffort", "answer.quickModel", "answer.quickEffort", "answer.routerModel", "trigger.posterModel", "review.claudeModel", "review.codeReviewLevel", "review.agyModel", "knowledge.model", "knowledge.chatDecisions.model"]),
   ]
 

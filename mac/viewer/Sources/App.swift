@@ -16,7 +16,7 @@
 //                                  run the supervisor against a fake bot in <dir> and print PASS/FAIL
 //   SlackMe --snapshot out.png [--filter sent|asked|reviews]
 //                                  render the popover once to a PNG and exit
-//   SlackMe --snapshot out.png --view dashboard [--page overview|activity|reviews|actions|status]
+//   SlackMe --snapshot out.png --view dashboard [--page overview|activity|reviews|actions|progress|status]
 //           [--range today|week|month] [--appearance light|dark] [--height 900] [--section trigger|poll|…]
 //           [--onboarding welcome|watcher|hooks|hub|projects|docs|done]
 //           [--channels-add "<links>[;<links>…]" [--channels-wait <s>]]

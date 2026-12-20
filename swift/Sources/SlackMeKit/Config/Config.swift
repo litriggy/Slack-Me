@@ -279,6 +279,22 @@ public struct Config: Sendable {
     public init() {}
   }
 
+  /// 진행 현황 (Swift only, WorkStatus.swift): who did what and what is in progress, written to knowledge/work-status.md
+  /// (answer material) and state/work-status.json (the dashboard), assembled without a model from the configured repos'
+  /// pull requests and the human lines of the Slack decisions log. A state comes only from its source (a PR open,
+  /// merged or reviewed; a Slack line's own kind), never from a model's reading.
+  public struct WorkStatus: Sendable, Equatable {
+    public var enabled = WorkStatusDefaults.enabled
+    /// The pass runs at most this often.
+    public var intervalMin = WorkStatusDefaults.intervalMin
+    /// How far back: pull requests updated, reviews given and Slack lines dated within this many days.
+    public var days = WorkStatusDefaults.days
+    /// One person per entry, "이름: 별칭, 별칭": a Slack name, GitHub login or other spelling that is that person.
+    /// Names nobody lists stay as their source wrote them.
+    public var people: [String] = []
+    public init() {}
+  }
+
   /// One `mcpServers` entry (Swift only; private/mcp-skills/DESIGN.md §2.1): a local MCP server (stdio). Its `tools` are
   /// read-only and go to answering runs (claude starts the server from --mcp-config); its `approvalTools` only the bot
   /// calls, after the approver's ✅ (and its `preflight` tools for the approval request), starting the server itself.
@@ -345,6 +361,8 @@ public struct Config: Sendable {
   public var backends: Backends
   public var sessionMemory: SessionMemory
   public var hub: Hub
+  /// `workStatus` (Swift only): 진행 현황. Absent: the defaults (on).
+  public var workStatus = WorkStatus()
   /// `mcpServers`, in the file's key order (none: no local MCP servers).
   public var mcpServers: [MCPServer] = []
   /// `answerSkills` (Swift only, default false): answering runs may use the workspace's project skills

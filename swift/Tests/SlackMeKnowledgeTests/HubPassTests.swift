@@ -259,6 +259,20 @@ struct HubPassTests {
     #expect(again.written.isEmpty && again.removed.isEmpty && again.answerWritten.isEmpty && again.answerRemoved.isEmpty, "\(again)")
   }
 
+  @Test("진행 현황: the answer copy's root index links ../work-status.md and ../team/ once knowledge/ holds them") @BotActor
+  func workStatusLink() async throws {
+    let h = try HubWorld()
+    defer { h.remove() }
+    _ = await h.run()
+    #expect(h.answerFile("INDEX.md")?.contains(WorkStatusText.file) == false && h.answerFile("INDEX.md")?.contains("../team/") == false)
+    try FS.writeFile(JSPath.join(h.w.knowledge, WorkStatusText.file), "# 진행 현황\n")
+    try FS.mkdirp(JSPath.join(h.w.knowledge, WorkStatusText.teamDir, "Alice"))
+    _ = await h.run()
+    let index = h.answerFile("INDEX.md") ?? ""
+    #expect(index.contains("- ../work-status.md — 진행 현황: 등록한 사람이 무엇을 했고 무엇이 진행 중인지 (PR·Slack에서 자동 정리)\n"))
+    #expect(index.contains("- ../team/ — 등록한 사람마다 달별 기록 (<이름>/<YYYY-MM>.md, 진행 현황이 쌓음)\n"))
+  }
+
   @Test("acceptance: the owner's personal note and a PDF stay out of knowledge/ (names and text); a done summary comes and goes with the switch")
   @BotActor
   func acceptance() async throws {

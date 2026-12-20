@@ -1,7 +1,7 @@
 // The dashboard window: is the bot alive, is anything waiting on the owner, and what did it do today / 7 / 30 days.
 // Layout: a 48 pt page header with tabs (사용량 · 오류), then a KPI strip, one full-width chart and one ranked table.
 // Counts, statuses, channel names and PR numbers only — no message text, no people (DMs are one bucket); texts live on
-// the 활동 기록 page alone.
+// the 활동 기록 page, and people with their PR / Slack titles on 진행 현황 (Progress.swift).
 
 import AppKit
 import Charts
@@ -13,13 +13,15 @@ enum Page: String, CaseIterable, Identifiable {
   case reviews = "PR 리뷰"
   /// Requests that wait on the owner's ✅, from an installed pack (titled by its packTitle when it gives one).
   case actions = "작업"
+  /// Who did what and what is in progress (Progress.swift).
+  case progress = "진행 현황"
   case status = "상태"
   case docs = "문서"
   case settings = "설정"
   var id: String { rawValue }
   init?(arg: String) {
     let m: [String: Page] = [
-      "overview": .overview, "activity": .activity, "reviews": .reviews, "actions": .actions, "status": .status, "docs": .docs, "settings": .settings,
+      "overview": .overview, "activity": .activity, "reviews": .reviews, "actions": .actions, "progress": .progress, "status": .status, "docs": .docs, "settings": .settings,
     ]
     guard let p = m[arg] else { return nil }
     self = p
@@ -30,6 +32,7 @@ enum Page: String, CaseIterable, Identifiable {
     case .activity: return "list.bullet"
     case .reviews: return "checklist"
     case .actions: return "bolt"
+    case .progress: return "person.2"
     case .status: return "waveform.path.ecg"
     case .docs: return "doc.text"
     case .settings: return "gearshape"
@@ -337,6 +340,7 @@ struct DashboardBody: View {
       case .activity: ActivityPage(m: m, snapshot: snapshot)
       case .reviews: ReviewsPage(m: m)
       case .actions: ActionsPage(m: m)
+      case .progress: ProgressPage(m: m)
       case .status: StatusPage(m: m)
       case .docs: EmptyView()
       case .settings: SettingsPage(s: m.settings, m: m)
@@ -405,7 +409,7 @@ enum RailSection: String, CaseIterable, Identifiable {
 extension Page {
   var section: RailSection {
     switch self {
-    case .overview, .reviews, .actions: return .dashboard
+    case .overview, .reviews, .actions, .progress: return .dashboard
     case .activity: return .activity
     case .status: return .status
     case .docs: return .docs
@@ -531,6 +535,10 @@ struct SpacePanel: View {
       icon: Page.actions.icon, label: m.actionsTitle, trailing: pending > 0 ? "\(pending) 대기" : "", trailingColor: pending > 0 ? p.warning : nil,
       selected: m.page == .actions
     ) { m.page = .actions }
+    let working = m.files.workStatus?.count(\.inProgress) ?? 0
+    SideItem(icon: Page.progress.icon, label: "진행 현황", trailing: working > 0 ? "진행 중 \(working)" : "", selected: m.page == .progress) {
+      m.page = .progress
+    }
     group("상태").padding(.top, 8)
     // One status item, one word: the details live in the 상태 section.
     SideItem(icon: "waveform.path.ecg", label: "봇", trailing: b.overallText, trailingColor: p.level(b.overall)) { m.page = .status }

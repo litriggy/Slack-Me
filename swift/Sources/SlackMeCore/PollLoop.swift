@@ -868,11 +868,12 @@ public final class PollLoop {
     let secrets = Egress.knownSecrets(env: env, secretFileEnvs: parts.pack.info.secretFileEnvs)
     Task { @BotActor in await knowledge.maybeExtractChatDecisions(secrets: secrets) }
     if cfg.sessionMemory.enabled { Task { @BotActor in await knowledge.maybeRecordSessions(secrets: secrets) } }
-    // The knowledge folder (private/knowledge-hub): imported documents first, so the folder pass indexes them. Both
-    // run while the folder is off too: the digest returns at once, and the folder pass empties the bot-owned answer
-    // copy (knowledge/hub/) so turning the folder off leaves nothing answer-visible (PLAN §10).
+    // The knowledge folder (private/knowledge-hub): imported documents and 진행 현황 first, so the folder pass indexes
+    // them. All run while the folder is off too: the digest returns at once, and the folder pass empties the bot-owned
+    // answer copy (knowledge/hub/) so turning the folder off leaves nothing answer-visible (PLAN §10).
     Task { @BotActor in
       await knowledge.maybeDigestDocs(secrets: secrets)
+      await knowledge.maybeBuildWorkStatus(secrets: secrets)
       await knowledge.maybeBuildHub(secrets: secrets)
     }
     return (found.count, fresh.count)

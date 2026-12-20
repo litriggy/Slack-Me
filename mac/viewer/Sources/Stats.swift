@@ -640,6 +640,7 @@ func selftest() -> Bool {
     toolsSelftest(check)
   }
   hubSelftest(check)
+  progressSelftest(check)
   importsSelftest(check)
   onboardingSelftest(check)
   rexSelftest(check)

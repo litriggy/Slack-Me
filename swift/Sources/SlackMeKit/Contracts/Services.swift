@@ -125,12 +125,17 @@ public protocol KnowledgeService: AnyObject {
   /// The knowledge folder (private/knowledge-hub, agent H): refresh every work project's folder and the indexes. One
   /// background pass on its own cadence (hub.intervalMin); returns at once while one runs; never throws.
   func maybeBuildHub(secrets: [String]) async
+  /// 진행 현황 (WorkStatus.swift): knowledge/work-status.md, the registered people's monthly records under
+  /// knowledge/team/ and state/work-status.json, from the repos' pull requests and the Slack decisions log. One
+  /// background pass on its own cadence (workStatus.intervalMin); a line with one of `secrets` is left out; never throws.
+  func maybeBuildWorkStatus(secrets: [String]) async
 }
 
 /// Conformers that predate the knowledge folder (test fakes) do nothing.
 extension KnowledgeService {
   public func maybeDigestDocs(secrets: [String]) async {}
   public func maybeBuildHub(secrets: [String]) async {}
+  public func maybeBuildWorkStatus(secrets: [String]) async {}
 }
 
 // MARK: guards (agent B implements, agent C calls at boot)

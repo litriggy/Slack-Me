@@ -838,6 +838,12 @@ public final class KnowledgeHub {
     }
     var links: [String] = []
     if FS.exists(JSPath.join(k, "decisions.md")) { links.append("- ../decisions.md — Slack 채널에서 정리한 결정 기록") }
+    if FS.exists(JSPath.join(k, WorkStatusText.file)) {
+      links.append("- ../\(WorkStatusText.file) — 진행 현황: 등록한 사람이 무엇을 했고 무엇이 진행 중인지 (PR·Slack에서 자동 정리)")
+    }
+    if FS.exists(JSPath.join(k, WorkStatusText.teamDir)) {
+      links.append("- ../\(WorkStatusText.teamDir)/ — 등록한 사람마다 달별 기록 (<이름>/<YYYY-MM>.md, 진행 현황이 쌓음)")
+    }
     if FS.exists(chatFile) { links.append("- ../owner-chat-decisions.md — Claude Code 대화에서 정한 결정 (줄마다 프로젝트 이름)") }
     if ctx.cfg.sessionMemory.audience == .answer && FS.exists(JSPath.join(k, "owner-sessions.md")) {
       links.append("- ../owner-sessions.md — 작업 세션 기록 목록 (최신순)")

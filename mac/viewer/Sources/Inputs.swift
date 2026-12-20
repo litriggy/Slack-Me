@@ -291,6 +291,8 @@ struct Files {
   var hub: HubState?
   /// state/docs/<id>/meta.json (문서 › 자료), newest first: titles and states, never a document's text.
   var docs: [DocEntry] = []
+  /// state/work-status.json (진행 현황; the Swift bot only): people, their lines and the sources' state.
+  var workStatus: WorkStatusFile?
 
   mutating func reload() {
     func load<T: Decodable>(_ name: String, _ type: T.Type) -> T? {
@@ -306,6 +308,7 @@ struct Files {
     if let c = load("chat-decisions.json", ChatDecisionsFile.self) { chatDecisionsRunAt = c.lastRunAt }
     if let d = try? Data(contentsOf: stateFile("session-memory.json")), let m = SessionMemoryState.parse(d) { sessionMemory = m }
     if let d = try? Data(contentsOf: stateFile("hub.json")), let h = HubState.parse(d) { hub = h }
+    if let w = load("work-status.json", WorkStatusFile.self) { workStatus = w }
     docs = DocEntry.list(stateDir: stateDir.path)  // listed afresh: a deleted one must go
   }
 }

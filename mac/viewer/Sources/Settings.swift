@@ -208,6 +208,16 @@ private let builtInSections: [SettingsSection] = [
     Field(path: ["hub", "docsModel"], label: "자료 요약 모델", kind: .choice(models), fallback: "sonnet"),
     Field(path: ["hub", "maxDocsPerRun"], label: "한 번에 요약하는 자료", kind: .int("개"), fallback: 3),
   ]),
+  // 진행 현황 (WorkStatus.swift in the bot). Fallbacks mirror SlackMeKit's WorkStatusDefaults; risky for the save tool
+  // (·비공개 자료·: it is answer material), so every field asks.
+  SettingsSection(id: "workStatus", title: "진행 현황", icon: "person.2", about: "레포의 PR과 Slack 결정 기록에서 등록한 사람이 무엇을 했고 무엇이 진행 중인지 모델 없이 정리하고, 사람마다 달별 기록을 쌓아요. 대시보드의 진행 현황에서 보고, Slack 답변도 같은 내용을 읽어요", fields: [
+    Field(path: ["workStatus", "enabled"], label: "진행 현황", kind: .bool, help: "켜면 정리 간격마다 knowledge/work-status.md를 새로 쓰고 팀원 기록을 쌓아요 · 끄면 그 파일만 지워요", fallback: true),
+    Field(path: ["workStatus", "days"], label: "기간", kind: .int("일"), help: "이 기간 안에 움직인 PR · 남긴 리뷰 · Slack 기록만", fallback: 14),
+    Field(path: ["workStatus", "intervalMin"], label: "정리 간격", kind: .int("분"), fallback: 30),
+    Field(
+      path: ["workStatus", "people"], label: "사람", kind: .list,
+      help: "한 줄에 한 명 · 이름: Slack 이름, GitHub 아이디 · 넣은 사람만 정리하고 답변 자료와 팀원 기록(knowledge/team/이름)에 넣어요 · 나는 넣지 않아도 들어가요(내 다른 이름은 내 이름 줄에 더해요) · 빼도 쌓인 기록은 남아요"),
+  ]),
   SettingsSection(id: "review", title: "PR 리뷰", icon: "checklist", about: "요청받은 PR 리뷰와 GitHub 게시", fields: [
     Field(path: ["review", "enabled"], label: "리뷰 받기", kind: .bool),
     Field(path: ["review", "autoApprove"], label: "문제 없으면 자동 승인", kind: .bool, help: "내 GitHub 계정으로 APPROVE"),
