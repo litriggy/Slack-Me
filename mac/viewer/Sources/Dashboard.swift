@@ -99,6 +99,8 @@ final class DashboardModel: ObservableObject {
   private(set) var files = Files()
   private(set) var probe = Probe(pollerPid: nil, pollerAlive: false, watcherAlive: false, signalAuth: false)
   private var timer: Timer?
+  /// applyOutsideConfig every 5 s, window open or not.
+  private var configTimer: Timer?
 
   init(store: Store) {
     self.store = store
@@ -107,6 +109,10 @@ final class DashboardModel: ObservableObject {
     setup = SetupModel(link: link)
     refresh()
     wireSettings()
+    // OutsideConfig's check runs for as long as the app does: the 3 s refresh stops with the window, this model does not.
+    if !Env.snapshot {
+      configTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in Task { @MainActor in self?.applyOutsideConfig() } }
+    }
   }
 
   private func wireSettings() {
@@ -184,6 +190,24 @@ final class DashboardModel: ObservableObject {
     store.reload()
     refreshedAt = Env.now
     if !showOnboarding && onboardingDue { showOnboarding = true }
+  }
+
+  /// A config saved outside the app (the owner's Claude through slackme-save, as 설정 › 팀 지식's prompt has it; an
+  /// editor) is applied like the app's own save: 설정 reads it again and the bot restarts when idle (OutsideConfig).
+  /// Every 5 s from the app's launch (applicationDidFinishLaunching makes this model) until it quits, window open or not.
+  func applyOutsideConfig() {
+    guard !needsSetup else { return }
+    let path = configURL.path
+    guard let data = FileManager.default.contents(atPath: path) else { return }
+    let modified = (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date
+    guard OutsideConfig.changed(
+      sha: sha256Hex(data), applied: settings.sha, modified: modified, now: Date(), saving: settings.saving || docs.saving || settings.tools.flow != nil || settings.tools.removing != nil,
+      isObject: (try? JSONSerialization.jsonObject(with: data)) is [String: Any])
+    else { return }
+    AppConfig.invalidate()
+    settings.reload()
+    settings.markSaved()
+    supervisor?.restartWhenIdle("설정이 앱 밖에서 바뀜")
   }
 
   /// The guide shows by itself (OnboardingFlow.shouldShow).

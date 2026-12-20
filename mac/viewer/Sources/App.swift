@@ -28,6 +28,11 @@
 //                                  SLACKME_TEST_ONBOARDING_PICK=<folders> draw made-up hook, skip and pick states);
 //                                  --channels-add pastes into 설정 › 채널 and asks this install's slackme-bot for the
 //                                  names (Channels.swift: a scratch build with a stub bot only)
+//   SlackMe --knowledge-prompt <out.txt> [--save-tool <slackme-save>]
+//                                  write the prompt 설정 › 팀 지식 › Claude로 채우기 copies (KnowledgeFill.swift),
+//                                  for this data root (SLACKME_DATA_ROOT)
+//   SlackMe --outside-config-test   with SLACKME_TEST_CONFIG (a scratch config it changes): no window open, the
+//                                  dashboard model notices a config written behind it and reads it again
 //   SlackMe --setup-snapshot <out.png> [--appearance dark] [--setup-state manual|running|discover|…[,…]]
 //                                  render the first-run setup page (Setup.swift) offscreen for the current data root;
 //                                  a state runs this install's slackme-bot `onboard` first (a scratch build with a stub);
@@ -441,6 +446,12 @@ enum Entry {
       exit(ok ? 0 : 1)
     }
     if let out = arg("--tools-snapshot") { exit(toolsSnapshot(out, args) ? 0 : 1) }
+    if args.contains("--outside-config-test") { exit(outsideConfigTest() ? 0 : 1) }
+    if let out = arg("--knowledge-prompt") {
+      let ok = knowledgePrompt(out, saveTool: arg("--save-tool"))
+      print(ok ? "knowledge prompt: \(out)" : "knowledge prompt: no config at \(configURL.path)")
+      exit(ok ? 0 : 1)
+    }
     if let pkg = arg("--tools-e2e") { exit(toolsE2E(pkg, args) ? 0 : 1) }
     if let out = arg("--fda-snapshot") {
       let ok = fdaSnapshot(out, dark: arg("--appearance") == "dark", state: arg("--fda-state"))

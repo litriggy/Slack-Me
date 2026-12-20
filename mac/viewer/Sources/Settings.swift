@@ -587,6 +587,10 @@ struct SettingsPage: View {
       if let err = s.loadError { Text(err).font(TS.body).foregroundStyle(p.destructive) } else { PresetSettingsRow(s: s) }  // Presets.swift
       Text(sec.about).font(TS.caption).foregroundStyle(p.mutedFg)
       VStack(spacing: 0) {
+        if sec.id == "knowledge" {  // not a config value: a prompt for the owner's Claude Code that fills what is empty (KnowledgeFill.swift)
+          KnowledgeFillRow(s: s)
+          Hairline()
+        }
         if sec.id == "channels" {
           ChannelSettingsView(s: s)  // Channels.swift: the paste field and one row per channel, in place of its fields
         } else if sec.id == "tools" { ToolsSettingsView(s: s)  // ToolsViews.swift: the tool cards and where to add one
