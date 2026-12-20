@@ -246,7 +246,7 @@ public final class SessionMemory {
   }
 
   var sm: Config.SessionMemory { ctx.cfg.sessionMemory }
-  var roots: [String] { ctx.cfg.knowledge.chatDecisions?.projects ?? [] }
+  var roots: [String] { ctx.cfg.workRoots }
   /// Compaction summaries as RECAP lines (TranscriptReader): only while the knowledge folder is on and collects them.
   var recaps: Bool { ctx.cfg.hub.enabled && ctx.cfg.hub.collect.recaps }
   public func load() -> SessionMemoryState { SessionMemoryState(json: store.read()) }

@@ -123,7 +123,7 @@ extension Save {
     if touched.isEmpty { return nil }
     let moved = touched.contains { jsStrictEquals($0, "hub") || jsStrictEquals($0, "hub.dir") }
     if !cfg.hub.enabled && !moved { return nil }
-    return HubLayout.check(cfg.hub, home: ctx.home, dataRoot: ctx.paths.dataRoot, projectRoots: cfg.knowledge.chatDecisions?.projects ?? [])
+    return HubLayout.check(cfg.hub, home: ctx.home, dataRoot: ctx.paths.dataRoot, projectRoots: cfg.workRoots)
   }
 
   /// The pack's parts (and its check of `configFile`), or none when no pack is installed.

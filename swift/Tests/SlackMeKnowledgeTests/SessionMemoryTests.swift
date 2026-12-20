@@ -65,7 +65,7 @@ private struct SMWorld {
   init(terms: [String] = [], configure: (inout Config) -> Void = { _ in }) throws {
     w = try KnowledgeFixture.World(nowMs: T0, env: terms.isEmpty ? [:] : ["PRIVATE_TERMS": terms.joined(separator: ",")]) { cfg in
       cfg.sessionMemory.enabled = true
-      cfg.knowledge.chatDecisions = .init(projects: ["~/work/example-repo"], intervalMin: 30, model: "sonnet")
+      cfg.knowledge.chatDecisions = .init(roots: ["~/work/example-repo"], intervalMin: 30, model: "sonnet")
       configure(&cfg)
     }
     try FS.mkdirp(cwd)
@@ -472,7 +472,7 @@ struct SessionPassTests {
     // the bot's own run (cwd under the data root, even when a project root contains it) and a side project
     s = try SMWorld()
     defer { s.remove() }
-    s.w.ctx.cfg.knowledge.chatDecisions = .init(projects: ["~/work/example-repo", s.w.paths.dataRoot], intervalMin: 30, model: "sonnet")
+    s.w.ctx.cfg.knowledge.chatDecisions = .init(roots: ["~/work/example-repo", s.w.paths.dataRoot], intervalMin: 30, model: "sonnet")
     let own = JSPath.join(s.w.paths.dataRoot, "workspace")
     try s.writeTranscript([Tx.owner("봇 실행", at: "2026-01-15T01:00:00Z", cwd: own)])
     try s.queue(cwd: own)
@@ -502,7 +502,7 @@ struct SessionPassTests {
     #expect(!FS.exists(JSPath.join(s.w.knowledge, "owner-sessions")) && !FS.exists(JSPath.join(s.w.knowledge, "owner-sessions.md")))
     #expect(KnowledgeFixture.tree(s.w.knowledge).allSatisfy { !$0.path.contains("owner-sessions") })
     // a project taken off the allowlist is no longer listed
-    s.w.ctx.cfg.knowledge.chatDecisions = .init(projects: ["~/work/other"], intervalMin: 30, model: "sonnet")
+    s.w.ctx.cfg.knowledge.chatDecisions = .init(roots: ["~/work/other"], intervalMin: 30, model: "sonnet")
     _ = await s.memory().run(secrets: [], force: true)
     #expect(!(try FS.readText(JSPath.join(ownerBase, "owner-sessions.md"))).contains("- ("))
   }

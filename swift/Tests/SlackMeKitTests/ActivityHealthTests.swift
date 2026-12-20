@@ -62,7 +62,7 @@ private let healthTestCfg: Config = {
   c.repoMaxAgeSec = 300
   c.answer.timeoutSec = 360
   c.knowledge.intervalSec = 1800
-  c.knowledge.chatDecisions = .init(projects: ["~/x"], intervalMin: 30, model: "sonnet")
+  c.knowledge.chatDecisions = .init(roots: ["~/x"], intervalMin: 30, model: "sonnet")
   c.review.approvalTtlHours = 24
   c.review.autoApprove = true
   c.review.timeoutMin = 25
@@ -247,7 +247,7 @@ struct HealthTests {
         }
         if let cd = v["chatDecisions"]?.objectValue {
           let r = RecordReader(.object(cd))
-          c.knowledge.chatDecisions = .init(projects: r.strings("projects"), intervalMin: r.int("intervalMin"), model: r.string("model"))
+          c.knowledge.chatDecisions = .init(roots: r.strings("projects"), intervalMin: r.int("intervalMin"), model: r.string("model"))
         }
         c.review.approvalTtlHours = v["approvalTtlHours"]?.numberValue ?? 24
         c.review.autoApprove = v["autoApprove"]?.boolValue ?? false

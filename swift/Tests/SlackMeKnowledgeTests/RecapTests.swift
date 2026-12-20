@@ -151,7 +151,7 @@ struct RecapPassTests {
   static func world(_ configure: (inout Config) -> Void) throws -> (w: KnowledgeFixture.World, projects: String) {
     let w = try KnowledgeFixture.World(nowMs: RT0) { cfg in
       cfg.sessionMemory.enabled = true
-      cfg.knowledge.chatDecisions = .init(projects: ["~/work/example-repo"], intervalMin: 30, model: "sonnet")
+      cfg.knowledge.chatDecisions = .init(roots: ["~/work/example-repo"], intervalMin: 30, model: "sonnet")
       configure(&cfg)
     }
     let cwd = JSPath.join(w.home, "work", "example-repo")

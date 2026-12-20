@@ -297,7 +297,7 @@ struct HistoryVectorTests {
         try FS.mkdirp(JSPath.dirname(JSPath.join(notesOut, s)))
         try FS.writeFile(JSPath.join(notesOut, s), "stale")
       }
-      w.ctx.cfg.knowledge.teamAuthors = strings(v["authors"])
+      w.ctx.cfg.knowledge.authorPatterns = strings(v["authors"])
       w.ctx.cfg.knowledge.ownerNotesDirs = ["~/parity-notes", "~/parity-notes-missing"]
       w.ctx.cfg.knowledge.ownerProfileFiles = []
       let terms = strings(v["terms"])
@@ -392,7 +392,7 @@ struct ChatVectorTests {
       let replies = Replies(strings(v["replies"]).map(replyText))
       let llm = FakeLLM()
       llm.onText { _ in ModelOutput(text: replies.next()) }
-      w.ctx.cfg.knowledge.chatDecisions = .init(projects: strings(v["roots"]), intervalMin: 30, model: "opus")
+      w.ctx.cfg.knowledge.chatDecisions = .init(roots: strings(v["roots"]), intervalMin: 30, model: "opus")
       let terms = strings(v["terms"])
       w.ctx.env = w.root.env(terms.isEmpty ? [:] : ["PRIVATE_TERMS": terms.joined(separator: ",")])
       await ChatDecisions(ctx: w.ctx, text: llm).maybeExtract(secrets: strings(v["secrets"]))
@@ -408,7 +408,7 @@ struct ChatVectorTests {
   @Test("the queue past 2,000 lines is cut to its last 500 (chat-decisions.ts)") @BotActor
   func queueTrim() async throws {
     for v in try Vectors.load("knowledge-chat") where v.fn == "queueTrim" {
-      let w = try world { $0.knowledge.chatDecisions = .init(projects: ["~/work/example-repo"], intervalMin: 30, model: "sonnet") }
+      let w = try world { $0.knowledge.chatDecisions = .init(roots: ["~/work/example-repo"], intervalMin: 30, model: "sonnet") }
       defer { w.remove() }
       let ph = Placeholders(w)
       try FS.writeFile(JSPath.join(w.state, "chat-decisions.json"), JSONWriter.stringify(["offsets": .object(JSObject()), "lastRunAt": 0, "since": 0], indent: 2))

@@ -7,16 +7,21 @@
 //   Slack          the decisions log (decisions.md + archive/YYYY-MM.md): its 할일 / 결정 / 변경 lines dated within the
 //                  window, under their author, except the lines an app posted (the GitHub app's PR notices say what
 //                  the pull requests say, with the app as the author).
-// Only REGISTERED people are written down: workStatus.people names each person ("이름: 별칭, 별칭", the spellings their
-// sources use; spellings that differ only in case are one), and the owner is registered without an entry (the name the
-// bot speaks as, gh's signed-in login and the Slack name set at setup; folded into the owner's entry when there is one).
-// A spelling no entry names is only counted, for the dashboard, so the owner can register it. A registered person with
-// nothing in the window is still listed.
+// Only REGISTERED people are written down: workStatus.people and every project's members name each person ("이름:
+// 별칭, 별칭", the spellings their sources use; spellings that differ only in case are one; a name given twice is one
+// person with both lists of spellings), and the owner is registered without an entry (the name the bot speaks as, gh's
+// signed-in login and the Slack name set at setup; folded into the owner's entry when there is one). A spelling no entry
+// names is only counted, for the dashboard, so the owner can register it. A registered person with nothing in the
+// window is still listed.
+// With projects (설정 › 프로젝트), the status is by project: a PR of a project's repo and a Slack line of its channel are
+// that project's (a repo or channel in two projects counts for both); a project lists its members, even with nothing,
+// then the other registered people with lines there; 팀 전체 has the lines of no project and the people listed nowhere
+// else. Without projects it is one list of people, as before.
 // A state is only ever its source's own (a PR's state, a review's verdict, a Slack line's kind): nothing is inferred and
 // nothing says "in progress" that its source does not. Every line carries its date and its link, and a line with a
 // known secret or a private term is left out everywhere.
 // Files:
-//   knowledge/work-status.md              the window, by person; rewritten only when its content changes (its 정리
+//   knowledge/work-status.md              the window, by project and person; rewritten only when its content changes (its 정리
 //                                         time is that change). Turned off: removed, so nothing stale stays.
 //   knowledge/team/<이름>/<YYYY-MM>.md     each registered person's record by month: every pass merges in its events
 //                                         (PR 열림 / 끝남, 리뷰, Slack lines), so they stay after the window moves on.
@@ -63,8 +68,15 @@ public struct WorkItem: Sendable, Equatable {
   /// YYYY-MM-DD, local.
   public var day: String
   public var url: String
+  /// A PR's line: the configured repo's name (which project it is).
+  public var repo: String?
+  /// A Slack line: its channel's id, from its link or the older mention (which project it is).
+  public var channel: String?
 
-  public init(state: State, actor: String, title: String, detail: String? = nil, place: String, day: String, url: String) {
+  public init(
+    state: State, actor: String, title: String, detail: String? = nil, place: String, day: String, url: String, repo: String? = nil,
+    channel: String? = nil
+  ) {
     self.state = state
     self.actor = actor
     self.title = title
@@ -72,6 +84,8 @@ public struct WorkItem: Sendable, Equatable {
     self.place = place
     self.day = day
     self.url = url
+    self.repo = repo
+    self.channel = channel
   }
 }
 
@@ -126,16 +140,16 @@ public enum WorkStatusText {
             let draft = o["isDraft"]?.boolValue ?? false
             out.append(WorkItem(
               state: draft ? .draft : .open, actor: login, title: title, detail: draft ? nil : decision(o["reviewDecision"]?.stringValue),
-              place: place, day: day, url: url))
+              place: place, day: day, url: url, repo: repo))
           }
         case "MERGED":
           if let day = day(o["mergedAt"]?.stringValue, timeZone), day >= since {
-            out.append(WorkItem(state: .merged, actor: login, title: title, place: place, day: day, url: url))
+            out.append(WorkItem(state: .merged, actor: login, title: title, place: place, day: day, url: url, repo: repo))
           }
         default: break  // closed unmerged: no work done or in progress
         }
         if state == "OPEN" || state == "MERGED", let day = day(o["createdAt"]?.stringValue, timeZone), day >= since {
-          out.append(WorkItem(state: .opened, actor: login, title: title, place: place, day: day, url: url))
+          out.append(WorkItem(state: .opened, actor: login, title: title, place: place, day: day, url: url, repo: repo))
         }
       }
       let posted = botReviews[botKey(slug, number)] ?? []
@@ -150,7 +164,8 @@ public enum WorkStatusText {
         let ms = at.flatMap { jsDateParseISO($0, timeZone: timeZone) } ?? .nan
         let byBot = ownerLogin.map { reviewer.lowercased() == $0.lowercased() } == true && posted.contains { abs($0 - ms) <= botReviewWindowMs }
         out.append(WorkItem(
-          state: .review, actor: reviewer, title: title, detail: byBot ? "\(verdict) · 봇이 올림" : verdict, place: place, day: day, url: url))
+          state: .review, actor: reviewer, title: title, detail: byBot ? "\(verdict) · 봇이 올림" : verdict, place: place, day: day, url: url,
+          repo: repo))
       }
     }
     return out
@@ -198,6 +213,14 @@ public enum WorkStatusText {
     return name.hasPrefix("#") ? name : "#\(name)"
   }
 
+  /// A channel id as people read it: "#name" when `names` knows it (ids are upper case), else the id.
+  public static func channelLabel(_ id: String, names: [String: String]) -> String {
+    let key = jsTrim(id)
+    let name = jsTrim(names[key] ?? names[key.uppercased()] ?? "")
+    if name.isEmpty { return key }
+    return name.hasPrefix("#") ? name : "#\(name)"
+  }
+
   /// The decisions log's lines dated on or after `since`: "## YYYY-MM-DD" headings, then
   /// `- [종류] 요약 — 작성자 · #채널 · 링크` (DecisionLogText.formatEntry). `channelNames`: id → name, for the older
   /// lines that name the channel as a mention.
@@ -223,8 +246,10 @@ public enum WorkStatusText {
         apps += author.isEmpty ? 0 : 1
         continue
       }
-      let place = channelPlace(jsTrim(parts[parts.count - 2]), names: channelNames)
-      items.append(WorkItem(state: state, actor: author, title: summary, place: place, day: day, url: jsTrim(url)))
+      let written = jsTrim(parts[parts.count - 2])
+      let place = channelPlace(written, names: channelNames)
+      let channel = Permalink.channel(fromLink: jsTrim(url)) ?? channelMention.exec(written)?[1]
+      items.append(WorkItem(state: state, actor: author, title: summary, place: place, day: day, url: jsTrim(url), channel: channel))
     }
     return (items, apps)
   }
@@ -243,9 +268,10 @@ public enum WorkStatusText {
     }
   }
 
-  /// workStatus.people: "이름: 별칭, 별칭" (or just "이름"). The name is the spelling shown and one of the person's
-  /// spellings; every spelling is matched without case. The owner joins the entry that has their name or one of their
-  /// spellings, else comes first under their own name.
+  /// workStatus.people, then every project's members: "이름: 별칭, 별칭" (or just "이름"). The name is the spelling
+  /// shown and one of the person's spellings; every spelling is matched without case; a name given again (in another
+  /// project, say) is the same person, its spellings added. The owner joins the entry that has their name or one of
+  /// their spellings, else comes first under their own name.
   public struct People: Sendable {
     var names: [String: String] = [:]
     /// The registered names: the owner's (when no entry has it), then the config's order.
@@ -254,9 +280,12 @@ public enum WorkStatusText {
     public init(_ entries: [String], owner: Owner? = nil) {
       var list: [(name: String, aliases: [String])] = []
       for e in entries {
-        let parts = e.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false).map { jsTrim(String($0)) }
-        guard let name = parts.first, !name.isEmpty, !list.contains(where: { $0.name.lowercased() == name.lowercased() }) else { continue }
-        list.append((name, (parts.count > 1 ? parts[1] : "").split(separator: ",").map { jsTrim(String($0)) }.filter { !$0.isEmpty }))
+        guard let (name, aliases) = PersonEntry.parse(e) else { continue }
+        if let i = list.firstIndex(where: { $0.name.lowercased() == name.lowercased() }) {
+          list[i].aliases += aliases
+        } else {
+          list.append((name, aliases))
+        }
       }
       if let owner, !jsTrim(owner.name).isEmpty {
         let mine = Set(([owner.name] + owner.spellings).map { jsTrim($0).lowercased() })
@@ -325,18 +354,82 @@ public enum WorkStatusText {
       if it.day > u.lastDay { u.lastDay = it.day }
       others[key] = u
     }
-    let registered = people.registered.map { name -> Person in
-      let all = mine[name.lowercased()] ?? []
-      let open = all.filter(\.state.inProgress).sorted(by: newestFirst)
-      let rest = all.filter { !$0.state.inProgress }.sorted(by: newestFirst)
-      return Person(name: name, items: open + Array(rest.prefix(maxDonePerPerson)), omitted: max(0, rest.count - maxDonePerPerson))
-    }
+    let registered = people.registered.map { person($0, mine[$0.lowercased()] ?? []) }
     let unregistered = others.values.sorted { a, b in
       if a.lines != b.lines { return a.lines > b.lines }
       if a.lastDay != b.lastDay { return a.lastDay > b.lastDay }
       return a.name.utf8.lexicographicallyPrecedes(b.name.utf8)
     }
     return (registered, unregistered)
+  }
+
+  /// A person with their lines: open work first, then the newest maxDonePerPerson of the rest.
+  static func person(_ name: String, _ all: [WorkItem]) -> Person {
+    let open = all.filter(\.state.inProgress).sorted(by: newestFirst)
+    let rest = all.filter { !$0.state.inProgress }.sorted(by: newestFirst)
+    return Person(name: name, items: open + Array(rest.prefix(maxDonePerPerson)), omitted: max(0, rest.count - maxDonePerPerson))
+  }
+
+  /// One part of the status by project: a project, or 팀 전체 (`project` nil).
+  public struct Group: Sendable, Equatable {
+    public var project: String?
+    /// The project's repos and channels ("#name", or the id when no name is known) as configured.
+    public var repos: [String]
+    public var channels: [String]
+    /// The project's members, by their registered names.
+    public var members: [String]
+    public var people: [Person]
+
+    public init(project: String?, repos: [String] = [], channels: [String] = [], members: [String] = [], people: [Person]) {
+      self.project = project
+      self.repos = repos
+      self.channels = channels
+      self.members = members
+      self.people = people
+    }
+  }
+
+  /// The status by project, in the config's order ([] without projects). A line is every project's whose repos have
+  /// its repo or whose channels have its channel. A project lists its members, even with nothing, then the other
+  /// registered people with lines there. 팀 전체 comes last when it has anyone: the people with lines of no project, and
+  /// the registered people listed nowhere else (so everyone is somewhere).
+  public static func groups(
+    _ items: [WorkItem], people: People, projects: [Config.Project], channelNames: [String: String] = [:]
+  ) -> [Group] {
+    guard !projects.isEmpty else { return [] }
+    let status = items.filter(\.state.inStatus)
+    var inProject = Array(repeating: false, count: status.count)
+    var listed = Set<String>()
+    var out: [Group] = []
+    for p in projects {
+      let repos = Set(p.repos.map { jsTrim($0).lowercased() })
+      let channels = Set(p.channels.map { jsTrim($0).uppercased() })
+      var mine: [String: [WorkItem]] = [:]
+      for (i, it) in status.enumerated() {
+        let hit = it.repo.map { repos.contains($0.lowercased()) } == true || it.channel.map { channels.contains($0.uppercased()) } == true
+        guard hit else { continue }
+        inProject[i] = true
+        if let name = people.name(it.actor) { mine[name.lowercased(), default: []].append(it) }
+      }
+      var members: [String] = []
+      for m in p.members {
+        guard let e = PersonEntry.parse(m), let name = people.name(e.name), !members.contains(name) else { continue }
+        members.append(name)
+      }
+      let others = people.registered.filter { !members.contains($0) && mine[$0.lowercased()] != nil }
+      let names = members + others
+      names.forEach { listed.insert($0.lowercased()) }
+      out.append(Group(
+        project: p.name, repos: p.repos, channels: p.channels.map { channelLabel($0, names: channelNames) }, members: members,
+        people: names.map { person($0, mine[$0.lowercased()] ?? []) }))
+    }
+    var rest: [String: [WorkItem]] = [:]
+    for (i, it) in status.enumerated() where !inProject[i] {
+      if let name = people.name(it.actor) { rest[name.lowercased(), default: []].append(it) }
+    }
+    let names = people.registered.filter { rest[$0.lowercased()] != nil || !listed.contains($0.lowercased()) }
+    if !names.isEmpty { out.append(Group(project: nil, people: names.map { person($0, rest[$0.lowercased()] ?? []) })) }
+    return out
   }
 
   // MARK: work-status.md and the JSON
@@ -368,8 +461,9 @@ public enum WorkStatusText {
     "- [\(it.state.label)] \(person) · \(it.title)\(it.detail.map { " (\($0))" } ?? "") — \(it.place) · \(it.day) · \(it.url)"
   }
 
-  /// The body (everything but the 정리 time): what decides whether the file changed.
-  public static func body(_ people: [Person], _ s: Sources) -> String {
+  /// The body (everything but the 정리 time): what decides whether the file changed. With `groups` (projects
+  /// configured), by project; else one list of `people`.
+  public static func body(_ people: [Person], _ s: Sources, groups: [Group] = []) -> String {
     var out: [String] = []
     out.append("누가 무엇을 했고 무엇이 진행 중인지, 출처의 상태를 그대로 옮겼어요. 각 줄의 링크가 근거이고, 근거와 다르면 근거가 맞아요.")
     out.append("정리한 뒤에 바뀐 것은 빠져 있을 수 있어요. 답할 때는 날짜를 같이 말하고, 지금 상태가 중요하면 링크로 확인해요.")
@@ -378,6 +472,10 @@ public enum WorkStatusText {
       "상태: 진행 중·초안 = 열린 PR · 끝남 = 머지된 PR · 리뷰 = 그 사람이 남긴 PR 리뷰(봇이 올림 = 봇이 그 계정으로 올린 리뷰) · 할일·결정·변경 = Slack에서 정리한 말(진행 여부는 원문을 확인)")
     out.append(
       "등록한 사람만 있어요(다른 사람의 일은 knowledge/decisions.md와 knowledge/history/*/prs에서 찾아요). 사람마다 지난 기록은 knowledge/team/<이름>/<YYYY-MM>.md에 달마다 쌓여요.")
+    if !groups.isEmpty {
+      out.append(
+        "프로젝트별로 나눴어요: 프로젝트의 레포 PR과 채널의 Slack 줄이 그 프로젝트에 있어요(두 프로젝트에 넣은 레포·채널이면 둘 다에). 어느 프로젝트에도 없는 줄과 다른 곳에 없는 사람은 '팀 전체'에 있어요.")
+    }
     if !s.failedRepos.isEmpty {
       out.append("못 읽은 레포: \(s.failedRepos.joined(separator: ", ")) — 이 레포의 PR은 빠져 있어요.")
     }
@@ -385,12 +483,33 @@ public enum WorkStatusText {
       out.append("")
       out.append("등록한 사람이 없어요.")
     }
-    for p in people {
+    func section(_ p: Person, _ heading: String) {
       out.append("")
-      out.append("## \(p.name)")
+      out.append("\(heading) \(p.name)")
       if p.items.isEmpty { out.append("- 최근 \(s.days)일 동안 활동 없음") }
       out += p.items.map { line($0, person: p.name) }
       if p.omitted > 0 { out.append("- (이전 활동 \(p.omitted)개는 줄였어요)") }
+    }
+    if groups.isEmpty {
+      for p in people { section(p, "##") }
+    }
+    for g in groups {
+      out.append("")
+      if let name = g.project {
+        out.append("## 프로젝트: \(name)")
+        var about: [String] = []
+        if !g.repos.isEmpty { about.append("레포 \(g.repos.joined(separator: ", "))") }
+        if !g.channels.isEmpty { about.append("채널 \(g.channels.joined(separator: ", "))") }
+        if !g.members.isEmpty { about.append("팀원 \(g.members.joined(separator: ", "))") }
+        out.append(about.isEmpty ? "레포·채널·팀원을 아직 넣지 않은 프로젝트예요." : about.joined(separator: " · "))
+      } else {
+        out.append("## 팀 전체")
+        out.append("어느 프로젝트에도 넣지 않은 레포·채널의 줄과, 다른 곳에 없는 사람이에요.")
+      }
+      if g.people.isEmpty {
+        out.append("- 최근 \(s.days)일 동안 활동 없음")
+      }
+      for p in g.people { section(p, "###") }
     }
     return out.joined(separator: "\n") + "\n"
   }
@@ -401,9 +520,11 @@ public enum WorkStatusText {
     return "# 진행 현황\n\n정리: \(at) · 최근 \(s.days)일(\(s.since)부터) · \(prs) · Slack: 결정 기록에서 사람이 쓴 할일·결정·변경\n\(body)"
   }
 
-  /// state/work-status.json: what the dashboard shows.
+  /// state/work-status.json: what the dashboard shows. `people` (every registered person with all their lines) stays
+  /// for the counts; `groups` is there only with projects (an older app reads `people`).
   public static func json(
-    _ people: [Person], unregistered: [Unregistered], _ s: Sources, checkedAt: Int, changedAt: Int, bodySha: String, mark: String
+    _ people: [Person], unregistered: [Unregistered], _ s: Sources, checkedAt: Int, changedAt: Int, bodySha: String, mark: String,
+    groups: [Group] = []
   ) -> JSONValue {
     var o = JSObject()
     o["v"] = 1
@@ -419,7 +540,7 @@ public enum WorkStatusText {
     o["slackLines"] = .number(Double(s.slackLines))
     o["appLines"] = .number(Double(s.appLines))
     o["filtered"] = .number(Double(s.filtered))
-    o["people"] = .array(people.map { p in
+    func person(_ p: Person) -> JSONValue {
       var po = JSObject()
       po["name"] = .string(p.name)
       po["omitted"] = .number(Double(p.omitted))
@@ -435,7 +556,19 @@ public enum WorkStatusText {
         return .object(io)
       })
       return .object(po)
-    })
+    }
+    o["people"] = .array(people.map(person))
+    if !groups.isEmpty {
+      o["groups"] = .array(groups.map { g in
+        var go = JSObject()
+        go["project"] = g.project.map { .string($0) } ?? .null
+        go["repos"] = .array(g.repos.map { .string($0) })
+        go["channels"] = .array(g.channels.map { .string($0) })
+        go["members"] = .array(g.members.map { .string($0) })
+        go["people"] = .array(g.people.map(person))
+        return .object(go)
+      })
+    }
     o["unregistered"] = .array(unregistered.map { u in
       var uo = JSObject()
       uo["name"] = .string(u.name)
@@ -541,10 +674,15 @@ public final class WorkStatus {
   var cfg: Config.WorkStatus { ctx.cfg.workStatus }
   public var markdownPath: String { JSPath.join(ctx.knowledgeDir, WorkStatusText.file) }
 
-  /// What a change of makes the pass run at once: the window, the people (the owner's names too) and the repos.
+  /// What a change of makes the pass run at once: the window, the people (the owner's names too), the repos and the
+  /// projects.
   var mark: String {
     let owner = [ctx.cfg.principal.name, ctx.env["APPROVER_NAME"] ?? ""]
-    return sha256Hex(([String(cfg.days)] + cfg.people + owner + ["--"] + ctx.cfg.repos.map { "\($0.name)=\($0.slug)" }).joined(separator: "\n"))
+    var parts = [String(cfg.days)] + cfg.people + owner + ["--"] + ctx.cfg.repos.map { "\($0.name)=\($0.slug)" }
+    for p in ctx.cfg.projects {
+      parts += ["--", p.name, p.repos.joined(separator: ","), p.channels.joined(separator: ","), p.members.joined(separator: "\t")]
+    }
+    return sha256Hex(parts.joined(separator: "\n"))
   }
 
   /// One pass when due (`force`: now); returns at once while one runs; never throws. `secrets`: the known secret values
@@ -607,12 +745,13 @@ public final class WorkStatus {
     items = items.filter {
       Egress.problem(WorkStatusText.line($0, person: $0.actor).precomposedStringWithCanonicalMapping, secrets: secrets, privateTerms: terms) == nil
     }
-    let roster = WorkStatusText.People(cfg.people, owner: owner)
+    let roster = WorkStatusText.People(cfg.people + ctx.cfg.projects.flatMap(\.members), owner: owner)
     let (people, unregistered) = WorkStatusText.group(items, people: roster)
+    let groups = WorkStatusText.groups(items, people: roster, projects: ctx.cfg.projects, channelNames: channels)
     let sources = WorkStatusText.Sources(
       days: days, since: since, repos: ctx.cfg.repos.count, failedRepos: failed, slackLines: slack, appLines: apps,
       filtered: before - items.count)
-    let body = WorkStatusText.body(people, sources)
+    let body = WorkStatusText.body(people, sources, groups: groups)
     let sha = sha256Hex(body)
     var changedAt = Int(st["changedAt"]?.numberValue ?? 0)
     if sha != st["bodySha"]?.stringValue || !FS.exists(markdownPath) {
@@ -621,6 +760,7 @@ public final class WorkStatus {
         changedAt = now
         let open = people.reduce(0) { $0 + $1.items.filter(\.state.inProgress).count }
         var parts = ["진행 현황: 등록한 사람 \(people.count)명", "진행 중 \(open)", "Slack \(slack)줄"]
+        if !groups.isEmpty { parts.insert("프로젝트 \(ctx.cfg.projects.count)개", at: 1) }
         if !unregistered.isEmpty { parts.append("등록 안 된 이름 \(unregistered.count)개") }
         if !failed.isEmpty { parts.append("못 읽은 레포 \(failed.count)개") }
         if sources.filtered > 0 { parts.append("걸러 낸 줄 \(sources.filtered)개") }
@@ -633,7 +773,8 @@ public final class WorkStatus {
     let records = writeRecords(items, roster: roster)
     if records > 0 { log("팀원 기록: 파일 \(records)개 갱신") }
     try? store.write(
-      WorkStatusText.json(people, unregistered: unregistered, sources, checkedAt: now, changedAt: changedAt, bodySha: sha, mark: mark))
+      WorkStatusText.json(
+        people, unregistered: unregistered, sources, checkedAt: now, changedAt: changedAt, bodySha: sha, mark: mark, groups: groups))
   }
 
   /// The owner (WorkStatusText.Owner): the configured principal's name, else the Slack name set at setup, else the

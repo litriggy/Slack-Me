@@ -30,7 +30,7 @@ private struct DocsWorld {
   init(terms: [String] = [], configure: (inout Config) -> Void = { _ in }) throws {
     w = try KnowledgeFixture.World(nowMs: DOC_T0, env: terms.isEmpty ? [:] : ["PRIVATE_TERMS": terms.joined(separator: ",")]) { cfg in
       cfg.hub.enabled = true
-      cfg.knowledge.chatDecisions = .init(projects: ["~/work/example-repo"], intervalMin: 30, model: "sonnet")
+      cfg.knowledge.chatDecisions = .init(roots: ["~/work/example-repo"], intervalMin: 30, model: "sonnet")
     }
     w.ctx.cfg.hub.dir = JSPath.join(w.home, "kb")
     configure(&w.ctx.cfg)
@@ -327,7 +327,7 @@ struct DocsPassTests {
     var d = try DocsWorld()
     defer { d.remove() }
     var cfg = d.w.ctx.cfg
-    cfg.knowledge.chatDecisions?.projects = [base]  // the home's parent: SessionProjects labels it ".."
+    cfg.knowledge.chatDecisions?.roots = [base]  // the home's parent: SessionProjects labels it ".."
     cfg.hub.dir = JSPath.join(home, "kb")
     #expect(HubProjects.list(cfg, home: home).map(\.label) == [".."])
     let ctx = KnowledgeContext(cfg: cfg, paths: d.w.paths, env: d.w.ctx.env, clock: d.w.clock, home: home, timeZone: KnowledgeFixture.utc)
@@ -428,7 +428,7 @@ struct DocsPassTests {
     #expect(try d.meta(second).status == .done)
     // The project is back: after hub.intervalMin it is filed.
     try FS.mkdirp(JSPath.join(d.w.home, "work", "other"))
-    d.w.ctx.cfg.knowledge.chatDecisions?.projects.append("~/work/other")
+    d.w.ctx.cfg.knowledge.chatDecisions?.roots.append("~/work/other")
     d.w.clock.advance(30 * 60_000)
     #expect(await d.digest().run(secrets: [], force: false).done == 1)
     #expect(try d.meta(gone).status == .done && d.meta(gone).summaryFile?.hasPrefix("work-other/docs/") == true)

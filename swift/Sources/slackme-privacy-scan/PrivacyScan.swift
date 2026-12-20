@@ -204,11 +204,14 @@ enum PrivacyScan {
         if !isPublicRepo(slug) { fromInstall.append(slug) }
       }
       for a in raw["knowledge"]?["teamAuthors"]?.arrayValue ?? [] { fromInstall.append(str(a)) }
-      // 진행 현황's people ("이름: 별칭, 별칭"): every name and spelling.
-      for p in strings(raw["workStatus"]?["people"]) {
+      // 진행 현황's people and the projects' members ("이름: 별칭, 별칭"): every name and spelling; the projects' names
+      // and channels.
+      let projects = raw["projects"]?.arrayValue ?? []
+      for p in strings(raw["workStatus"]?["people"]) + projects.flatMap({ strings($0["members"]) }) {
         fromInstall += p.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false).flatMap { $0.split(separator: ",") }
           .map { jsTrim(String($0)) }.filter { !$0.isEmpty }
       }
+      for p in projects { fromInstall += [str(p["name"])] + strings(p["channels"]) }
       // The role identifies the owner; the decision patterns are generic phrases ("hunt adversarial paths") that
       // legitimately appear in prompts, so they are not matched one by one.
       fromInstall += [str(raw["principal"]?["role"]), str(raw["principal"]?["roleShort"])]

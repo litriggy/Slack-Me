@@ -31,7 +31,7 @@ private struct LinkDocsWorld {
   init(terms: [String] = [], configure: (inout Config) -> Void = { _ in }) throws {
     l = try LinkWorld(env: terms.isEmpty ? [:] : ["PRIVATE_TERMS": terms.joined(separator: ",")]) { cfg in
       cfg.hub.enabled = true
-      cfg.knowledge.chatDecisions = .init(projects: ["~/work/example-repo"], intervalMin: 30, model: "sonnet")
+      cfg.knowledge.chatDecisions = .init(roots: ["~/work/example-repo"], intervalMin: 30, model: "sonnet")
       configure(&cfg)
     }
     l.w.ctx.cfg.hub.dir = JSPath.join(l.w.home, "kb")

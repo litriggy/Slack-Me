@@ -128,7 +128,7 @@ public enum HubLayout {
   public static func answerRoot(knowledgeDir: String) -> String { JSPath.join(knowledgeDir, answerDirName) }
 }
 
-/// The work projects the folder has one subfolder for: the configured roots (knowledge.chatDecisions.projects) that
+/// The work projects the folder has one subfolder for: the work folders (Config.workRoots: the projects' folders) that
 /// exist on this Mac, labelled as SessionProjects.workProject labels a session's cwd. Roots that do not exist are left
 /// out (a stale entry must not make an empty folder).
 public enum HubProjects {
@@ -139,7 +139,7 @@ public enum HubProjects {
 
   public static func list(_ cfg: Config, home: String, exists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) -> [Project] {
     var out: [Project] = []
-    for r in cfg.knowledge.chatDecisions?.projects ?? [] {
+    for r in cfg.workRoots {
       let root = JSPath.resolve([expandHome(r, home: home)], cwd: "/")
       guard exists(root), let label = SessionProjects.workProject(cwd: root, roots: [r], home: home, currentDirectory: "/") else { continue }
       if !out.contains(where: { $0.label == label }) { out.append(Project(label: label, root: root)) }

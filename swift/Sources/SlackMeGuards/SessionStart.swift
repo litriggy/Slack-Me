@@ -1,7 +1,7 @@
 // private/knowledge-hub §3.3 (K): the global Claude Code SessionStart hook (no matcher: every source) runs
 //   '<abs>/slackme-guard' session-start --data-root '<abs>' || true      (timeout 5)
 // and points a coding session in a work project at the knowledge folder. When hub.enabled, the folder's location passes
-// HubLayout.check, the event's cwd is under a work project (knowledge.chatDecisions.projects, labelled as
+// HubLayout.check, the event's cwd is under a work project (Config.workRoots, labelled as
 // SessionProjects.workProject labels it) and <folder>/<label>/INDEX.md exists, it prints exactly one JSON object
 //   {"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"<HubText.sessionStart>"}}
 // which Claude Code adds to the session's context. Otherwise it prints nothing. It reads the event (stdin, capped), the
@@ -26,7 +26,7 @@ public enum SessionStart {
     isFile: (String) -> Bool = { (try? FS.stat($0)).map { !$0.isDirectory } ?? false }
   ) -> String? {
     guard cfg.hub.enabled else { return nil }
-    let projects = cfg.knowledge.chatDecisions?.projects ?? []
+    let projects = cfg.workRoots
     let verdict =
       realPath.map { HubLayout.check(cfg.hub, home: home, dataRoot: dataRoot, projectRoots: projects, realPath: $0) }
       ?? HubLayout.check(cfg.hub, home: home, dataRoot: dataRoot, projectRoots: projects)

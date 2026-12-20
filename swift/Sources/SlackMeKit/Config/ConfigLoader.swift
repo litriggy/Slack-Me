@@ -56,6 +56,7 @@ public enum ConfigLoader {
     var sessionMemory = Config.SessionMemory()
     var hub = Config.Hub()
     var workStatus = Config.WorkStatus()
+    var projects: [Config.Project] = []
     var mcpServers: [Config.MCPServer] = []
     var answerSkills = false
     var rex: Config.Rex?
@@ -71,6 +72,13 @@ public enum ConfigLoader {
       }
       if let w = o["workStatus"], let parsed = zParseValue(w, workStatusSchema, path: ["workStatus"], issues: &issues) {
         workStatus = decodeWorkStatus(parsed)
+      }
+      if let p = o["projects"] {
+        let before = issues.count
+        if let parsed = zParseValue(p, projectsSchema, path: ["projects"], issues: &issues) {
+          projects = decodeProjects(parsed)
+          if issues.count == before { issues += projectIssues(projects) }
+        }
       }
       if let v = o["answerSkills"], let parsed = zParseValue(v, .boolean, path: ["answerSkills"], issues: &issues) {
         answerSkills = parsed == .bool(true)
@@ -91,6 +99,7 @@ public enum ConfigLoader {
     cfg.sessionMemory = sessionMemory
     cfg.hub = hub
     cfg.workStatus = workStatus
+    cfg.projects = projects
     cfg.mcpServers = mcpServers
     cfg.answerSkills = answerSkills
     cfg.rex = rex
@@ -176,7 +185,8 @@ public enum ConfigLoader {
         ("ownerProfileFiles", ZField(schema: strings(), presence: .optional)),
         ("chatDecisions", obj([
           ("projects", ZField(schema: strings(), presence: .defaulted([]))),
-          ("intervalMin", intField(30, [.positive])), ("model", str("sonnet")),
+          ("intervalMin", intField(Double(Config.ChatDecisions.defaults.intervalMin), [.positive])),
+          ("model", str(Config.ChatDecisions.defaults.model)),
         ], .optional)),
       ], .prefaulted([:]))),
       ("review", obj([
@@ -243,6 +253,32 @@ public enum ConfigLoader {
       ("days", positiveInt(WorkStatusDefaults.days)),
       ("people", ZField(schema: strings(), presence: .defaulted([]))),
     ], mode: .strict)
+
+  static let projectsSchema: ZSchema = .array(
+    .object(
+      [
+        ("name", ZField(schema: .string(regex: nil), presence: .required)),
+        ("dirs", ZField(schema: strings(), presence: .defaulted([]))),
+        ("repos", ZField(schema: strings(), presence: .defaulted([]))),
+        ("channels", ZField(schema: strings(), presence: .defaulted([]))),
+        ("members", ZField(schema: strings(), presence: .defaulted([]))),
+      ], mode: .strict))
+
+  /// The rules between projects: a name (trimmed) and no two the same (case aside).
+  static func projectIssues(_ projects: [Config.Project]) -> [ConfigIssue] {
+    var out: [ConfigIssue] = []
+    var seen = Set<String>()
+    for (i, p) in projects.enumerated() {
+      let at: [JSONValue] = ["projects", .number(Double(i)), "name"]
+      let name = jsTrim(p.name)
+      if name.isEmpty {
+        out.append(custom(at, "Invalid name: a project needs one"))
+      } else if !seen.insert(name.lowercased()).inserted {
+        out.append(custom(at, "\"\(name)\" is already a project's name"))
+      }
+    }
+    return out
+  }
 
   // MARK: mcpServers (Swift only; private/mcp-skills/DESIGN.md §2.1)
 
@@ -358,8 +394,8 @@ public enum ConfigLoader {
       },
       knowledge: .init(
         channels: a(k, "channels"), intervalSec: i(k, "intervalSec"), model: s(k, "model"), maxDecisionsKb: i(k, "maxDecisionsKb"),
-        teamAuthors: oa(k, "teamAuthors"), ownerNotesDirs: oa(k, "ownerNotesDirs"), ownerProfileFiles: oa(k, "ownerProfileFiles"),
-        chatDecisions: k["chatDecisions"]?.objectValue.map { .init(projects: a($0, "projects"), intervalMin: i($0, "intervalMin"), model: s($0, "model")) }),
+        authorPatterns: oa(k, "teamAuthors"), ownerNotesDirs: oa(k, "ownerNotesDirs"), ownerProfileFiles: oa(k, "ownerProfileFiles"),
+        chatDecisions: k["chatDecisions"]?.objectValue.map { .init(roots: a($0, "projects"), intervalMin: i($0, "intervalMin"), model: s($0, "model")) }),
       review: .init(
         enabled: b(r, "enabled"), repos: a(r, "repos"), agyBin: s(r, "agyBin"), agyModel: s(r, "agyModel"),
         agyFullCheckout: b(r, "agyFullCheckout"), claudeModel: s(r, "claudeModel"),
@@ -409,6 +445,12 @@ public enum ConfigLoader {
     out.docsModel = s(o, "docsModel")
     out.maxDocsPerRun = i(o, "maxDocsPerRun")
     return out
+  }
+
+  private static func decodeProjects(_ v: JSONValue) -> [Config.Project] {
+    (v.arrayValue ?? []).compactMap { $0.objectValue }.map { o in
+      Config.Project(name: jsTrim(s(o, "name")), dirs: a(o, "dirs"), repos: a(o, "repos"), channels: a(o, "channels"), members: a(o, "members"))
+    }
   }
 
   private static func decodeWorkStatus(_ v: JSONValue) -> Config.WorkStatus {

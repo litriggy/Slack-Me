@@ -2,7 +2,7 @@
 //
 // A global hook (SessionEnd + PreCompact) appends one pointer line per session event to state/claude-sessions.queue:
 // {session_id, transcript_path, cwd, …}, never content. Every `intervalMin`, this reads the queued transcripts of WORK
-// projects only (config knowledge.chatDecisions.projects), only what was appended since the last pass, takes only what
+// projects only (Config.workRoots: the projects' work folders), only what was appended since the last pass, takes only what
 // the owner typed himself (plus the assistant's preceding text as context), and asks a tool-less model for his decisions
 // in the file's existing format. Side projects never match the allowlist, and every line still goes through the
 // private-term/secret filter. State: state/chat-decisions.json {offsets, lastRunAt, since?}. This file and its state have
@@ -162,7 +162,7 @@ public final class ChatDecisions {
 
   public var decisionsFile: String { JSPath.join(ctx.knowledgeDir, "owner-chat-decisions.md") }
   var queueFile: String { ctx.paths.claudeSessionsQueue }
-  var projects: [String] { ctx.cfg.knowledge.chatDecisions?.projects ?? [] }
+  var projects: [String] { ctx.cfg.workRoots }
 
   func project(_ cwd: String, _ roots: [String]) -> String? { SessionProjects.workProject(cwd: cwd, roots: roots, home: ctx.home) }
 
@@ -209,7 +209,9 @@ public final class ChatDecisions {
   /// maybeExtractChatDecisions: called from the poll loop; runs at most every intervalMin and never overlaps itself.
   /// Never throws (a failure is logged).
   public func maybeExtract(secrets: [String] = []) async {
-    guard let c = ctx.cfg.knowledge.chatDecisions, !c.projects.isEmpty, !running else { return }
+    let roots = ctx.cfg.workRoots
+    let c = ctx.cfg.knowledge.chatDecisions ?? .defaults
+    guard !roots.isEmpty, !running else { return }
     if Double(ctx.clock.nowMs()) - jsToNumber(store.read()["lastRunAt"]) < Double(c.intervalMin * 60_000) { return }
     running = true
     defer { running = false }
@@ -227,7 +229,7 @@ public final class ChatDecisions {
       let system = try ctx.persona.render(PromptTemplates.extract)
       for (file, cwd) in try queuedTranscripts() {
         if budget <= 0 { break }
-        guard let project = project(cwd, c.projects), FS.exists(file) else { continue }
+        guard let project = project(cwd, roots), FS.exists(file) else { continue }
         let offset = Int(jsToNumber(store.read()["offsets"]?[file] ?? .number(0)))
         let (lines, end) = try Knowledge.readNewLines(file, offset: offset)
         if lines.isEmpty { continue }

@@ -223,7 +223,7 @@ struct ConfigTests {
   func risky() {
     let g = ConfigRisk.groups(pack: [RiskyPaths(group: "실행", paths: ["fake.block", "mcpServers"]), RiskyPaths(group: "새 그룹", paths: ["x"])])
     #expect(g.first { $0.group == "실행" }?.paths == ["review.agyBin", "review.repos", "repos", "backends", "mcpServers", "answerSkills", "rex", "fake.block"], "a path the group has already is not repeated")
-    #expect(g.first { $0.group == "비공개 자료" }?.paths.suffix(5) == ["knowledge.teamAuthors", "review.agyFullCheckout", "sessionMemory", "hub", "workStatus"])
+    #expect(g.first { $0.group == "비공개 자료" }?.paths.suffix(6) == ["knowledge.teamAuthors", "review.agyFullCheckout", "sessionMemory", "hub", "workStatus", "projects"])
     #expect(g.first { $0.group == "비용" }.map { ["trigger.posterModel", "review.codeReviewLevel"].allSatisfy($0.paths.contains) } == true)
     #expect(ConfigRisk.isSafe("trigger.postMode", after: "shadow") && !ConfigRisk.isSafe("trigger.postMode", after: "live"))
     #expect(ConfigRisk.isSafe("trigger.markPosts", after: true) && !ConfigRisk.isSafe("trigger.markPosts", after: false) && !ConfigRisk.isSafe("trigger.dms", after: false))

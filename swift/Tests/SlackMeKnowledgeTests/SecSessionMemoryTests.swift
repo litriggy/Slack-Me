@@ -27,7 +27,7 @@ private struct SecWorld {
   init(roots: [String] = ["~/work/example-repo"]) throws {
     w = try KnowledgeFixture.World(nowMs: T0) { cfg in
       cfg.sessionMemory.enabled = true
-      cfg.knowledge.chatDecisions = .init(projects: roots, intervalMin: 30, model: "sonnet")
+      cfg.knowledge.chatDecisions = .init(roots: roots, intervalMin: 30, model: "sonnet")
     }
     try FS.mkdirp(cwd)
   }
@@ -200,7 +200,7 @@ struct SecSessionMemoryTests {
     st["sessions"] = .object(sessions)
     try FS.writeFile(s.stateFile, JSONWriter.stringify(.object(st), indent: 2))
 
-    s.w.ctx.cfg.knowledge.chatDecisions = .init(projects: ["~/work/other"], intervalMin: 30, model: "sonnet")
+    s.w.ctx.cfg.knowledge.chatDecisions = .init(roots: ["~/work/other"], intervalMin: 30, model: "sonnet")
     _ = await s.memory().run(secrets: [], force: true)
     let left = KnowledgeFixture.tree(s.w.knowledge).filter { jsIncludes($0.path, "/owner-sessions/") }
     #expect(left.isEmpty, "nothing of the records is answer material any more: \(left.map(\.path))")
@@ -295,7 +295,7 @@ struct SecSessionMemoryTests {
     let upper = s.w.paths.dataRoot.uppercased()
     let viaCase = JSPath.join(upper, "workspace")
     // Both spellings are allowlisted, so only the own-run check can keep them out.
-    s.w.ctx.cfg.knowledge.chatDecisions = .init(projects: ["~/work/example-repo", link, upper], intervalMin: 30, model: "sonnet")
+    s.w.ctx.cfg.knowledge.chatDecisions = .init(roots: ["~/work/example-repo", link, upper], intervalMin: 30, model: "sonnet")
     try s.queue(try s.transcript("link-FAKE.jsonl", cwd: viaLink, ["LINK-FAKE 봇 실행"]), cwd: viaLink)
     try s.queue(try s.transcript("case-FAKE.jsonl", cwd: viaCase, ["CASE-FAKE 봇 실행"]), cwd: viaCase)
     try s.queue(try s.transcript("ok-FAKE.jsonl", cwd: s.cwd, ["캐시 바꾸자"]), cwd: s.cwd)

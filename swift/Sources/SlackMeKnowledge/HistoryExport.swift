@@ -1,6 +1,7 @@
 // history.ts: "why" sources for the answering model, exported into workspace/knowledge/ where it can grep them:
 //   history/<repo>/prs/<n>.md   merged PR descriptions (As-Is / To-Be / rationale), via gh
-//   history/<repo>/commits.md   commit messages by TEAM authors only (config knowledge.teamAuthors)
+//   history/<repo>/commits.md   commit messages by TEAM authors only (Config.commitAuthorPatterns: the projects'
+//                               members matched whole, and the older knowledge.teamAuthors)
 //   owner-notes/<name>.md       the owner's Claude work notes of type `project` (decisions + Why), minus anything with a
 //                               private term or secret-looking string
 // state/history.json remembers the HEAD each export saw ("commits:<repo>", "prs:<repo>").
@@ -165,7 +166,7 @@ public final class HistoryExport {
 
   /// exportHistory: never throws; each part logs its own failure.
   public func exportAll(owner: OwnerMemory) async {
-    let authors = ctx.cfg.knowledge.teamAuthors ?? []
+    let authors = ctx.cfg.commitAuthorPatterns
     for repo in ctx.cfg.repos {
       do {
         if !authors.isEmpty { try await exportCommits(repo, authors: authors) }

@@ -110,7 +110,7 @@ public final class DocDigest {
 
   /// HubLayout.check for this context's config, home and data root (the work projects from the config).
   public nonisolated static func check(_ ctx: KnowledgeContext) -> HubLayout.Check {
-    HubLayout.check(ctx.cfg.hub, home: ctx.home, dataRoot: ctx.paths.dataRoot, projectRoots: ctx.cfg.knowledge.chatDecisions?.projects ?? [])
+    HubLayout.check(ctx.cfg.hub, home: ctx.home, dataRoot: ctx.paths.dataRoot, projectRoots: ctx.cfg.workRoots)
   }
 
   struct Doc {

@@ -12,7 +12,7 @@ struct HubFilesTests {
     #expect(HubFiles.encode("/Users/x/work/a.b_c") == "-Users-x-work-a-b-c")
     var cfg = Config.defaults
     cfg.knowledge.chatDecisions = .init(
-      projects: ["~/work/example-node-v1.18.0", "~/work/example-node-v1_18_0", "~/work/example-repo", "~/work/gone"], intervalMin: 30,
+      roots: ["~/work/example-node-v1.18.0", "~/work/example-node-v1_18_0", "~/work/example-repo", "~/work/gone"], intervalMin: 30,
       model: "sonnet")
     let existing = HubProjects.list(cfg, home: "/Users/x") { !$0.hasSuffix("/gone") && !$0.hasSuffix("v1_18_0") }
     let configured = HubProjects.list(cfg, home: "/Users/x") { _ in true }

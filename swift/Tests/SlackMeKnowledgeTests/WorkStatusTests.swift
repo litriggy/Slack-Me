@@ -90,6 +90,70 @@ private let BODY = """
 
   """
 
+/// BODY's lines by project: Shop (repo shop, channel #dev; members Dana, Alice, Zed), Ops (channel #ops), Empty;
+/// 팀 전체 has a line of a channel in no project and the person listed nowhere else.
+private let GROUPED_BODY = """
+  누가 무엇을 했고 무엇이 진행 중인지, 출처의 상태를 그대로 옮겼어요. 각 줄의 링크가 근거이고, 근거와 다르면 근거가 맞아요.
+  정리한 뒤에 바뀐 것은 빠져 있을 수 있어요. 답할 때는 날짜를 같이 말하고, 지금 상태가 중요하면 링크로 확인해요.
+  형식: `- [상태] 사람 · 무엇 (자세히) — 어디 · 날짜 · 링크`
+  상태: 진행 중·초안 = 열린 PR · 끝남 = 머지된 PR · 리뷰 = 그 사람이 남긴 PR 리뷰(봇이 올림 = 봇이 그 계정으로 올린 리뷰) · 할일·결정·변경 = Slack에서 정리한 말(진행 여부는 원문을 확인)
+  등록한 사람만 있어요(다른 사람의 일은 knowledge/decisions.md와 knowledge/history/*/prs에서 찾아요). 사람마다 지난 기록은 knowledge/team/<이름>/<YYYY-MM>.md에 달마다 쌓여요.
+  프로젝트별로 나눴어요: 프로젝트의 레포 PR과 채널의 Slack 줄이 그 프로젝트에 있어요(두 프로젝트에 넣은 레포·채널이면 둘 다에). 어느 프로젝트에도 없는 줄과 다른 곳에 없는 사람은 '팀 전체'에 있어요.
+  못 읽은 레포: api — 이 레포의 PR은 빠져 있어요.
+
+  ## 프로젝트: Shop
+  레포 SHOP · 채널 #dev · 팀원 Dana, Alice, Zed
+
+  ### Dana
+  - 최근 14일 동안 활동 없음
+
+  ### Alice
+  - [진행 중] Alice · 결제 재시도 추가 (리뷰 대기) — shop PR #12 · 2026-01-14 · https://github.com/acme/shop/pull/12
+  - [할일] Alice · 배포 전에 설정 확인 — #dev · 2026-01-14 · https://example.slack.com/archives/C0FAKE001/p3
+  - [끝남] Alice · 로그인 개선 — shop PR #10 · 2026-01-10 · https://github.com/acme/shop/pull/10
+
+  ### Zed
+  - 최근 14일 동안 활동 없음
+
+  ### Owner
+  - [결정] Owner · 리뷰는 금요일까지 — #dev · 2026-01-14 · https://example.slack.com/archives/C0FAKE001/p9
+  - [리뷰] Owner · 로그인 개선 (승인 · 봇이 올림) — shop PR #10 · 2026-01-10 · https://github.com/acme/shop/pull/10
+
+  ### bob
+  - [초안] bob · 정산 배치 초안 — shop PR #13 · 2026-01-12 · https://github.com/acme/shop/pull/13
+  - [리뷰] bob · 결제 재시도 추가 (의견) — shop PR #12 · 2026-01-13 · https://github.com/acme/shop/pull/12
+  - [리뷰] bob · 로그인 개선 (승인) — shop PR #10 · 2026-01-10 · https://github.com/acme/shop/pull/10
+
+  ## 프로젝트: Ops
+  채널 #ops
+
+  ### bob
+  - [결정] bob · 캐시는 매번 조회 — 정산 — #ops · 2026-01-14 · https://example.slack.com/archives/C0FAKE002/p5
+
+  ## 프로젝트: Empty
+  레포·채널·팀원을 아직 넣지 않은 프로젝트예요.
+  - 최근 14일 동안 활동 없음
+
+  ## 팀 전체
+  어느 프로젝트에도 넣지 않은 레포·채널의 줄과, 다른 곳에 없는 사람이에요.
+
+  ### bob
+  - [할일] bob · 회고 준비 — #random · 2026-01-13 · https://example.slack.com/archives/C0FAKE003/p8
+
+  ### Yuna
+  - 최근 14일 동안 활동 없음
+
+  """
+
+private let PROJECTS = [
+  Config.Project(name: "Shop", dirs: ["~/work/shop"], repos: ["SHOP"], channels: ["C0FAKE001"], members: ["Dana", "Alice: alice-gh, Alice Kim", "Zed: zed-gh"]),
+  Config.Project(name: "Ops", channels: ["c0fake002"]),
+  Config.Project(name: "Empty"),
+]
+private let RANDOM = WorkItem(
+  state: .todo, actor: "bob", title: "회고 준비", place: "#random", day: "2026-01-13", url: "https://example.slack.com/archives/C0FAKE003/p8",
+  channel: "C0FAKE003")
+
 private let HEADER = "# 진행 현황\n\n정리: 2026-01-15 03:04 · 최근 14일(2026-01-01부터) · PR: 레포 2개 · Slack: 결정 기록에서 사람이 쓴 할일·결정·변경\n"
 
 private let RECORD_HEAD = """
@@ -131,16 +195,16 @@ struct WorkStatusTests {
     let pr10 = "https://github.com/acme/shop/pull/10"
     #expect(
       try Self.shopItems() == [
-        WorkItem(state: .open, actor: "alice-gh", title: "결제 재시도 추가", detail: "리뷰 대기", place: "shop PR #12", day: "2026-01-14", url: pr12),
-        WorkItem(state: .opened, actor: "alice-gh", title: "결제 재시도 추가", place: "shop PR #12", day: "2026-01-05", url: pr12),
-        WorkItem(state: .review, actor: "bob", title: "결제 재시도 추가", detail: "의견", place: "shop PR #12", day: "2026-01-13", url: pr12),
-        WorkItem(state: .review, actor: "carol", title: "결제 재시도 추가", detail: "의견", place: "shop PR #12", day: "2026-01-11", url: pr12),
-        WorkItem(state: .draft, actor: "BOB", title: "정산 배치 초안", place: "shop PR #13", day: "2026-01-12", url: "https://github.com/acme/shop/pull/13"),
-        WorkItem(state: .merged, actor: "alice-gh", title: "로그인 개선", place: "shop PR #10", day: "2026-01-10", url: pr10),
-        WorkItem(state: .opened, actor: "alice-gh", title: "로그인 개선", place: "shop PR #10", day: "2026-01-08", url: pr10),
-        WorkItem(state: .review, actor: "bob", title: "로그인 개선", detail: "승인", place: "shop PR #10", day: "2026-01-10", url: pr10),
-        WorkItem(state: .review, actor: "owner-gh", title: "로그인 개선", detail: "승인 · 봇이 올림", place: "shop PR #10", day: "2026-01-10", url: pr10),
-        WorkItem(state: .review, actor: "carol", title: "로그인 개선", detail: "승인", place: "shop PR #10", day: "2026-01-10", url: pr10),
+        WorkItem(state: .open, actor: "alice-gh", title: "결제 재시도 추가", detail: "리뷰 대기", place: "shop PR #12", day: "2026-01-14", url: pr12, repo: "shop"),
+        WorkItem(state: .opened, actor: "alice-gh", title: "결제 재시도 추가", place: "shop PR #12", day: "2026-01-05", url: pr12, repo: "shop"),
+        WorkItem(state: .review, actor: "bob", title: "결제 재시도 추가", detail: "의견", place: "shop PR #12", day: "2026-01-13", url: pr12, repo: "shop"),
+        WorkItem(state: .review, actor: "carol", title: "결제 재시도 추가", detail: "의견", place: "shop PR #12", day: "2026-01-11", url: pr12, repo: "shop"),
+        WorkItem(state: .draft, actor: "BOB", title: "정산 배치 초안", place: "shop PR #13", day: "2026-01-12", url: "https://github.com/acme/shop/pull/13", repo: "shop"),
+        WorkItem(state: .merged, actor: "alice-gh", title: "로그인 개선", place: "shop PR #10", day: "2026-01-10", url: pr10, repo: "shop"),
+        WorkItem(state: .opened, actor: "alice-gh", title: "로그인 개선", place: "shop PR #10", day: "2026-01-08", url: pr10, repo: "shop"),
+        WorkItem(state: .review, actor: "bob", title: "로그인 개선", detail: "승인", place: "shop PR #10", day: "2026-01-10", url: pr10, repo: "shop"),
+        WorkItem(state: .review, actor: "owner-gh", title: "로그인 개선", detail: "승인 · 봇이 올림", place: "shop PR #10", day: "2026-01-10", url: pr10, repo: "shop"),
+        WorkItem(state: .review, actor: "carol", title: "로그인 개선", detail: "승인", place: "shop PR #10", day: "2026-01-10", url: pr10, repo: "shop"),
       ], "a teammate's review in the bot's minutes is still the teammate's own")
     let plain = try WorkStatusText.prItems(SHOP_PRS, repo: "shop", slug: "acme/shop", since: "2026-01-01", timeZone: Self.utc, ownerLogin: "owner-gh")
     let byBot = { (items: [WorkItem]) in items.filter { ($0.detail ?? "").contains("봇이 올림") }.count }
@@ -161,11 +225,11 @@ struct WorkStatusTests {
     #expect(r.apps == 2)
     #expect(
       r.items == [
-        WorkItem(state: .todo, actor: "Alice Kim", title: "배포 전에 설정 확인", place: "#dev", day: "2026-01-14", url: "https://example.slack.com/archives/C0FAKE001/p3"),
-        WorkItem(state: .decision, actor: "bob", title: "캐시는 매번 조회 — 정산", place: "#ops", day: "2026-01-14", url: "https://example.slack.com/archives/C0FAKE002/p5"),
-        WorkItem(state: .todo, actor: "Eve", title: "문서 정리", place: "#dev", day: "2026-01-14", url: "https://example.slack.com/archives/C0FAKE001/p7"),
+        WorkItem(state: .todo, actor: "Alice Kim", title: "배포 전에 설정 확인", place: "#dev", day: "2026-01-14", url: "https://example.slack.com/archives/C0FAKE001/p3", channel: "C0FAKE001"),
+        WorkItem(state: .decision, actor: "bob", title: "캐시는 매번 조회 — 정산", place: "#ops", day: "2026-01-14", url: "https://example.slack.com/archives/C0FAKE002/p5", channel: "C0FAKE002"),
+        WorkItem(state: .todo, actor: "Eve", title: "문서 정리", place: "#dev", day: "2026-01-14", url: "https://example.slack.com/archives/C0FAKE001/p7", channel: "C0FAKE001"),
         WorkItem(
-          state: .decision, actor: "owner-slack", title: "리뷰는 금요일까지", place: "#dev", day: "2026-01-14", url: "https://example.slack.com/archives/C0FAKE001/p9"),
+          state: .decision, actor: "owner-slack", title: "리뷰는 금요일까지", place: "#dev", day: "2026-01-14", url: "https://example.slack.com/archives/C0FAKE001/p9", channel: "C0FAKE001"),
       ])
     #expect(WorkStatusText.isApp(" GitHub ") && WorkStatusText.isApp("GitHub [BOT]") && !WorkStatusText.isApp("GitHub Fan"))
 
@@ -180,8 +244,9 @@ struct WorkStatusTests {
   @Test("people: registered names in the config's order with their spellings, case folded; unnamed spellings only counted; long tails cut")
   func people() {
     let p = WorkStatusText.People(["Alice: alice-gh, Alice Kim", "  ", ": nobody", "Dana", "bob: dana, zoe", "ALICE: other"])
-    #expect(p.registered == ["Alice", "Dana", "bob"], "a blank line, a nameless entry and a repeated name register nobody")
-    #expect(p.name("ALICE-GH") == "Alice" && p.name("alice kim") == "Alice" && p.name("nobody") == nil && p.name("other") == nil)
+    #expect(p.registered == ["Alice", "Dana", "bob"], "a blank line, a nameless entry and a repeated name register nobody new")
+    #expect(p.name("ALICE-GH") == "Alice" && p.name("alice kim") == "Alice" && p.name("nobody") == nil)
+    #expect(p.name("other") == "Alice", "a name given again (another project's member, say) adds its spellings to the person")
     #expect(p.name("dana") == "Dana" && p.name("Zoe") == "bob", "a person's own name beats another entry's alias")
     let old = (1...30).map { n in
       WorkItem(state: .merged, actor: "dana", title: "t\(n)", place: "shop PR #\(n)", day: "2026-01-0\(n % 9 + 1)", url: "https://github.com/acme/shop/pull/\(n)")
@@ -329,6 +394,73 @@ struct WorkStatusTests {
     await WorkStatus(ctx: off, runner: gh, log: { logs.add($0) }).maybeRun()
     #expect(!FS.exists(md) && gh.calls.count == 5 && FS.exists(JSPath.join(team, "Alice", "2026-01.md")))
     #expect(JsonStore("work-status.json", dir: w.state) { [:] }.read() == ["v": 1, "enabled": false])
+  }
+
+  @Test("projects: a line is each project's whose repo or channel it has; members listed even with nothing, then others with lines there; 팀 전체 has the rest and whoever is listed nowhere else")
+  func projects() throws {
+    let items = try Self.shopItems() + WorkStatusText.slackItems(DECISIONS, since: "2026-01-01").items + [RANDOM]
+    let roster = WorkStatusText.People(ROSTER + ["Yuna"] + PROJECTS.flatMap(\.members), owner: OWNER)
+    #expect(roster.registered == ["Owner", "Alice", "bob", "Dana", "Yuna", "Zed"] && roster.name("ZED-GH") == "Zed")
+    let groups = WorkStatusText.groups(items, people: roster, projects: PROJECTS, channelNames: ["C0FAKE001": "dev", "C0FAKE002": "ops"])
+    #expect(groups.map(\.project) == ["Shop", "Ops", "Empty", nil])
+    #expect(groups[0].members == ["Dana", "Alice", "Zed"] && groups[0].channels == ["#dev"] && groups[1].channels == ["#ops"])
+    #expect(WorkStatusText.channelLabel("C0FAKE009", names: [:]) == "C0FAKE009", "an id no name is known for stays as written")
+    #expect(groups.map { $0.people.map(\.name) } == [["Dana", "Alice", "Zed", "Owner", "bob"], ["bob"], [], ["bob", "Yuna"]])
+    let s = WorkStatusText.Sources(days: 14, since: "2026-01-01", repos: 2, failedRepos: ["api"], slackLines: 4, appLines: 2)
+    let flat = WorkStatusText.group(items, people: roster)
+    #expect(WorkStatusText.body(flat.people, s, groups: groups) == GROUPED_BODY)
+    #expect(WorkStatusText.body(flat.people, s) == WorkStatusText.body(flat.people, s, groups: []), "no projects: one list, as before")
+    #expect(WorkStatusText.groups(items, people: roster, projects: []) == [])
+
+    // A repo or channel in two projects counts for both; a project with no one in 팀 전체 leaves it out.
+    let both = [Config.Project(name: "A", repos: ["shop"]), Config.Project(name: "B", repos: ["shop"], channels: ["C0FAKE001", "C0FAKE002", "C0FAKE003"])]
+    let g2 = WorkStatusText.groups(items, people: WorkStatusText.People(ROSTER), projects: both)
+    #expect(g2.map(\.project) == ["A", "B", nil] && g2[0].people.map(\.name) == ["Alice", "bob"] && g2[1].people.map(\.name) == ["Alice", "bob"])
+    #expect(g2[2].people.map(\.name) == ["Dana"] && g2[2].people[0].items.isEmpty, "Dana is in no project and has nothing: still listed")
+    let g3 = WorkStatusText.groups(items, people: WorkStatusText.People(["Alice: alice-gh, Alice Kim"]), projects: both)
+    #expect(g3.map(\.project) == ["A", "B"], "everyone is somewhere and no line is outside: no 팀 전체")
+
+    // The JSON: groups beside the flat list (the counts), only with projects.
+    let json = WorkStatusText.json(
+      flat.people, unregistered: flat.unregistered, s, checkedAt: WT0, changedAt: WT0, bodySha: "x", mark: "m", groups: groups)
+    let jg = try #require(json["groups"]?.arrayValue)
+    #expect(jg.count == 4 && jg[0]["project"] == "Shop" && jg[3]["project"] == .null && jg[0]["members"] == ["Dana", "Alice", "Zed"])
+    #expect(jg[0]["people"]?.arrayValue?.compactMap { $0["name"]?.stringValue } == ["Dana", "Alice", "Zed", "Owner", "bob"])
+    #expect(json["people"]?.arrayValue?.count == 6)
+    let plain = WorkStatusText.json(flat.people, unregistered: flat.unregistered, s, checkedAt: WT0, changedAt: WT0, bodySha: "x", mark: "m")
+    #expect(plain["groups"] == nil)
+  }
+
+  @Test("the pass with projects: by project in the file and the JSON; the members' records kept; a project change reruns at once") @BotActor
+  func passProjects() async throws {
+    let w = try KnowledgeFixture.World(nowMs: WT0, env: ["APPROVER_NAME": "owner-slack"]) { cfg in
+      cfg.repos = [.init(name: "shop", slug: "acme/shop")]
+      cfg.workStatus.people = ["bob"]
+      cfg.principal.name = "Owner"
+      cfg.projects = [.init(name: "Shop", repos: ["shop"], members: ["Alice: alice-gh, Alice Kim", "Dana"])]
+    }
+    defer { w.remove() }
+    try FS.mkdirp(w.knowledge)
+    try FS.writeFile(JSPath.join(w.knowledge, "decisions.md"), DECISIONS)
+    let gh = HistoryStubRunner()
+    gh.on({ $0 == "gh" && $1 == ["api", "user", "--jq", ".login"] }, .success("owner-gh\n"))
+    gh.on({ $0 == "gh" && $1.contains("acme/shop") }, .success(SHOP_PRS))
+    let logs = WorkLogLines()
+    let work = WorkStatus(ctx: w.ctx, runner: gh, log: { logs.add($0) })
+    await work.maybeRun()
+    let md = try FS.readText(JSPath.join(w.knowledge, WorkStatusText.file))
+    #expect(md.contains("\n## 프로젝트: Shop\n레포 shop · 팀원 Alice, Dana\n\n### Alice\n- [진행 중] Alice · 결제 재시도 추가"))
+    #expect(md.contains("\n## 팀 전체\n") && md.contains("\n### bob\n- [결정] bob · 캐시는 매번 조회 — 정산 — #ops"))
+    #expect(logs.all.contains("진행 현황: 등록한 사람 4명 · 프로젝트 1개 · 진행 중 2 · Slack 4줄 · 등록 안 된 이름 2개"))
+    let st = try #require(JsonStore("work-status.json", dir: w.state) { [:] }.read().objectValue)
+    #expect(st["groups"]?.arrayValue?.map { $0["project"] } == ["Shop", .null] && st["people"]?.arrayValue?.count == 4)
+    #expect(FS.exists(JSPath.join(w.knowledge, WorkStatusText.teamDir, "Alice", "2026-01.md")), "a member is registered: their record is kept")
+    let calls = gh.calls.count
+    var moved = w.ctx
+    moved.cfg.projects[0].members.append("Zed")
+    await WorkStatus(ctx: moved, runner: gh, log: { logs.add($0) }).maybeRun()
+    let after = try FS.readText(JSPath.join(w.knowledge, WorkStatusText.file))
+    #expect(gh.calls.count > calls && after.contains("\n### Zed\n- 최근 14일 동안 활동 없음"))
   }
 
   @Test("config: on by default (30 min, 14 days, no people); values parsed; an unknown key or a bad value refused")

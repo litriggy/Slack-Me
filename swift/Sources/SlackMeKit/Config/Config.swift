@@ -103,11 +103,16 @@ public struct Config: Sendable {
     }
   }
   public struct ChatDecisions: Sendable, Equatable {
-    public var projects: [String]
+    /// `knowledge.chatDecisions.projects`: work folders, from before projects had their own block. Still read (every
+    /// reader takes Config.workRoots, which adds them after the projects' folders); the app no longer writes it.
+    public var roots: [String]
     public var intervalMin: Int
     public var model: String
-    public init(projects: [String], intervalMin: Int, model: String) {
-      self.projects = projects
+    /// The block's defaults, also what the pass runs with when the block is absent (the work folders may come from the
+    /// projects alone).
+    public static let defaults = ChatDecisions(roots: [], intervalMin: 30, model: "sonnet")
+    public init(roots: [String], intervalMin: Int, model: String) {
+      self.roots = roots
       self.intervalMin = intervalMin
       self.model = model
     }
@@ -117,16 +122,18 @@ public struct Config: Sendable {
     public var intervalSec: Int
     public var model: String
     public var maxDecisionsKb: Int
-    public var teamAuthors: [String]?
+    /// `knowledge.teamAuthors`: git --author patterns (matched anywhere in "Name <email>"), from before projects had
+    /// members. Still read (Config.commitAuthorPatterns); the app no longer writes it.
+    public var authorPatterns: [String]?
     public var ownerNotesDirs: [String]?
     public var ownerProfileFiles: [String]?
     public var chatDecisions: ChatDecisions?
-    public init(channels: [String], intervalSec: Int, model: String, maxDecisionsKb: Int, teamAuthors: [String]? = nil, ownerNotesDirs: [String]? = nil, ownerProfileFiles: [String]? = nil, chatDecisions: ChatDecisions? = nil) {
+    public init(channels: [String], intervalSec: Int, model: String, maxDecisionsKb: Int, authorPatterns: [String]? = nil, ownerNotesDirs: [String]? = nil, ownerProfileFiles: [String]? = nil, chatDecisions: ChatDecisions? = nil) {
       self.channels = channels
       self.intervalSec = intervalSec
       self.model = model
       self.maxDecisionsKb = maxDecisionsKb
-      self.teamAuthors = teamAuthors
+      self.authorPatterns = authorPatterns
       self.ownerNotesDirs = ownerNotesDirs
       self.ownerProfileFiles = ownerProfileFiles
       self.chatDecisions = chatDecisions
@@ -206,7 +213,7 @@ public struct Config: Sendable {
     public init() {}
   }
 
-  /// Per-session work memory (plan §11.G). Projects stay in knowledge.chatDecisions.projects.
+  /// Per-session work memory (plan §11.G). Which sessions: those under Config.workRoots.
   public struct SessionMemory: Sendable, Equatable {
     /// "answer": records go to knowledge/ (the answering model reads them); "owner": state/session-memory/, app only.
     public enum Audience: String, Sendable, CaseIterable { case answer, owner }
@@ -295,6 +302,25 @@ public struct Config: Sendable {
     public init() {}
   }
 
+  /// One work project (Swift only, 설정 › 프로젝트): its configured repos (by name), its Slack channels (ids), the
+  /// folders it is worked on in (Claude Code sessions under them: decisions, session records, the knowledge folder) and
+  /// its members ("이름: 별칭, 별칭", as workStatus.people). 진행 현황 groups by it: a PR of one of its repos and a Slack
+  /// line of one of its channels are its lines (a repo or channel in two projects counts for both).
+  public struct Project: Sendable, Equatable {
+    public var name: String
+    public var dirs: [String]
+    public var repos: [String]
+    public var channels: [String]
+    public var members: [String]
+    public init(name: String, dirs: [String] = [], repos: [String] = [], channels: [String] = [], members: [String] = []) {
+      self.name = name
+      self.dirs = dirs
+      self.repos = repos
+      self.channels = channels
+      self.members = members
+    }
+  }
+
   /// One `mcpServers` entry (Swift only; private/mcp-skills/DESIGN.md §2.1): a local MCP server (stdio). Its `tools` are
   /// read-only and go to answering runs (claude starts the server from --mcp-config); its `approvalTools` only the bot
   /// calls, after the approver's ✅ (and its `preflight` tools for the approval request), starting the server itself.
@@ -363,6 +389,8 @@ public struct Config: Sendable {
   public var hub: Hub
   /// `workStatus` (Swift only): 진행 현황. Absent: the defaults (on).
   public var workStatus = WorkStatus()
+  /// `projects` (Swift only, 설정 › 프로젝트): the work projects, in the file's order (none: no grouping).
+  public var projects: [Project] = []
   /// `mcpServers`, in the file's key order (none: no local MCP servers).
   public var mcpServers: [MCPServer] = []
   /// `answerSkills` (Swift only, default false): answering runs may use the workspace's project skills
@@ -375,6 +403,56 @@ public struct Config: Sendable {
   public var answerSkills: Bool = false
   /// `rex` (Swift only, RexConfig.swift): remote Rex hosts. nil: the key is absent (nothing changes).
   public var rex: Rex?
+
+  /// The work folders: every project's, then the older knowledge.chatDecisions.projects, each once in that order.
+  public var workRoots: [String] {
+    var out: [String] = []
+    for r in projects.flatMap(\.dirs) + (knowledge.chatDecisions?.roots ?? []) where !out.contains(r) { out.append(r) }
+    return out
+  }
+
+  /// git log --author patterns for history/<repo>/commits.md (answer material): the older knowledge.teamAuthors as
+  /// written (git finds them anywhere in "Name <email>"), then every project member's name and aliases matched WHOLE —
+  /// an e-mail as the whole address, anything else as the whole author name — so a short alias or a Slack name never
+  /// pulls in someone else's commits.
+  public var commitAuthorPatterns: [String] {
+    var out = knowledge.authorPatterns ?? []
+    for m in projects.flatMap(\.members) {
+      guard let e = PersonEntry.parse(m) else { continue }
+      for s in [e.name] + e.aliases {
+        let p = jsIncludes(s, "@") ? "<\(PersonEntry.gitLiteral(s))>" : "^\(PersonEntry.gitLiteral(s)) <"
+        if !out.contains(p) { out.append(p) }
+      }
+    }
+    return out
+  }
+}
+
+/// One person line ("이름: 별칭, 별칭" or just "이름"), as workStatus.people and projects[].members write it.
+public enum PersonEntry {
+  /// The name and its aliases, trimmed, empty ones left out; nil without a name.
+  public static func parse(_ line: String) -> (name: String, aliases: [String])? {
+    let parts = line.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false).map { jsTrim(String($0)) }
+    guard let name = parts.first, !name.isEmpty else { return nil }
+    let aliases = (parts.count > 1 ? parts[1] : "").split(separator: ",").map { jsTrim(String($0)) }.filter { !$0.isEmpty }
+    return (name, aliases)
+  }
+
+  /// `s` as a literal inside a git regular expression (basic or extended): every character with a meaning in either
+  /// is put in brackets ("^" and "\\" escaped there as well).
+  public static func gitLiteral(_ s: String) -> String {
+    var out = ""
+    for c in s {
+      switch c {
+      case ".", "*", "[", "$", "+", "?", "(", ")", "{", "}", "|": out += "[\(c)]"
+      case "]": out += "[]]"
+      case "^": out += "\\^"
+      case "\\": out += "[\\\\]"
+      default: out.append(c)
+      }
+    }
+    return out
+  }
 }
 
 /// `postMode(cfg)` (config.ts): POST_MODE in the environment (.env) wins over the config.

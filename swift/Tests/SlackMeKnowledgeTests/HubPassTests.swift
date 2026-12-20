@@ -52,7 +52,7 @@ private struct HubWorld {
     w = try KnowledgeFixture.World(nowMs: HT0, env: ["PRIVATE_TERMS": terms]) { cfg in
       cfg.hub.enabled = true
       cfg.hub.dir = dir
-      cfg.knowledge.chatDecisions = .init(projects: projects + missing, intervalMin: 30, model: "sonnet")
+      cfg.knowledge.chatDecisions = .init(roots: projects + missing, intervalMin: 30, model: "sonnet")
       configure(&cfg)
     }
     for p in projects { try FS.mkdirp(expandHome(p, home: w.home)) }
@@ -486,7 +486,7 @@ struct HubPassTests {
     let r1 = await h.run()
     #expect(r1.projects == ["work-example-repo", "work-second-repo"])
     #expect(h.answerFiles.contains("work-second-repo/docs/2026-01-12-queue.md") && h.answerFiles.contains("work-second-repo/dual-brain.md"))
-    h.w.ctx.cfg.knowledge.chatDecisions = .init(projects: ["~/work/example-repo"], intervalMin: 30, model: "sonnet")
+    h.w.ctx.cfg.knowledge.chatDecisions = .init(roots: ["~/work/example-repo"], intervalMin: 30, model: "sonnet")
     let r2 = await h.run()
     #expect(r2.removed.sorted() == ["work-second-repo/INDEX.md", "work-second-repo/decisions.md", "work-second-repo/dual-brain.md"])
     #expect(h.files.filter { jsStartsWith($0, "work-second-repo/") } == ["work-second-repo/docs/2026-01-12-queue.md", "work-second-repo/my-notes.md"])

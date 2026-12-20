@@ -45,11 +45,11 @@ extension Config {
     k["intervalSec"] = int(knowledge.intervalSec)
     k["model"] = .string(knowledge.model)
     k["maxDecisionsKb"] = int(knowledge.maxDecisionsKb)
-    if let t = knowledge.teamAuthors { k["teamAuthors"] = strs(t) }
+    if let t = knowledge.authorPatterns { k["teamAuthors"] = strs(t) }
     if let t = knowledge.ownerNotesDirs { k["ownerNotesDirs"] = strs(t) }
     if let t = knowledge.ownerProfileFiles { k["ownerProfileFiles"] = strs(t) }
     if let c = knowledge.chatDecisions {
-      k["chatDecisions"] = ["projects": strs(c.projects), "intervalMin": int(c.intervalMin), "model": .string(c.model)]
+      k["chatDecisions"] = ["projects": strs(c.roots), "intervalMin": int(c.intervalMin), "model": .string(c.model)]
     }
     o["knowledge"] = .object(k)
     var r = JSObject()

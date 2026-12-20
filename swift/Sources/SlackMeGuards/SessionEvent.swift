@@ -4,7 +4,7 @@
 // {session_id, transcript_path, cwd, hook_event_name, reason, trigger, at} — pointers only, never content.
 // It MUST exit 0 (exit 2 on PreCompact blocks compaction), print nothing (PreCompact stdout becomes compaction
 // instructions), be fast and touch no network (SessionEnd hooks share a 1.5 s budget). Events outside the work
-// projects (knowledge.chatDecisions.projects) are dropped early; when the config can't be read the event is queued
+// projects (Config.workRoots: the projects' work folders) are dropped early; when the config can't be read the event is queued
 // anyway (the reader's allowlist is the authority).
 import SlackMeKit
 
@@ -27,7 +27,7 @@ public enum SessionEvent {
   /// Whether to queue a session in `cwd`: only work projects, but when the config can't be read, yes (fails open).
   public static func wanted(cwd: String, configFile: String, home: String, currentDirectory: String) -> Bool {
     guard let cfg = try? ConfigLoader.load(file: configFile) else { return true }
-    let roots = cfg.knowledge.chatDecisions?.projects ?? []
+    let roots = cfg.workRoots
     return SessionProjects.workProject(cwd: cwd, roots: roots, home: home, currentDirectory: currentDirectory) != nil
   }
 

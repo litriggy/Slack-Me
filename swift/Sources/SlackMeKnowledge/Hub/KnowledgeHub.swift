@@ -82,7 +82,7 @@ public final class KnowledgeHub {
   }
 
   var hub: Config.Hub { ctx.cfg.hub }
-  var roots: [String] { ctx.cfg.knowledge.chatDecisions?.projects ?? [] }
+  var roots: [String] { ctx.cfg.workRoots }
   /// The bot-owned copy Slack answers read: <workspace>/knowledge/hub/.
   public var answerRoot: String { HubLayout.answerRoot(knowledgeDir: ctx.knowledgeDir) }
   public func load() -> HubState { HubState(json: store.read()) }
