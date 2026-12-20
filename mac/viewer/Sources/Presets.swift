@@ -277,8 +277,7 @@ extension SettingsModel {
   /// The 지식 폴더 values can be filled: the file has its block, or the default folder passes the rules.
   var presetHubUsable: Bool {
     if jsonGet(original, ["hub"]) != nil { return true }
-    let projects = (jsonGet(original, ["knowledge", "chatDecisions", "projects"]) as? [Any])?.compactMap { $0 as? String } ?? []
-    return hubCheck(Hub.defaultDir, projects: projects).usable
+    return hubCheck(Hub.defaultDir, projects: savedProjectRoots).usable
   }
 
   /// 적용: the plan, one question, then saveFields (설정's own path: the same restart when idle). `done` gets the row's note
@@ -452,7 +451,7 @@ func presetsSelftest(_ check: (String, Bool) -> Void) {
       ])
   check("presets: no invented personal values (only the app's default 지식 폴더 location is in the table)",
     rows.filter { $0.kind == .personal }.map(\.id) == ["hub.dir"]
-      && ["review.repos", "knowledge.chatDecisions.projects", "knowledge.teamAuthors", "knowledge.ownerNotesDirs", "review.agyBin", "review.agyModel"]
+      && ["review.repos", "projects", "knowledge.chatDecisions.projects", "knowledge.teamAuthors", "knowledge.ownerNotesDirs", "review.agyBin", "review.agyModel"]
         .allSatisfy { Presets.row($0) == nil })
   // 절약 never costs more than 추천, 최고 품질 never less: models and thinking up, amounts up, intervals down.
   let modelRank = ["haiku": 0, "sonnet": 1, "opus": 2]

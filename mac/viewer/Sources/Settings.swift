@@ -48,6 +48,7 @@ struct Field: Identifiable {
   /// A value as the confirm shows it: an option's name, else shortValue.
   func show(_ v: Any?) -> String {
     if id == "rex.hosts" { return RexRules.summary(v) }  // Rex.swift
+    if id == ProjectRules.fieldId { return ProjectRules.summary(v) }  // Projects.swift
     if case .options(let o) = kind, let s = v as? String, let label = o.first(where: { $0.0 == s })?.1 { return label }
     return shortValue(v)
   }
@@ -80,6 +81,10 @@ func confirmSavePaths(_ paths: [String], groups: [String: String], old: Any?, ne
     guard seen.insert(key).inserted else { continue }
     let at = key.split(separator: ".").map(String.init)
     let (was, now) = (jsonGet(old, at) ?? f?.fallback, jsonGet(new, at) ?? f?.fallback)
+    if key == ProjectRules.fieldId {  // Projects.swift: what each project gains and loses
+      rows.append((ConfirmWhy.text(groups[p] ?? ""), "  • \(f?.label ?? p): \(ProjectRules.changes(old: was, new: now, names: names))"))
+      continue
+    }
     let words = ChannelRules.listIds.contains(key) ? ChannelRules.confirm(old: was, new: now, names: names) : (f.map { ($0.show(was), $0.show(now)) } ?? (shortValue(was), shortValue(now)))
     rows.append((ConfirmWhy.text(groups[p] ?? ""), "  • \(f?.label ?? p): \(words.0) → \(words.1)"))
   }
@@ -160,24 +165,26 @@ private let builtInSections: [SettingsSection] = [
     Field(path: ["poll", "dayStartHour"], label: "낮 시작", kind: .int("시")),
     Field(path: ["poll", "dayEndHour"], label: "낮 끝", kind: .int("시")),
   ]),
-  SettingsSection(id: "knowledge", title: "팀 지식", icon: "books.vertical", about: "봇이 답할 때 읽는 자료를 어디서 모으는지 · 결정을 모으는 채널은 채널에서 골라요", fields: [
+  // 프로젝트 (Projects.swift): one field, edited by its own cards; risky for the save tool (·비공개 자료·).
+  SettingsSection(
+    id: "projects", title: "프로젝트", icon: "square.stack.3d.up",
+    about: "프로젝트마다 레포·Slack 채널·작업 폴더·팀원을 정해요. 진행 현황, 팀원 기록, 커밋 기록, 작업 기록과 대화 결정이 이 설정을 따라요",
+    fields: [Field(path: ["projects"], label: "프로젝트", kind: .list)]),
+  SettingsSection(id: "knowledge", title: "팀 지식", icon: "books.vertical", about: "봇이 답할 때 읽는 자료를 어디서 모으는지 · 결정을 모으는 채널은 채널에서, 커밋 기록을 모을 팀원과 대화 결정을 찾을 작업 폴더는 프로젝트에서 골라요", fields: [
     Field(path: ["knowledge", "intervalSec"], label: "정리 간격", kind: .int("초")),
     Field(path: ["knowledge", "model"], label: "정리 모델", kind: .choice(models)),
     Field(path: ["knowledge", "maxDecisionsKb"], label: "팀 결정 문서 한도", kind: .int("KB"), help: "넘으면 오래된 내용을 보관함으로 옮겨요"),
-    Field(path: ["knowledge", "teamAuthors"], label: "팀원", kind: .list, help: "레포 커밋 기록을 모을 사람 · git 작성자 이름이나 이메일"),
     Field(path: ["knowledge", "ownerNotesDirs"], label: "내 메모 폴더", kind: .list),
     Field(path: ["knowledge", "ownerProfileFiles"], label: "내 프로필 파일", kind: .list),
-    Field(path: ["knowledge", "chatDecisions", "projects"], label: "결정을 찾는 Claude 프로젝트", kind: .list),
-    Field(path: ["knowledge", "chatDecisions", "intervalMin"], label: "대화 결정 확인 간격", kind: .int("분")),
+    Field(path: ["knowledge", "chatDecisions", "intervalMin"], label: "대화 결정 확인 간격", kind: .int("분"), help: "프로젝트의 작업 폴더에서 연 Claude Code 대화에서 결정을 찾아요"),
     Field(path: ["knowledge", "chatDecisions", "model"], label: "대화 결정 모델", kind: .choice(models)),
     Field(path: ["repoRefreshIntervalSec"], label: "레포 갱신 간격", kind: .int("초")),
     Field(path: ["repoMaxAgeSec"], label: "레포 최대 나이", kind: .int("초")),
   ]),
   // The Swift bot's session records (plan §11.G). Fallbacks mirror SlackMeKit's SessionMemoryDefaults (the app is built
   // apart from the bot's Swift package). The whole block is risky for the save tool (·비공개 자료·), so every field asks.
-  SettingsSection(id: "sessions", title: "작업 기록", icon: "clock.arrow.circlepath", about: "내 Claude Code 작업 세션에서 결정·결과·과정을 기록해요", fields: [
+  SettingsSection(id: "sessions", title: "작업 기록", icon: "clock.arrow.circlepath", about: "내 Claude Code 작업 세션에서 결정·결과·과정을 기록해요 · 기록하는 세션은 프로젝트의 작업 폴더 아래에서 연 것만이에요", fields: [
     Field(path: ["sessionMemory", "enabled"], label: "작업 기록", kind: .bool, help: "끝났거나 한동안 쉰 세션을 정리해 기록해요", fallback: false),
-    Field(path: ["knowledge", "chatDecisions", "projects"], label: "기록하는 프로젝트", kind: .list, help: "이 폴더 아래의 세션만 (팀 지식의 같은 목록)"),
     Field(path: ["sessionMemory", "record", "decisions"], label: "결정 기록", kind: .bool, fallback: true),
     Field(path: ["sessionMemory", "record", "results"], label: "결과 기록", kind: .bool, fallback: true),
     Field(path: ["sessionMemory", "record", "process"], label: "과정 기록", kind: .bool, fallback: true),
@@ -216,7 +223,7 @@ private let builtInSections: [SettingsSection] = [
     Field(path: ["workStatus", "intervalMin"], label: "정리 간격", kind: .int("분"), fallback: 30),
     Field(
       path: ["workStatus", "people"], label: "사람", kind: .list,
-      help: "한 줄에 한 명 · 이름: Slack 이름, GitHub 아이디 · 넣은 사람만 정리하고 답변 자료와 팀원 기록(knowledge/team/이름)에 넣어요 · 나는 넣지 않아도 들어가요(내 다른 이름은 내 이름 줄에 더해요) · 빼도 쌓인 기록은 남아요"),
+      help: "한 줄에 한 명 · 이름: Slack 이름, GitHub 아이디 · 넣은 사람만 정리하고 답변 자료와 팀원 기록(knowledge/team/이름)에 넣어요 · 프로젝트의 팀원과 나는 넣지 않아도 들어가요(내 다른 이름은 내 이름 줄에 더해요) · 빼도 쌓인 기록은 남아요"),
   ]),
   SettingsSection(id: "review", title: "PR 리뷰", icon: "checklist", about: "요청받은 PR 리뷰와 GitHub 게시", fields: [
     Field(path: ["review", "enabled"], label: "리뷰 받기", kind: .bool),
@@ -503,6 +510,7 @@ final class SettingsModel: ObservableObject {
 
   /// A reason the value cannot be saved, or nil.
   private func invalid(_ f: Field, _ v: Any) -> String? {
+    if f.id == ProjectRules.fieldId { return ProjectRules.problem(v) }  // Projects.swift
     switch f.kind {
     case .int: return (v as? Int) == nil ? "숫자만" : ((v as? Int)! < 0 ? "0 이상" : nil)
     case .text: return !f.optional && (v as? String)?.trimmingCharacters(in: .whitespaces).isEmpty == true ? "비어 있어요" : nil
@@ -582,6 +590,7 @@ struct SettingsPage: View {
         if sec.id == "channels" {
           ChannelSettingsView(s: s)  // Channels.swift: the paste field and one row per channel, in place of its fields
         } else if sec.id == "tools" { ToolsSettingsView(s: s)  // ToolsViews.swift: the tool cards and where to add one
+        } else if sec.id == "projects" { ProjectsSettingsView(s: s)  // Projects.swift: a card per project, in place of its field
         } else {
           ForEach(Array(sec.fields.enumerated()), id: \.element.id) { i, f in
             if i > 0 { Hairline() }

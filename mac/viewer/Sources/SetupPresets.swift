@@ -56,7 +56,7 @@ struct SetupPreset: Equatable {
   /// Everything 시작 writes, in 설정's order: every preset value (the card's changes on top, 낮 최대 간격 never under 낮
   /// 간격), the switches as the owner left them, then the review repos and the work projects. The 지식 폴더 values only
   /// when its default folder passes the rules: otherwise it stays unset and off.
-  func values(repos: [String], projects: [String], hubUsable: Bool) -> [PresetSetting] {
+  func values(repos: [String], projects: [SetupFolder], hubUsable: Bool, configRepos: Any? = nil) -> [PresetSetting] {
     var out: [PresetSetting] = []
     for row in Presets.rows {
       if row.path.first == "hub" && !hubUsable { continue }
@@ -72,23 +72,46 @@ struct SetupPreset: Equatable {
       out.append(PresetSetting(path: row.path, value: v))
     }
     out.append(PresetSetting(path: ["review", "repos"], value: repos))
-    out.append(PresetSetting(path: ["knowledge", "chatDecisions", "projects"], value: projects))
+    out.append(PresetSetting(path: ["projects"], value: SetupPreset.projects(projects, configRepos: configRepos)))
     return out
   }
 
+  /// 설정 › 프로젝트 from setup: a project per folder (named by the folder, made unique), with the configured repos (by
+  /// name, from the config init made) whose slug is one found in that folder; a slug the config lacks adds nothing.
+  static func projects(_ folders: [SetupFolder], configRepos: Any?) -> [[String: Any]] {
+    let repos = (configRepos as? [Any] ?? []).compactMap { $0 as? [String: Any] }
+    var out: [WorkProject] = []
+    for f in folders {
+      let mine = f.slugs.compactMap { slug in repos.first { ($0["slug"] as? String)?.lowercased() == slug.lowercased() }?["name"] as? String }
+      out.append(WorkProject(name: ProjectRules.name(forFolder: f.dir, taken: out.map(\.name)), dirs: [f.dir], repos: mine))
+    }
+    return WorkProject.json(out)
+  }
+
   /// The personal lists from what setup found, nothing invented: the repos 시작 sends (ticked, then typed, each once) as
-  /// owner/repo, and the ticked ones' folders on this Mac (~/… under home).
-  static func prefill(_ items: [SetupRepoItem], typed: String, home: String) -> (repos: [String], projects: [String]) {
+  /// owner/repo, and the ticked ones' folders on this Mac (~/… under home), each once with the repos found there.
+  static func prefill(_ items: [SetupRepoItem], typed: String, home: String) -> (repos: [String], projects: [SetupFolder]) {
+    func slug(_ u: String) -> String { u.hasPrefix(SetupAssist.github) ? String(u.dropFirst(SetupAssist.github.count)) : u }
     var urls: [String] = []
     for u in items.filter(\.checked).map(\.url) + SetupModel.parseRepos(typed).repos where !urls.contains(u) { urls.append(u) }
-    var projects: [String] = []
+    var projects: [SetupFolder] = []
     for r in items where r.checked {
       guard let lp = r.localPath?.trimmingCharacters(in: .whitespacesAndNewlines), lp.hasPrefix("/") || lp.hasPrefix("~/") else { continue }
       let p = lp.hasPrefix("~/") ? lp : Hub.tilde(lp, home: home)
-      if !projects.contains(p) { projects.append(p) }
+      if let i = projects.firstIndex(where: { $0.dir == p }) {
+        if !projects[i].slugs.contains(slug(r.url)) { projects[i].slugs.append(slug(r.url)) }
+      } else {
+        projects.append(SetupFolder(dir: p, slugs: [slug(r.url)]))
+      }
     }
-    return (urls.map { $0.hasPrefix(SetupAssist.github) ? String($0.dropFirst(SetupAssist.github.count)) : $0 }, projects)
+    return (urls.map(slug), projects)
   }
+}
+
+/// A ticked repo's folder on this Mac, and the repos (owner/repo) found in it.
+struct SetupFolder: Equatable {
+  let dir: String
+  var slugs: [String]
 }
 
 extension SetupModel {
@@ -108,7 +131,9 @@ extension SetupModel {
     }
     let found = SetupPreset.prefill(repoItems, typed: repos, home: AppPaths.home)
     let values =
-      preset.values(repos: found.repos, projects: found.projects, hubUsable: hub && io.hubUsable(found.projects)) + SetupAssist.channelSettings(channelItems)
+      preset.values(
+        repos: found.repos, projects: found.projects, hubUsable: hub && io.hubUsable(found.projects.map(\.dir)), configRepos: config["repos"])
+      + SetupAssist.channelSettings(channelItems)
     let setsHub = values.contains { $0.path.first == "hub" }
     guard let op = Presets.request(values, config: config, baseSha: sha256Hex(data)) else { return next(nil) }
     io.send(op) { [weak self] reply in
@@ -342,8 +367,12 @@ func setupPresetsSelftest(_ check: (String, Bool) -> Void) {
   let found = SetupPreset.prefill(items, typed: "fakeorg/extra\nhttps://github.com/fakeorg/fake-api", home: "/home/o")
   check("setup preset: review repos are the repos 시작 sends (ticked, then typed, each once) as owner/repo",
     found.repos == ["fakeorg/fake-api", "fakeorg/team-lib", "fakeorg/fake-cli", "fakeorg/fake-api2", "fakeorg/extra"])
-  check("setup preset: work projects are the ticked repos' folders on this Mac (~/…, each once; none for a typed repo or an odd path)",
-    found.projects == ["~/code/fake-api"] && SetupPreset.prefill([], typed: "", home: "/home/o") == ([], []))
+  check("setup preset: work projects are the ticked repos' folders on this Mac (~/…, each once with its repos; none for a typed repo or an odd path)",
+    found.projects == [SetupFolder(dir: "~/code/fake-api", slugs: ["fakeorg/fake-api", "fakeorg/fake-api2"])]
+      && SetupPreset.prefill([], typed: "", home: "/home/o") == ([], []))
+  check("setup preset: a project per folder, with the configured repos found there by slug (none guessed)",
+    canonical(SetupPreset.projects(found.projects + [SetupFolder(dir: "/x/fake-api", slugs: ["fakeorg/other"])], configRepos: [["name": "api", "slug": "FakeOrg/Fake-API"]]))
+      == canonical([["name": "fake-api", "dirs": ["~/code/fake-api"], "repos": ["api"]], ["name": "fake-api 2", "dirs": ["/x/fake-api"]]]))
 
   // What 시작 writes: every preset value, the switches as left, the lists; the 지식 폴더 only when its folder passes.
   var mine = SetupPreset()
@@ -351,13 +380,13 @@ func setupPresetsSelftest(_ check: (String, Bool) -> Void) {
   mine.set("poll.daySec", 600)  // above 최고 품질's 낮 최대 간격 (240)
   mine.sessionMemory = true
   mine.hubCollect = true
-  let written = mine.values(repos: ["fakeorg/fake-api"], projects: ["~/code/fake-api"], hubUsable: true)
+  let written = mine.values(repos: ["fakeorg/fake-api"], projects: [SetupFolder(dir: "~/code/fake-api", slugs: ["fakeorg/fake-api"])], hubUsable: true)
   func at(_ vs: [PresetSetting], _ id: String) -> String { canonical(vs.first { $0.id == id }?.value) }
   check("setup preset: every row written (the switches as left, 낮 최대 간격 raised to 낮 간격), then the two lists",
     written.count == Presets.rows.count + 2 && at(written, "poll.daySec") == canonical(600) && at(written, "poll.dayMaxSec") == canonical(600)
       && at(written, "sessionMemory.enabled") == canonical(true) && at(written, "hub.collect.recaps") == canonical(true)
       && at(written, "review.autoApprove") == canonical(false) && at(written, "answer.model") == canonical("opus")
-      && at(written, "review.repos") == canonical(["fakeorg/fake-api"]) && at(written, "knowledge.chatDecisions.projects") == canonical(["~/code/fake-api"]))
+      && at(written, "review.repos") == canonical(["fakeorg/fake-api"]) && at(written, "projects") == canonical([["name": "fake-api", "dirs": ["~/code/fake-api"]]]))
   check("setup preset: no 지식 폴더 values when its default folder would be refused",
     !SetupPreset().values(repos: [], projects: [], hubUsable: false).contains { $0.path.first == "hub" })
 
@@ -409,10 +438,10 @@ func setupPresetsSelftest(_ check: (String, Bool) -> Void) {
   check("시작: every 추천 value is in it, the switches off, the lists from setup",
     Presets.rows.allSatisfy { plainChanges[$0.id] == canonical($0.value(.recommended).json) }
       && plainChanges["review.repos"] == canonical(["fakeorg/fake-api", "fakeorg/team-lib", "fakeorg/fake-cli", "fakeorg/fake-api2", "fakeorg/extra"])
-      && plainChanges["knowledge.chatDecisions.projects"] == canonical([Hub.tilde("/home/o/code/fake-api", home: AppPaths.home)])
+      && plainChanges["projects"] == canonical([["name": "fake-api", "dirs": [Hub.tilde("/home/o/code/fake-api", home: AppPaths.home)]]])
       && plainChanges.count == Presets.rows.count + 2)
   check("시작: each path it sets confirmed, with the blocks the file does not have yet",
-    plainChanges.keys.allSatisfy(confirmed.contains) && ["poll", "knowledge.chatDecisions", "sessionMemory", "hub"].allSatisfy(confirmed.contains)
+    plainChanges.keys.allSatisfy(confirmed.contains) && ["poll", "knowledge.chatDecisions", "sessionMemory", "hub", "projects"].allSatisfy(confirmed.contains)
       && !confirmed.contains("answer") && !confirmed.contains("review"))
   let (_, sentMine) = start(mine)
   let mineChanges = changes(sentMine.count > 1 ? sentMine[1] : nil)

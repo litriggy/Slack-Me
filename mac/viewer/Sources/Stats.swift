@@ -644,6 +644,7 @@ func selftest() -> Bool {
   importsSelftest(check)
   onboardingSelftest(check)
   rexSelftest(check)
+  projectsSelftest(check)
   print(ok ? "selftest: all passed" : "selftest: FAILED")
   return ok
 }

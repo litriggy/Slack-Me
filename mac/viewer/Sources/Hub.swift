@@ -164,8 +164,8 @@ enum Hub {
   }
 }
 
-/// The work projects the folder has a subfolder for (HubProjects.list): the configured roots
-/// (knowledge.chatDecisions.projects) that exist, labelled as SessionProjects.workProject labels them (the root relative
+/// The work projects the folder has a subfolder for (HubProjects.list): the work folders (the projects' and the older
+/// knowledge.chatDecisions.projects: WorkProject.roots) that exist, labelled as SessionProjects.workProject labels them (the root relative
 /// to home, "/" → "-"; its name when that is empty), the first of a label kept. doc-import takes exactly these labels
 /// (and "_team").
 enum WorkProjects {
@@ -193,7 +193,7 @@ enum WorkProjects {
 
   /// This install's, from the config as the app last read it.
   static func current() -> [Project] {
-    let roots = (AppConfig.value(["knowledge", "chatDecisions", "projects"]) as? [Any])?.compactMap { $0 as? String } ?? []
+    let roots = WorkProject.roots(AppConfig.value(["projects"]), old: AppConfig.value(ProjectRules.oldRoots))
     return list(roots: roots, home: AppPaths.home) { p in
       var dir: ObjCBool = false
       return FileManager.default.fileExists(atPath: p, isDirectory: &dir) && dir.boolValue

@@ -8,10 +8,7 @@ import AppKit
 import SwiftUI
 
 extension SettingsModel {
-  /// knowledge.chatDecisions.projects as the form has it now (edits included).
-  var projectRoots: [String] { (field("knowledge.chatDecisions.projects").flatMap { value($0) } as? [Any])?.compactMap { $0 as? String } ?? [] }
-
-  /// The folder rules for `dir` against this install (its data root, the work projects).
+  /// The folder rules for `dir` against this install (its data root, the work folders: projectRoots in Projects.swift).
   func hubCheck(_ dir: String, projects: [String]? = nil) -> Hub.Check {
     Hub.check(dir: dir, home: AppPaths.home, dataRoot: AppPaths.dataRoot, projectRoots: projects ?? projectRoots)
   }
@@ -20,8 +17,7 @@ extension SettingsModel {
   var savedHubRoot: String? {
     guard jsonGet(original, ["hub", "enabled"]) as? Bool == true else { return nil }
     let dir = jsonGet(original, ["hub", "dir"]) as? String ?? Hub.defaultDir
-    let saved = (jsonGet(original, ["knowledge", "chatDecisions", "projects"]) as? [Any])?.compactMap { $0 as? String } ?? []
-    guard hubCheck(dir, projects: saved).usable else { return nil }
+    guard hubCheck(dir, projects: savedProjectRoots).usable else { return nil }
     return Hub.root(dir: dir, home: AppPaths.home)
   }
 

@@ -315,10 +315,8 @@ final class OnboardingModel: ObservableObject {
     }
   }
 
-  /// knowledge.chatDecisions.projects as saved (as written, order kept).
-  func configured(_ s: SettingsModel) -> [String] {
-    (jsonGet(s.original, ["knowledge", "chatDecisions", "projects"]) as? [Any])?.compactMap { $0 as? String } ?? []
-  }
+  /// The work folders as saved (every project's, then the older knowledge.chatDecisions.projects; as written, order kept).
+  func configured(_ s: SettingsModel) -> [String] { s.savedProjectRoots }
 
   func current(_ s: SettingsModel) -> [String] { picked ?? configured(s) }
 
@@ -334,19 +332,26 @@ final class OnboardingModel: ObservableObject {
     projectsNote = nil
   }
 
-  /// Saves the list after a confirm that names every folder added and taken out.
+  /// Saves the list after a confirm that names every folder added and taken out: an added folder becomes a project of
+  /// its own (설정 › 프로젝트), a removed one leaves every project and the older knowledge.chatDecisions.projects.
   func saveProjects(_ s: SettingsModel) {
-    guard !projectsSaving, let field = s.field("knowledge.chatDecisions.projects") else { return }
+    guard !projectsSaving, let field = s.field(ProjectRules.fieldId) else { return }
     let before = configured(s), after = current(s)
     let added = after.filter { a in !before.contains { OnboardingModel.same($0, Hub.normalize(Hub.expandHome(a, home: AppPaths.home))) } }
     let removed = before.filter { b in !after.contains { OnboardingModel.same($0, Hub.normalize(Hub.expandHome(b, home: AppPaths.home))) } }
     guard !added.isEmpty || !removed.isEmpty else { return projectsNote = ("바뀐 게 없어요", .ok) }
+    let plan = ProjectRules.withFolders(
+      saved: jsonGet(s.original, ["projects"]), old: jsonGet(s.original, ProjectRules.oldRoots), adding: added, removing: removed
+    ) { OnboardingModel.same($0, Hub.normalize(Hub.expandHome($1, home: AppPaths.home))) }
     NSApp.activate(ignoringOtherApps: true)
     let a = NSAlert()
     a.messageText = "작업 프로젝트를 바꿀까요?"
     var lines: [String] = []
-    if !added.isEmpty { lines.append("넣을 폴더\n" + added.map { "  • \($0)" }.joined(separator: "\n")) }
-    if !removed.isEmpty { lines.append("뺄 폴더\n" + removed.map { "  • \($0)" }.joined(separator: "\n")) }
+    if !added.isEmpty {
+      lines.append("넣을 폴더 · 폴더마다 프로젝트를 하나 만들어요(설정 › 프로젝트에서 레포·채널·팀원을 더해요)\n"
+        + zip(added, plan.created).map { "  • \($0.0) → 프로젝트 \($0.1)" }.joined(separator: "\n"))
+    }
+    if !removed.isEmpty { lines.append("뺄 폴더 · 그 폴더를 가진 프로젝트에서 빼요\n" + removed.map { "  • \($0)" }.joined(separator: "\n")) }
     var tail = "이 폴더 아래의 Claude Code 세션만 작업 기록과 지식 폴더에 들어가요."
     if !removed.isEmpty { tail += " 뺀 프로젝트는 지식 폴더에서 봇이 만든 파일을 지워요." }
     a.informativeText = lines.joined(separator: "\n\n") + "\n\n\(tail)\n\n저장하면 봇이 쉴 때 다시 시작하며 적용해요. 이전 설정은 state/edits/에 남아요."
@@ -355,7 +360,9 @@ final class OnboardingModel: ObservableObject {
     guard a.runModal() == .alertFirstButtonReturn else { return }
     projectsSaving = true
     projectsNote = nil
-    s.saveFields([(field, after)], confirmedByCaller: true) { [weak self] reply in
+    var values: [(field: Field, value: Any)] = [(field, WorkProject.json(plan.projects))]
+    if let old = plan.old { values.append((Field(path: ProjectRules.oldRoots, label: "예전 작업 폴더", kind: .list), old)) }
+    s.saveFields(values, confirmedByCaller: true) { [weak self] reply in
       guard let self else { return }
       self.projectsSaving = false
       if reply["ok"] as? Bool == true {

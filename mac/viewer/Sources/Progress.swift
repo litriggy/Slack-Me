@@ -1,9 +1,10 @@
 // 진행 현황: who did what and what is in progress, from the bot's state/work-status.json (WorkStatus.swift in the bot),
 // one card per registered person (the owner first unless their entry is listed, then the config's order; one with
-// nothing in the window says so). Unlike the rest of the
+// nothing in the window says so). With projects (설정 › 프로젝트) the cards come under each project, as the bot grouped
+// them (its `groups`; a file from an older bot has none and shows one list), then 팀 전체. Unlike the rest of the
 // dashboard this page shows people and PR / Slack titles: that is its point, and it is the same text answers read in
 // knowledge/work-status.md. A row opens its source (the PR, the Slack message). Every state is its source's own; the
-// page only words and counts them. Spellings no entry of 설정 › 진행 현황 › 사람 names are listed last with their
+// page only words and counts them. Spellings no entry (설정 › 진행 현황 › 사람, a project's 팀원) names are listed last with their
 // counts only: they go nowhere else until the owner registers them. Off or not built yet: one plain line says which.
 
 import AppKit
@@ -28,6 +29,14 @@ struct WorkStatusFile: Decodable {
     let omitted: Int?
     let items: [Item]
   }
+  /// One project and its people (`project` nil: 팀 전체 — the lines of no project, and whoever is listed nowhere else).
+  struct Group: Decodable {
+    let project: String?
+    let repos: [String]?
+    let channels: [String]?
+    let members: [String]?
+    let people: [Person]
+  }
   /// A spelling no registered person has: its lines in the window and its newest day.
   struct Unregistered: Decodable {
     let name: String
@@ -43,11 +52,14 @@ struct WorkStatusFile: Decodable {
   let failedRepos: [String]?
   let people: [Person]?
   let unregistered: [Unregistered]?
+  let groups: [Group]?
 
   /// Built at least once and not turned off.
   var built: Bool { enabled != false && checkedAt != nil }
   var everyone: [Person] { people ?? [] }
   var others: [Unregistered] { unregistered ?? [] }
+  /// By project (only with projects configured).
+  var byProject: [Group] { groups ?? [] }
   func count(_ keep: (Item) -> Bool) -> Int { everyone.reduce(0) { $0 + $1.items.filter(keep).count } }
 }
 
@@ -70,7 +82,17 @@ enum ProgressText {
     return f?.built == true ? nil : "아직 정리 전이에요 · 봇이 레포의 PR과 Slack 결정 기록에서 30분마다 모아요"
   }
 
-  static let noPeople = "등록한 사람이 없어요 · 설정 › 진행 현황 › 사람에 넣은 사람만 정리하고 답변 자료에 넣어요"
+  static let noPeople = "등록한 사람이 없어요 · 설정 › 프로젝트의 팀원과 설정 › 진행 현황 › 사람에 넣은 사람만 정리하고 답변 자료에 넣어요"
+
+  /// A group's heading and the line under it.
+  static func heading(_ g: WorkStatusFile.Group) -> (title: String, about: String) {
+    guard let name = g.project else { return ("팀 전체", "어느 프로젝트에도 넣지 않은 레포·채널의 일과 다른 곳에 없는 사람") }
+    var parts: [String] = []
+    if let r = g.repos, !r.isEmpty { parts.append("레포 " + r.joined(separator: ", ")) }
+    if let c = g.channels, !c.isEmpty { parts.append("채널 " + c.joined(separator: ", ")) }
+    if let m = g.members, !m.isEmpty { parts.append("팀원 " + m.joined(separator: ", ")) }
+    return (name, parts.isEmpty ? "레포·채널·팀원을 아직 넣지 않았어요" : parts.joined(separator: " · "))
+  }
 
   /// The unregistered card's count: "3개 · 답변 자료에 안 들어가요".
   static func othersCount(_ n: Int) -> String { "\(n)개 · 답변 자료에 안 들어가요" }
@@ -84,7 +106,10 @@ struct ProgressPage: View {
     if let f, f.built {
       Card {
         HStack(spacing: 0) {
-          KPI(label: "등록한 사람 · 최근 \(f.days ?? 14)일", value: "\(f.everyone.count)", sub: "레포 \(f.repos ?? 0)개 · Slack 결정 기록")
+          KPI(
+            label: "등록한 사람 · 최근 \(f.days ?? 14)일", value: "\(f.everyone.count)",
+            sub: f.byProject.contains { $0.project != nil }
+              ? "프로젝트 \(f.byProject.filter { $0.project != nil }.count)개 · 레포 \(f.repos ?? 0)개" : "레포 \(f.repos ?? 0)개 · Slack 결정 기록")
           Hairline(vertical: true)
           KPI(label: "진행 중", value: "\(f.count(\.inProgress))", sub: "열린 PR · 초안 포함")
           Hairline(vertical: true)
@@ -105,8 +130,27 @@ struct ProgressPage: View {
       if f.everyone.isEmpty {
         Card { Text(ProgressText.noPeople).font(TS.label).foregroundStyle(p.mutedFg).frame(maxWidth: .infinity).padding(24) }
       }
-      ForEach(Array(f.everyone.enumerated()), id: \.offset) { _, person in
-        PersonCard(person: person, days: f.days ?? 14, thisYear: year)
+      if f.byProject.isEmpty {
+        ForEach(Array(f.everyone.enumerated()), id: \.offset) { _, person in
+          PersonCard(person: person, days: f.days ?? 14, thisYear: year)
+        }
+      }
+      ForEach(Array(f.byProject.enumerated()), id: \.offset) { _, g in
+        let h = ProgressText.heading(g)
+        VStack(alignment: .leading, spacing: 2) {
+          Text(h.title).font(TS.bodyMedium).foregroundStyle(p.fg)
+          Text(h.about).font(TS.caption).foregroundStyle(p.mutedFg).fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.top, 8)
+        if g.people.isEmpty {
+          Card {
+            Text("최근 \(f.days ?? 14)일 동안 활동 없음").font(TS.label).foregroundStyle(p.mutedFg).frame(maxWidth: .infinity, alignment: .leading)
+              .padding(.horizontal, 16).frame(height: 40)
+          }
+        }
+        ForEach(Array(g.people.enumerated()), id: \.offset) { _, person in
+          PersonCard(person: person, days: f.days ?? 14, thisYear: year)
+        }
       }
       if !f.others.isEmpty { OthersCard(others: f.others, thisYear: year) }
       Text(footer(f)).font(TS.caption).foregroundStyle(p.faint)
@@ -185,7 +229,7 @@ struct OthersCard: View {
           .padding(.horizontal, 16).frame(height: 40)
         }
         Hairline()
-        Text("설정 › 진행 현황 › 사람에 \"이름: Slack 이름, GitHub 아이디\" 한 줄로 넣으면 그 사람 카드와 팀원 기록에 들어가요")
+        Text("설정 › 프로젝트의 팀원이나 설정 › 진행 현황 › 사람에 \"이름: Slack 이름, GitHub 아이디\" 한 줄로 넣으면 그 사람 카드와 팀원 기록에 들어가요")
           .font(TS.caption).foregroundStyle(p.faint).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).frame(height: 32)
       }
       .padding(.bottom, 4)
@@ -225,5 +269,19 @@ func progressSelftest(_ check: (String, Bool) -> Void) {
   check("진행 현황: nobody registered is the page (with its own line), not a placeholder", none != nil && ProgressText.placeholder(none) == nil && none?.others.isEmpty == true)
   let older = try? JSONDecoder().decode(WorkStatusFile.self, from: Data(#"{"v":1,"enabled":true,"checkedAt":1}"#.utf8))
   check("진행 현황: a file without people or unregistered still decodes", older?.everyone.isEmpty == true && older?.others.isEmpty == true)
+  check("진행 현황: a file without groups (an older bot, no projects) is one list", f?.byProject.isEmpty == true && older?.byProject.isEmpty == true)
+  let groupedJSON = #"""
+    {"v":1,"enabled":true,"checkedAt":1,"days":14,"people":[{"name":"Alice","items":[]},{"name":"bob","items":[]}],
+     "groups":[{"project":"Shop","repos":["shop"],"channels":["#dev"],"members":["Alice"],"people":[{"name":"Alice","omitted":0,"items":[]}]},
+               {"project":"Empty","repos":[],"channels":[],"members":[],"people":[]},
+               {"project":null,"repos":[],"channels":[],"members":[],"people":[{"name":"bob","omitted":0,"items":[]}]}]}
+    """#
+  let grouped = try? JSONDecoder().decode(WorkStatusFile.self, from: Data(groupedJSON.utf8))
+  check("진행 현황: groups decode in the bot's order, 팀 전체 last", grouped?.byProject.map { $0.project ?? "-" } == ["Shop", "Empty", "-"])
+  check("진행 현황: a group's heading names its repos, channels and members",
+    grouped.map { ProgressText.heading($0.byProject[0]) == ("Shop", "레포 shop · 채널 #dev · 팀원 Alice") } == true
+      && grouped.map { ProgressText.heading($0.byProject[1]).about == "레포·채널·팀원을 아직 넣지 않았어요" } == true
+      && grouped.map { ProgressText.heading($0.byProject[2]).title == "팀 전체" } == true)
 }
+
 #endif
