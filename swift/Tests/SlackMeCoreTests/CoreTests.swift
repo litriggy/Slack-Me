@@ -155,6 +155,19 @@ struct CoreTests {
     #expect(Permalink.threadTs(fromLink: "https://x/archives/C0FAKECHAN1/p1700000100000100", ts: "1700000100.000100") == nil)
   }
 
+  @Test("a read model's JSON with a raw newline or tab inside a string still parses; anything else keeps the strict error")
+  func readJsonRepair() throws {
+    let raw = "결과예요:\n{\"messages\":[{\"ts\":\"1.2\",\"text\":\"첫 줄\n둘째\t줄 \\\"인용\\\" \u{1}\"}]}\n끝"
+    #expect(throws: (any Error).self) { try JSONParser.parse(jsSlice(raw, jsIndexOf(raw, "{"), jsLastIndexOf(raw, "}") + 1)) }
+    let v = try MCPParse.extractJson(raw)
+    #expect(v["messages"]?.arrayValue?.first?["text"] == "첫 줄\n둘째\t줄 \"인용\" \u{1}")
+    #expect(MCPParse.escapingControls("{\"a\":\"x\ny\"}\n") == "{\"a\":\"x\\ny\"}\n", "only inside strings")
+    let broken = "{\"a\": [1,}"
+    let strict = (try? JSONParser.parse(broken)).map { _ in "" } ?? "error"
+    #expect(strict == "error")
+    #expect(throws: (any Error).self) { try MCPParse.extractJson(broken) }
+  }
+
   // TS: signal body: only ids and timestamps get through
   @Test("signal body: only ids and timestamps get through")
   func signalBody() {

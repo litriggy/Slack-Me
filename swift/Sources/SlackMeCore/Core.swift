@@ -92,6 +92,11 @@ public enum CoreText {
 
   /// `x.toFixed(digits)` for log lines: JSCompat's jsToFixed (one implementation, vectored).
   public static func toFixed(_ x: Double, _ digits: Int) -> String { jsToFixed(x, digits) }
+
+  /// " · 판단 4.1s · 모델 20.3s": the named spans of at least 0.1 s, in order ("" when none is).
+  public static func durations(_ spans: [(String, Int)]) -> String {
+    spans.filter { $0.1 >= 100 }.map { " · \($0.0) \(toFixed(Double($0.1) / 1000, 1))s" }.joined()
+  }
 }
 
 // MARK: Core
@@ -295,10 +300,17 @@ public final class Core {
     }
     let convo = input.thread.map { t in "\(t.isBot ? "(bot) " : t.otherBot ? "(other bot) " : "")\(t.user): \(t.text)" }.joined(separator: "\n")
 
-    // 1) the scope gate (tool-less, fails closed) and, in parallel, the router: how much thinking this needs
+    // 1) the scope gate (tool-less, fails closed) and, in parallel, the router: how much thinking this needs. The repos
+    //    refresh starts at once too, so an answer does not wait for it after the gates (a refusal leaves it running).
+    let startedAt = clock.nowMs()
+    let syncer = repos
+    let specs = cfg.repos
+    let maxAgeSec = cfg.repoMaxAgeSec
+    let headsTask = Task { @BotActor in try await syncer.sync(specs, maxAgeSec: maxAgeSec, force: false) }
     async let verdictRun = Scope.classify(convo: convo, approverName: approverName, renderedSystem: prompts.scopeSystem, engine: quick, log: log)
     async let routeRun = Router.route(convo: convo, ownerName: approverName, renderedSystem: prompts.routeSystem, model: cfg.answer.routerModel, engine: quick, log: log)
     let (verdict, route) = await (verdictRun, routeRun)
+    let gatedAt = clock.nowMs()
     if verdict != .inScope {
       log.write("scope", "\(verdict.rawValue) \(input.channel) \(input.messageTs)")
       // Passive triggers (channel questions, DMs) never get a refusal posted: just stay silent.
@@ -321,7 +333,8 @@ public final class Core {
     }
 
     // 3) answer from repos + knowledge only: quick → lighter model; deep → strongest model, high effort
-    let heads = try await repos.sync(cfg.repos, maxAgeSec: cfg.repoMaxAgeSec, force: false)
+    let heads = try await headsTask.value
+    let syncedAt = clock.nowMs()
     let a = cfg.answer
     let model = deep ? a.model : a.quickModel
     let raw: String
@@ -333,7 +346,9 @@ public final class Core {
         AnswerRequest(prompt: prompt, system: prompts.answerSystem, model: model, effort: deep ? a.deepEffort : a.quickEffort, timeoutSec: a.timeoutSec, packTools: true))
       raw = r.text
       costUsd = r.costUsd
-      log.write("answer", "\(input.messageTs) \(route.route.rawValue)(\(model)) cost=$\(r.costUsd.map { CoreText.toFixed($0, 3) } ?? "?")")
+      // Where the time went: the gates (scope and route), the repos refresh still running after them, the model.
+      let took = CoreText.durations([("판단", gatedAt - startedAt), ("레포", syncedAt - gatedAt), ("모델", clock.nowMs() - syncedAt)])
+      log.write("answer", "\(input.messageTs) \(route.route.rawValue)(\(model)) cost=$\(r.costUsd.map { CoreText.toFixed($0, 3) } ?? "?")\(took)")
       await ackTask?.value  // the "on it" line always lands before the answer
     } catch {
       log.write("answer", "claude 실패:", jsMessage(error))

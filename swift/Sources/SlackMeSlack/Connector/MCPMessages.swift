@@ -35,12 +35,51 @@ enum MCPParse {
   private static let quoted = JSRegex(#"^\s*>"#)
   private static let quoteMark = JSRegex(#"^\s*> ?"#)
 
-  /// The first "{" to the last "}" of the model's reply, parsed (V8's SyntaxError text on failure).
+  /// The first "{" to the last "}" of the model's reply, parsed (V8's SyntaxError text on failure). The read model
+  /// sometimes copies a message's raw newline or tab into a JSON string, and one such message failed a whole search
+  /// tick ("Bad control character in string literal"): when the strict parse fails, the same text with every raw
+  /// control character inside a string escaped is tried once; the strict error stands when that fails too.
   static func extractJson(_ s: String) throws -> JSONValue {
     let start = jsIndexOf(s, "{")
     let end = jsLastIndexOf(s, "}")
     if start < 0 || end < start { throw BotError("JSON 없음") }
-    return try JSONParser.parse(jsSlice(s, start, end + 1))
+    let body = jsSlice(s, start, end + 1)
+    do {
+      return try JSONParser.parse(body)
+    } catch {
+      let fixed = escapingControls(body)
+      if fixed != body, let v = try? JSONParser.parse(fixed) { return v }
+      throw error
+    }
+  }
+
+  /// `s` with each raw U+0000–U+001F inside a JSON string literal escaped (\n, \r, \t, else \u00XX); the rest as is.
+  static func escapingControls(_ s: String) -> String {
+    var out = String.UnicodeScalarView()
+    var inString = false
+    var escaped = false
+    for u in s.unicodeScalars {
+      if !inString {
+        if u == "\"" { inString = true }
+        out.append(u)
+      } else if escaped {
+        escaped = false
+        out.append(u)
+      } else if u == "\\" {
+        escaped = true
+        out.append(u)
+      } else if u == "\"" {
+        inString = false
+        out.append(u)
+      } else if u.value < 0x20 {
+        let named: [UInt32: String] = [0x0A: "\\n", 0x0D: "\\r", 0x09: "\\t"]
+        let hex = String(u.value, radix: 16)
+        out.append(contentsOf: (named[u.value] ?? "\\u" + String(repeating: "0", count: 4 - hex.count) + hex).unicodeScalars)
+      } else {
+        out.append(u)
+      }
+    }
+    return String(out)
   }
 
   /// The Slack MCP prints message text as a blockquote ("> " on every line). Undo exactly that.

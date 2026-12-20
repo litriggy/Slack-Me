@@ -94,6 +94,13 @@ public final class PollLoop {
   let gate: AnswerGate
   /// Every answer started and not over yet, running or waiting for its turn, by message (`channel:ts`).
   private var answerTasks: [String: Task<Void, Never>] = [:]
+  /// Where an answer's time went before its outcome line, by message (`channel:ts`), in ms: the direct reads of the
+  /// message and its conversation, and the wait for its turn.
+  struct AnswerSpans {
+    var read = 0
+    var wait = 0
+  }
+  private var spans: [String: AnswerSpans] = [:]
   /// Answers waiting for their turn now (tests).
   var answersWaiting: Int { gate.waiting }
   /// Answers running now (tests).
@@ -619,7 +626,13 @@ public final class PollLoop {
       let needThread = authorIsOwner ? botActiveInThread : !ownerInThread && !(checkedUntil > Double(clock.nowMs()))
       if needThread {
         let thread: [SlackMessage]
-        if let fetched { thread = fetched } else { thread = try await parts.reader.readThread(channel: m.channel, threadTs: parent) }
+        if let fetched {
+          thread = fetched
+        } else {
+          let readFrom = clock.nowMs()
+          thread = try await parts.reader.readThread(channel: m.channel, threadTs: parent)
+          spans["\(m.channel):\(m.ts)", default: AnswerSpans()].read += clock.nowMs() - readFrom
+        }
         fetched = thread
         let before = thread.filter { jsCompare($0.ts, m.ts) < 0 }
         previousIsBot = before.last.map(isOwnReply) ?? false
@@ -662,7 +675,10 @@ public final class PollLoop {
       return (try? await reader.readThread(channel: m.channel, threadTs: m.ts)) ?? [m]
     }
     let conv: [SlackMessage]
+    let readFrom = clock.nowMs()
     if m.threadTs != nil, let fetched { conv = fetched } else { conv = try await readConv() }
+    let spanKey = "\(m.channel):\(m.ts)"
+    spans[spanKey, default: AnswerSpans()].read += clock.nowMs() - readFrom
     // Context ends at the message being answered (later replies must not look "latest"); later lines only tell
     // whether the owner already answered it himself.
     var thread: [SlackMessage]
@@ -707,6 +723,7 @@ public final class PollLoop {
       status = .skipped
       note = "owner-answered-late"
     }
+    let postFrom = clock.nowMs()
     for p in posts {
       do {
         let ts = try await post(m.channel, threadTs, p.text)
@@ -718,7 +735,15 @@ public final class PollLoop {
       }
     }
     if let first = track.firstAt, Self.capped.contains(reason) { repliesByThread[JSKey(capKey), default: []].append(first) }
-    log.write("answer", "\(reason.rawValue) \(m.channel) \(m.ts) → \(status.rawValue)\(note.flatMap { $0.isEmpty ? nil : " (\($0))" } ?? "")")
+    // Where the time went besides the answer itself (that one is on the answer line): the direct reads, the wait for
+    // the conversation's earlier answer (one at a time per conversation) and the posts.
+    // "총": from the message's Slack ts, so whatever no span names (the notification, a notified message waiting for
+    // the read of an earlier one, the answer line's own spans) is the rest of it.
+    let s = spans[spanKey] ?? AnswerSpans()
+    let took = CoreText.durations([
+      ("읽기", s.read), ("대기", s.wait), ("게시", posts.isEmpty ? 0 : clock.nowMs() - postFrom), ("총", clock.nowMs() - Int(askedAt)),
+    ])
+    log.write("answer", "\(reason.rawValue) \(m.channel) \(m.ts) → \(status.rawValue)\(note.flatMap { $0.isEmpty ? nil : " (\($0))" } ?? "")\(took)")
     // ms from the question's Slack ts: first post of this answer, and done. Cost: answer model only. The question's
     // text only when the bot answered or refused it.
     let answered = status == .posted || status == .refused
@@ -935,6 +960,7 @@ public final class PollLoop {
     guard let channel = ref.channel, let ts = ref.ts else { return }
     let key = "\(channel):\(ts)"
     if exactHandled.contains(key) { return }  // a tick answered it meanwhile
+    let readFrom = clock.nowMs()
     do {
       var m: SlackMessage?
       var thread: [SlackMessage]?
@@ -951,10 +977,13 @@ public final class PollLoop {
         requestTick()
         return
       }
-      startAnswer(key, m, prefetched: thread, failed: { [self] error in
+      let read = clock.nowMs() - readFrom
+      let started = startAnswer(key, m, prefetched: thread, failed: { [self] error in
         log.write("signal", "\(key) 처리 실패 — 검색으로 확인:", jsSlice(jsMessage(error), 0, 160))
         requestTick()
       })
+      // Before the answer's task runs (it starts at this actor's next suspension), and only for an answer this started.
+      if started != nil { spans[key, default: AnswerSpans()].read += read }
     } catch {
       log.write("signal", "\(key) 처리 실패 — 검색으로 확인:", jsSlice(jsMessage(error), 0, 160))
       requestTick()
@@ -973,12 +1002,15 @@ public final class PollLoop {
     if exactHandled.contains(key) { return nil }
     exactHandled.insert(key)
     let ticket = gate.enqueue(.answer(conversation: Self.conversation(m)))
+    let queuedAt = clock.nowMs()
     let task = Task { @BotActor [self] in
       await gate.wait(ticket)
+      spans[key, default: AnswerSpans()].wait += clock.nowMs() - queuedAt
       do { try await handle(m, prefetched: prefetched) } catch { failed(error) }
       over()
       gate.release(ticket)
       answerTasks[key] = nil
+      spans[key] = nil
     }
     answerTasks[key] = task
     return task
