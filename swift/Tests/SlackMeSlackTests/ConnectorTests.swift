@@ -192,7 +192,8 @@ struct ConnectorGuardTests {
     try r.claude.sent("done")
     // A model that picks another emoji: blocked, the entry stays unused (the bot checks the outbox afterwards).
     try r.claude.reactionEvent(channel: "C0FAKECHAN1", ts: ts, emoji: "thumbsup")
-    try await poster.react(sealed)
+    let refused = await failure { try await poster.react(sealed); return nil }
+    #expect(refused == "반응이 달리지 않음: The message was blocked by a PreToolUse hook.", "only \"done\" counts")
     #expect(r.rig.hook(r.runs.last!.index)?.code == "2")
     #expect(r.rig.hook(r.runs.last!.index)?.stderr == #"send-guard: 반응은 robot_face만 허용됩니다: "thumbsup""#)
     #expect(r.outbox.hasUnusedReaction(channel: "C0FAKECHAN1", ts: ts, emoji: BotReaction.emoji))
@@ -201,8 +202,6 @@ struct ConnectorGuardTests {
     try await poster.react(sealed)
     #expect(r.rig.hook(r.runs.last!.index)?.code == "0")
     #expect(!r.outbox.hasUnusedReaction(channel: "C0FAKECHAN1", ts: ts, emoji: BotReaction.emoji))
-    try await poster.react(sealed)
-    #expect(r.rig.hook(r.runs.last!.index)?.stderr == "send-guard: \(Outbox.reactionNotInOutbox)", "single use")
     // The run's argv: the reaction tool alone, the same guard settings as a post; the prompt names exactly the sealed one.
     let call = r.rig.calls[r.runs.last!.index]
     let a = call.arguments
@@ -210,6 +209,15 @@ struct ConnectorGuardTests {
     #expect(allowed == ["mcp__claude_ai_Slack__slack_add_reaction"])
     #expect(a == r.rig.setup.reactArgs)
     #expect(call.stdinText == ConnectorPoster.reactionPrompt(channel: "C0FAKECHAN1", ts: ts, emoji: "robot_face"))
+    // Replayed: the entry is used now.
+    #expect(await failure { try await poster.react(sealed); return nil } != nil)
+    #expect(r.rig.hook(r.runs.last!.index)?.stderr == "send-guard: \(Outbox.reactionNotInOutbox)", "single use")
+    // A run that called the tool through the guard but says something else (Slack refused it): not a reaction either.
+    let second = try r.outbox.sealReaction(channel: "C0FAKECHAN1", ts: "1700000000.000200", emoji: BotReaction.emoji)
+    try r.claude.reactionEvent(channel: "C0FAKECHAN1", ts: "1700000000.000200", emoji: BotReaction.emoji)
+    try r.claude.sent("failed: already_reacted")
+    #expect(await failure { try await poster.react(second); return nil } == "반응이 달리지 않음: failed: already_reacted")
+    #expect(r.rig.hook(r.runs.last!.index)?.code == "0")
   }
 
   @Test("a model that alters the text, or sends elsewhere, is blocked by the hook: no ts, the entry stays unused")

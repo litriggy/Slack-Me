@@ -28,13 +28,16 @@ public enum CoreText {
   public static func mentionedIds(_ s: String) -> [String] { mentionParts.allMatches(in: s).compactMap { $0[1] } }
 
   /// A teammate's message on a passive trigger (a thread reply, a channel question) that @-mentions people, none of them
-  /// the owner, is for them: held back before any model run. His own messages, DMs and mentions of him never are.
-  public static func forOthersOnly(reason: TriggerReason, requester: String, ownerId: String, text: String) -> Bool {
+  /// the owner, is for them: held back before any model run. His own messages, DMs, mentions of him and a message that
+  /// names him in plain text (`ownerName`, any case) never are: the router decides those.
+  public static func forOthersOnly(reason: TriggerReason, requester: String, ownerId: String, ownerName: String = "", text: String) -> Bool {
     if jsStrictEquals(requester, ownerId) { return false }
     switch reason {
     case .question, .followup, .thread:
       let ids = mentionedIds(text)
-      return !ids.isEmpty && !ids.contains { jsStrictEquals($0, ownerId) }
+      if ids.isEmpty || ids.contains(where: { jsStrictEquals($0, ownerId) }) { return false }
+      let name = jsTrim(ownerName)
+      return name.isEmpty || !mentionParts.replace(text, with: "").localizedCaseInsensitiveContains(name)
     case .mention, .botMention, .dm: return false
     }
   }
@@ -324,7 +327,7 @@ public final class Core {
     }
     // It @-mentions only other people: theirs, decided without a model run.
     if let latest = input.thread.last(where: { $0.ts == input.messageTs }),
-      CoreText.forOthersOnly(reason: input.reason, requester: input.requester, ownerId: approverUserId, text: latest.text)
+      CoreText.forOthersOnly(reason: input.reason, requester: input.requester, ownerId: approverUserId, ownerName: approverName, text: latest.text)
     {
       log.write("answer", "\(input.messageTs) \(input.reason.rawValue): 다른 사람만 부름 · 답하지 않음 \(input.channel)")
       return RespondResult(status: .skipped, note: "not-for-owner")

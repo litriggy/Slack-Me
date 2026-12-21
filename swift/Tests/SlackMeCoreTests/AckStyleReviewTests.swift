@@ -46,6 +46,11 @@ struct AddresseeTests {
     for reason in [TriggerReason.mention, .botMention, .dm] {
       #expect(!CoreText.forOthersOnly(reason: reason, requester: "U0FAKECOLL1", ownerId: OWNER, text: others), "\(reason)")
     }
+    // named in plain text as well: the router decides (a label that only looks like his name does not count)
+    let named = "<@U0FAKEPAT1|pat> 랑 얘기해봤는데 alex님 이거 괜찮을까요?"
+    #expect(!CoreText.forOthersOnly(reason: .thread, requester: "U0FAKECOLL1", ownerId: OWNER, ownerName: "Alex", text: named))
+    #expect(CoreText.forOthersOnly(reason: .thread, requester: "U0FAKECOLL1", ownerId: OWNER, ownerName: "Alex", text: "<@U0FAKEPAT1|alex2> 리뷰 부탁드려요"))
+    #expect(CoreText.forOthersOnly(reason: .thread, requester: "U0FAKECOLL1", ownerId: OWNER, ownerName: "Alex", text: others))
   }
 
   @Test("the owner's own messages, bot mentions and 1:1 DMs are never held back")

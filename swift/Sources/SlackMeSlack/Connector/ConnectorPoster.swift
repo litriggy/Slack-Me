@@ -96,12 +96,14 @@ public struct ConnectorPoster: SlackPoster {
       "channel_id: \(channel)",
       "message_ts: \(ts)",
       "emoji: \(emoji)",
-      "Then output only: done",
+      "If the call succeeded, output only: done",
+      "If it failed or was blocked, output only: failed: <the error>",
     ].joined(separator: "\n")
   }
 
   /// Adds the sealed reaction through one connector run (slack_add_reaction only; the send guard consumes the entry).
-  /// The version gate applies as for a post; the caller checks the outbox afterwards for whether the guard let it by.
+  /// The version gate applies as for a post. Only a run that says "done" counts: anything else (Slack refused it, the
+  /// guard blocked it) throws. The caller also checks the outbox for whether the guard let it by.
   public func react(_ r: SealedReaction) async throws {
     guard let gate else { throw PostWithheld(reason: "버전 확인 없이 만든 poster") }
     let v = await gate.verify()
@@ -118,6 +120,10 @@ public struct ConnectorPoster: SlackPoster {
     }
     guard let j = ConnectorOutput.resultLine(out) else { throw BotError("MCP 반응 실패: \(jsSlice(ConnectorOutput.combined(out), 0, 300))") }
     if j.isError { throw BotError(ConnectorOutput.errorText(j)) }
+    let said = jsTrim(jsToString(j.value["result"]))
+    if said.lowercased().trimmingCharacters(in: .punctuationCharacters.union(.whitespacesAndNewlines)) != "done" {
+      throw BotError("반응이 달리지 않음: \(jsSlice(said, 0, 200))")
+    }
   }
 
   /// The shadow outcome of a withheld post, as poll.ts writes a shadow post (state/shadow.log, mode 600 on creation).
