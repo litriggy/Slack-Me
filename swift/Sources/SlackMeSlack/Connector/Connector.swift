@@ -61,6 +61,16 @@ public struct ConnectorSetup: Sendable {
     ]
   }
 
+  /// The 🤖 reaction's argv: slack_add_reaction only (the send guard lets it through for a sealed message only).
+  public var reactArgs: [String] {
+    [
+      "-p", "--model", model, "--output-format", "json", "--permission-mode", "dontAsk", "--allowedTools",
+      Self.slackPrefix + SendPolicy.reactTool, "--disallowedTools", "Bash", "Read", "Grep", "Glob", "LS", "Write", "Edit",
+      "NotebookEdit", "WebFetch", "WebSearch", "Agent", "Task", "--settings", settings, "--setting-sources", "project",
+      "--no-session-persistence",
+    ]
+  }
+
   /// The run's environment (connector-env.ts connectorEnv(extra)). When the hook reads another data root (the
   /// canary's scratch root), a test build's state dir must not redirect its state away from that root.
   public func childEnv(extra: [String: String] = [:]) -> [String: String] {

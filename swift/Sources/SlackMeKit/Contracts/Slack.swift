@@ -57,10 +57,18 @@ public protocol SlackReader: Sendable {
   func reactions(channel: String, ts: String) async throws -> [Reaction]
 }
 
-/// Posts a sealed text. Implementations check it with the send policy right before it leaves.
+/// Posts a sealed text, or adds the sealed reaction. Implementations check it with the send policy right before it
+/// leaves.
 public protocol SlackPoster: Sendable {
   /// The posted message's ts when the transport returned one (nil: sent without a ts, or verifyOnly).
   func post(_ p: SealedPost, verifyOnly: Bool) async throws -> String?
+  /// Adds the reaction (`BotReaction.emoji`) to the message. Throws `PostWithheld`-style errors like `post`.
+  func react(_ r: SealedReaction) async throws
+}
+
+/// The only reaction the bot adds: 🤖 on a message a deep answer is coming for (the send guard allows no other).
+public enum BotReaction {
+  public static let emoji = "robot_face"
 }
 
 /// Permalink checks both transports share (poster.ts linkToTs, mcpfetch.ts channelFromLink/threadTsFromLink,

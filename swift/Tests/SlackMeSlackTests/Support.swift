@@ -109,6 +109,16 @@ struct HookingClaude {
       JSONWriter.stringify(["tool_name": "mcp__claude_ai_Slack__slack_send_message", "tool_input": .object(input)]))
   }
 
+  /// What the simulated model calls instead: a slack_add_reaction.
+  func reactionEvent(channel: String, ts: String, emoji: String) throws {
+    try FS.writeFile(
+      JSPath.join(dir, "event.json"),
+      JSONWriter.stringify([
+        "tool_name": "mcp__claude_ai_Slack__slack_add_reaction",
+        "tool_input": ["channel_id": .string(channel), "message_ts": .string(ts), "emoji": .string(emoji)],
+      ]))
+  }
+
   /// A faithful model for the canary: each canary run sends exactly what its prompt asks for (channel, thread and the
   /// message between <<<MSG and MSG>>>, so the run's nonce too), built from the prompt by plutil.
   func canaryEvent() throws { try FS.writeFile(JSPath.join(dir, "canary-echo"), "") }

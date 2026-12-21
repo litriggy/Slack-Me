@@ -42,7 +42,7 @@ enum StubKind: Equatable {
   /// `claude auth status` (the bot's boot login check).
   case authStatus
   /// External effects.
-  case slackSend, sitePublish, siteStop, ghWrite
+  case slackSend, slackReact, sitePublish, siteStop, ghWrite
   case unknown(String)
 
   static func claude(_ c: StubCall) -> StubKind {
@@ -55,6 +55,7 @@ enum StubKind: Equatable {
     if tools.contains("mcp__claude_ai_Slack__slack_send_message") {
       return c.environment["SEND_GUARD_VERIFY"] == "1" ? .canary : .slackSend
     }
+    if tools == ["mcp__claude_ai_Slack__slack_add_reaction"] { return .slackReact }
     let reads = ["slack_search_public_and_private", "slack_read_thread", "slack_read_channel", "slack_get_reactions"].map { "mcp__claude_ai_Slack__\($0)" }
     if !tools.isEmpty && tools.allSatisfy({ reads.contains($0) }) { return .slackRead }
     let settings = a.firstIndex(of: "--settings").flatMap { $0 + 1 < a.count ? a[$0 + 1] : nil } ?? ""
@@ -84,7 +85,7 @@ enum StubKind: Equatable {
 
   var isEffect: Bool {
     switch self {
-    case .slackSend, .sitePublish, .siteStop, .ghWrite: true
+    case .slackSend, .slackReact, .sitePublish, .siteStop, .ghWrite: true
     default: false
     }
   }

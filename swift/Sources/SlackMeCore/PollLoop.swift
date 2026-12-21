@@ -504,6 +504,26 @@ public final class PollLoop {
     return ts
   }
 
+  /// The 🤖 on a message a deep answer is coming for. The same stops as a post (an allowed target, shadow mode, the
+  /// poster's version gate), sealed in the outbox as a reaction entry, and checked afterwards: an entry still unused means
+  /// the guard never let it through.
+  public func react(_ channel: String, _ ts: String) async throws {
+    guard allowedTarget(channel) else { throw BotError("허용되지 않은 채널: \(channel)") }
+    if shadow {
+      log.write("shadow", "🤖 반응은 달지 않고 기록만 함 (\(channel) \(ts))")
+      return
+    }
+    let sealed = try outbox.sealReaction(channel: channel, ts: ts, emoji: BotReaction.emoji)
+    do {
+      try await parts.poster.react(sealed)
+    } catch let w as PostWithheld {
+      log.write("shadow", "🤖 반응 보류: \(w.reason)")
+      return
+    }
+    if outbox.hasUnusedReaction(channel: channel, ts: ts, emoji: sealed.emoji) { throw BotError("가드를 통과하지 못해 🤖 반응을 달지 못함") }
+    log.write("answer", "🤖 반응 \(channel) \(ts)")
+  }
+
   private func postPart(_ channel: String, _ threadTs: String, _ text: String) async throws -> String? {
     let text = markPost(text)
     if shadow {
@@ -650,9 +670,8 @@ public final class PollLoop {
     try await health.busyWith(.answer, channel: m.channel) { try await self.answer(m, reason, thread) }
   }
 
-  /// What one answer did so far (the ack closure and the post loop both set it).
+  /// What one answer did so far (the post loop sets it).
   private final class AnswerTrack: @unchecked Sendable {
-    var acked = false
     var firstAt: Int?
   }
 
@@ -693,7 +712,6 @@ public final class PollLoop {
     let startedAt = clock.nowMs()
     // Only someone else's message can be "already answered by him": his own self-mention asks the bot to act.
     let fromOwner = jsStrictEquals(m.user, approver)
-    // Set once the "on it" line went out: from then on the answer is always delivered.
     let track = AnswerTrack()
     let channel = m.channel
     let res = try await core.respond(
@@ -702,20 +720,15 @@ public final class PollLoop {
         thread: thread.map { t in
           ThreadLine(user: t.userName.isEmpty ? t.user : t.userName, text: t.text, ts: t.ts, isBot: isOwnReply(t), otherBot: !isOwnReply(t) && PostedLog.hasLegacyMarker(t.text))
         },
-        ack: { [weak self] text in
-          track.acked = true  // committed as soon as it is sent, even if the send then reports an error
-          guard let self else { return }
-          try await self.post(channel, threadTs, text)
-          track.firstAt = track.firstAt ?? self.clock.nowMs()
-          if !threadTs.isEmpty && !Trigger.isDmChannel(channel) { try self.rememberThread(channel, threadTs) }
-        },
+        // A reaction, not a reply: it neither marks the thread active nor counts as the first answer.
+        react: { [weak self] in try await self?.react(channel, m.ts) },
         ownerAnswered: !fromOwner && Trigger.ownerAnsweredAfter(conversation(conv), messageTs: m.ts, ownerId: approver, posted: posted)))
     // A deep answer takes minutes: if he answered it himself meanwhile, his reply stands. Never for his own requests,
-    // never when it carries an approval request, never after the bot already said "on it".
+    // never when it carries an approval request.
     var posts = res.posts
     var status = res.status
     var note = res.note
-    let late = !fromOwner && !track.acked && !posts.isEmpty && status == .posted && !posts.contains { $0.approvalId != nil }
+    let late = !fromOwner && !posts.isEmpty && status == .posted && !posts.contains { $0.approvalId != nil }
       && clock.nowMs() - startedAt > 30_000
     if late, Trigger.ownerAnsweredAfter(conversation((try? await readConv()) ?? []), messageTs: m.ts, ownerId: approver, posted: posted) {
       log.write("answer", "답을 만드는 동안 주인이 먼저 답함 · 게시 안 함 \(m.channel) \(m.ts)")

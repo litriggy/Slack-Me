@@ -75,7 +75,7 @@ func makeCore(
 
 extension FakeLLM {
   /// Scope verdict and route for every quick run (the router's prompt says "Route the latest message.").
-  func gates(scope: String = "in_scope", route: String = #"{"route":"quick","ack":"넵 볼게요"}"#) {
+  func gates(scope: String = "in_scope", route: String = #"{"route":"quick","to":"owner"}"#) {
     onQuick { r in
       jsIncludes(r.prompt, "Classify the latest message.") ? ModelOutput(text: scope) : ModelOutput(text: route)
     }

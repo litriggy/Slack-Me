@@ -261,6 +261,16 @@ if slack("slack_send_message") {
   let ts = "1700009000.\(String(format: "%06d", n))"
   result(link(channel, ts, thread))
 }
+if slack("slack_add_reaction") {
+  // The 🤖 run: the REAL --settings hook on the reaction the prompt names, as Claude Code would call it.
+  guard let channel = JSRegex(#"^channel_id: (\S+)$"#, "m").exec(stdin)?[1], let ts = JSRegex(#"^message_ts: (\d+\.\d+)$"#, "m").exec(stdin)?[1],
+    let emoji = JSRegex(#"^emoji: (\S+)$"#, "m").exec(stdin)?[1]
+  else { fail("claude", "a reaction without channel_id, message_ts or emoji") }
+  let input: JSObject = ["channel_id": .string(channel), "message_ts": .string(ts), "emoji": .string(emoji)]
+  let code = await runHook(["tool_name": "mcp__claude_ai_Slack__slack_add_reaction", "tool_input": .object(input)])
+  if code != 0 { result("The reaction was blocked by a PreToolUse hook.") }
+  result("done")
+}
 if slack("slack_read_channel") && args.contains("--json-schema") {
   // `onboard channel`'s run (stream-json, structured output): the init line (no Slack tools when the world says
   // "slackConnected": false), then per listed id ("- C…" on stdin) the REAL --settings hook on a simulated
@@ -310,7 +320,7 @@ let mark = JSRegex(#"\[\[([A-Z][0-9]+)\]\]"#, "g").allMatches(in: stdin).last?[1
 let trimmed = jsTrimEnd(stdin)
 if trimmed.hasSuffix("Classify the latest message.") { result(W["scopes"]?[mark]?.stringValue ?? "in_scope") }
 if trimmed.hasSuffix("Route the latest message.") {
-  result(W["routes"]?[mark]?.stringValue ?? JSONWriter.stringify(["route": "quick", "ack": ""]))
+  result(W["routes"]?[mark]?.stringValue ?? JSONWriter.stringify(["route": "quick", "to": "owner"]))
 }
 if args.contains("--json-schema") { result("", ["structured_output": [:]]) }
 result(W["answers"]?[mark]?.stringValue ?? "<skip/>")

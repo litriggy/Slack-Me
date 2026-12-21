@@ -73,6 +73,28 @@ public struct WebAPIPoster: SlackPoster {
   }
 }
 
+extension WebAPIPoster {
+  /// reactions.add as the owner (needs the token's reactions:write scope; not tried on a live install yet). The same
+  /// checks as a post: the token's verified user is the approver, then SendPolicy.checkReaction consumes the entry.
+  public func react(_ r: SealedReaction) async throws {
+    guard let owner = await directory.cachedAuth?.userId else {
+      throw BotError("Slack 토큰의 사용자를 확인하지 않아 반응을 달지 않았어요 (auth.test)")
+    }
+    if approverUserId.isEmpty || !jsStrictEquals(owner, approverUserId) {
+      throw BotError("Slack 토큰의 사용자(\(owner))가 APPROVER_USER_ID(\(approverUserId))와 달라 반응을 달지 않았어요")
+    }
+    let outbox = Outbox(stateDir: paths.stateDir, clock: clock)
+    let why: String?
+    do {
+      why = try SendPolicy.checkReaction(r, trigger: try trigger(), outbox: outbox)
+    } catch {
+      throw BotError("send-guard: \(Guards.guardError(jsMessage(error)))")
+    }
+    if let why { throw BotError("send-guard: \(why)") }
+    _ = try await api.call("reactions.add", json: ["channel": .string(r.channel), "timestamp": .string(r.ts), "name": .string(r.emoji)])
+  }
+}
+
 /// The Web API transport from the bot's env (SLACK_USER_TOKEN).
 public enum WebAPITransport {
   /// The composition root calls this once when cfg.backends.slack == .webapi (GuardSelfChecker then gets gate: nil — no

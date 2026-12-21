@@ -9,16 +9,16 @@ private func line(_ user: String, _ text: String, _ ts: String, bot: Bool = fals
 @BotActor
 private func ask(
   _ core: Core, reason: TriggerReason = .mention, requester: String = "U0FAKECOLL1", text: String = "<@U0FAKEOWNER> staging 주소가 뭐예요?",
-  ts: String = "1700000100.000100", thread: [ThreadLine]? = nil, ack: (@BotActor @Sendable (String) async throws -> Void)? = nil,
+  ts: String = "1700000100.000100", thread: [ThreadLine]? = nil, react: (@BotActor @Sendable () async throws -> Void)? = nil,
   ownerAnswered: Bool = false
 ) async throws -> RespondResult {
   try await core.respond(
     RespondInput(
-      channel: "C0FAKECHAN1", threadTs: ts, messageTs: ts, requester: requester, reason: reason, thread: thread ?? [line("colleague-FAKE", text, ts)], ack: ack,
+      channel: "C0FAKECHAN1", threadTs: ts, messageTs: ts, requester: requester, reason: reason, thread: thread ?? [line("colleague-FAKE", text, ts)], react: react,
       ownerAnswered: ownerAnswered))
 }
 
-/// Records the ack texts in order with the answer run.
+/// Records the reaction and the answer run in order.
 private final class Order: @unchecked Sendable {
   private let lock = NSLock()
   private var items: [String] = []
@@ -136,34 +136,63 @@ struct RespondTests {
     #expect(llm.answerRequests.count == 1)
   }
 
-  @Test("deep: the strongest model with deep effort; the 'on it' line goes out first and lands before the answer")
-  func deepWithAck() async throws {
+  @Test("deep: the strongest model with deep effort; the 🤖 reaction is done before the answer returns, no text line")
+  func deepWithReaction() async throws {
     let root = try TempDataRoot()
     defer { root.remove() }
     let cfg = try root.config()
     let order = Order()
     let llm = FakeLLM()
-    llm.gates(route: #"{"route":"deep","ack":"넵 *확인* 해볼게요"}"#)
+    llm.gates(route: #"{"route":"deep","to":"owner"}"#)
     llm.onAnswer { _ in
       order.add("answer")
       return ModelOutput(text: "<reply>정리했어요</reply>")
     }
     let core = try makeCore(root, llm: llm)
-    let r = try await ask(core, ack: { text in
+    let r = try await ask(core, react: {
       try await Task.sleep(for: .milliseconds(20))
-      order.add("ack:\(text)")
+      order.add("react")
     })
     #expect(r.status == .posted && r.route == "deep" && r.model == cfg.answer.model)
     #expect(llm.answerRequests.first?.effort == cfg.answer.deepEffort)
-    #expect(order.all == ["ack:넵 **확인** 해볼게요", "answer"] || order.all == ["answer", "ack:넵 **확인** 해볼게요"], "\(order.all)")
-    #expect(order.all.contains("ack:넵 **확인** 해볼게요"), "the ack text goes through out() (markdown)")
-    // a passive "thread" trigger never gets the line; an empty ack falls back to "넵 확인해볼게요"
-    llm.gates(route: #"{"route":"deep","ack":""}"#)
+    #expect(order.all.contains("react"), "the reaction finished before respond returned: \(order.all)")
+    #expect(r.posts.map(\.text) == ["정리했어요"], "the answer only, no 'on it' line")
+    // a teammate's reply for the owner on the deep route gets it too; a quick answer never does
+    let passive = Order()
+    _ = try await ask(core, reason: .thread, ts: "1700000600.000100", react: { passive.add("react") })
+    #expect(passive.all == ["react"])
+    llm.gates(route: #"{"route":"quick","to":"owner"}"#)
     let none = Order()
-    _ = try await ask(core, reason: .thread, ts: "1700000600.000100", ack: { none.add($0) })
+    _ = try await ask(core, ts: "1700000700.000100", react: { none.add("react") })
     #expect(none.all.isEmpty)
-    _ = try await ask(core, ts: "1700000700.000100", ack: { none.add($0) })
-    #expect(none.all == ["넵 확인해볼게요"])
+    // a reaction that fails is logged; the answer still goes out
+    llm.gates(route: #"{"route":"deep","to":"owner"}"#)
+    let failed = try await ask(core, ts: "1700000800.000100", react: { throw BotError("FAKE refused") })
+    #expect(failed.status == .posted)
+  }
+
+  @Test("not for the owner: skipped silently before any reaction or answer; no addressee holds back passive triggers only")
+  func notForOwner() async throws {
+    let root = try TempDataRoot()
+    defer { root.remove() }
+    let llm = FakeLLM()
+    llm.gates(route: #"{"route":"deep","to":"other"}"#)
+    llm.onAnswer { _ in ModelOutput(text: "<reply>staging은 example-staging-FAKE에 있어요</reply>") }
+    let core = try makeCore(root, llm: llm)
+    let reacted = Order()
+    let r = try await ask(core, reason: .followup, text: "업데이트 공유드려요 Pat 확인하셨지요?", react: { reacted.add("react") })
+    #expect(r.status == .skipped && r.note == "not-for-owner" && r.posts.isEmpty)
+    #expect(llm.answerRequests.isEmpty && reacted.all.isEmpty)
+    // a cc mention for someone else stays out too
+    let cc = try await ask(core, ts: "1700000900.000100")
+    #expect(cc.status == .skipped && cc.note == "not-for-owner")
+    // the router gave no addressee: a passive trigger stays out, an explicit mention is answered
+    llm.gates(route: #"{"route":"quick"}"#)
+    let unknown = try await ask(core, reason: .thread, ts: "1700001000.000100")
+    #expect(unknown.status == .skipped && unknown.note == "no-addressee")
+    let mention = try await ask(core, ts: "1700001100.000100")
+    #expect(mention.status == .posted)
+    #expect(llm.answerRequests.count == 1)
   }
 
   @Test("an answer run that fails: the error text for explicit calls, silence for passive ones")

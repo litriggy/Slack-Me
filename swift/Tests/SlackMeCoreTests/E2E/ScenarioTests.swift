@@ -1,7 +1,7 @@
 // Wave 2, item 11 (PLAN §7 wave 2): end-to-end scenarios through the REAL composition root — the connector transport
 // (stub claude running the real slackme-guard send hook), A's RoleRouter, LocalPack over stub MCP servers (config
-// mcpServers), E's review worker with the gh stub — each checked by what actually reached the stubs: mention → ack →
-// answer; the answering run's MCP and skills; a DM; passive skips; the owner answering first; mcp_call → approval
+// mcpServers), E's review worker with the gh stub — each checked by what actually reached the stubs: mention → 🤖 →
+// answer; a thread reply that is not for the owner; the answering run's MCP and skills; a DM; passive skips; the owner answering first; mcp_call → approval
 // request → ✅ / ❌ / expiry → the tool called once and its result posted; review → ✅ → GitHub.
 import Foundation
 @testable import SlackMeCore
@@ -30,20 +30,50 @@ private func answers(_ w: E2EWorld) -> [JSONValue] { w.activity.filter { $0["kin
 @Suite("e2e: scenarios", .serialized)
 @BotActor
 struct ScenarioTests {
-  @Test("mention → the router's ack goes out first → the deep answer, both through the real send guard")
-  func mentionAckAnswer() async throws {
+  @Test("mention, deep → 🤖 on the message, then the answer, both through the real send guard; no 'on it' line")
+  func mentionReactAnswer() async throws {
     try await scenario { w in
-      w.world.routes["M1"] = #"{"route":"deep","ack":"잠깐만요 볼게요"}"#
+      w.world.routes["M1"] = #"{"route":"deep","to":"owner"}"#
       w.world.answers["M1"] = "<reply>staging은 example-staging-FAKE에 있어요</reply>"
       try w.message("C0FAKECHAN1", ts: w.ts(100), user: E2E_COLLEAGUE, text: "<@\(E2E_OWNER)> staging 어디 있어요? [[M1]]")
       let loop = try await w.boot()
       _ = try await loop.tick()
-      #expect(w.sent == [
-        .init(channel: "C0FAKECHAN1", threadTs: w.ts(100), text: "잠깐만요 볼게요", guardPassed: true),
-        .init(channel: "C0FAKECHAN1", threadTs: w.ts(100), text: "staging은 example-staging-FAKE에 있어요", guardPassed: true),
-      ])
+      #expect(w.reacted == [.init(channel: "C0FAKECHAN1", ts: w.ts(100), emoji: "robot_face", guardPassed: true)])
+      #expect(w.sent == [.init(channel: "C0FAKECHAN1", threadTs: w.ts(100), text: "staging은 example-staging-FAKE에 있어요", guardPassed: true)])
+      let effects = w.claudeCalls.map(\.kind).filter { $0 == .slackReact || $0 == .slackSend }
+      #expect(effects == [.slackReact, .slackSend], "the 🤖 first")
       let a = answers(w)
       #expect(a.count == 1 && a[0]["status"] == "posted" && a[0]["reason"] == "mention" && a[0]["route"] == "deep")
+    }
+  }
+
+  @Test("a thread the bot answered in: a reply that asks someone else gets nothing (no 🤖, no answer run); one for the owner is answered")
+  func followupAddressee() async throws {
+    try await scenario { w in
+      w.world.answers["F0"] = "<reply>staging은 example-staging-FAKE에 있어요</reply>"
+      w.world.routes["F1"] = #"{"route":"deep","to":"other"}"#
+      w.world.answers["F1"] = "<reply>넵 확인해볼게요</reply>"
+      w.world.routes["F2"] = #"{"route":"quick","to":"owner"}"#
+      w.world.answers["F2"] = "<reply>네 그 주소 맞아요</reply>"
+      try w.message("C0FAKECHAN1", ts: w.ts(100), user: E2E_COLLEAGUE, text: "<@\(E2E_OWNER)> staging 어디 있어요? [[F0]]")
+      let loop = try await w.boot()
+      _ = try await loop.tick()
+      #expect(w.sent.map(\.text) == ["staging은 example-staging-FAKE에 있어요"])
+      try w.message("C0FAKECHAN1", ts: w.ts(110), threadTs: w.ts(100), user: E2E_COLLEAGUE, text: "배포 끝났어요 공유드려요 Pat 키는 확인하셨지요? [[F1]]")
+      _ = try await loop.tick()
+      try w.message("C0FAKECHAN1", ts: w.ts(120), threadTs: w.ts(100), user: E2E_COLLEAGUE, text: "아까 그 주소 맞죠? [[F2]]")
+      _ = try await loop.tick()
+      #expect(w.sent.map(\.text) == ["staging은 example-staging-FAKE에 있어요", "네 그 주소 맞아요"])
+      #expect(w.reacted.isEmpty, "quick answers and skipped ones get no 🤖")
+      let byTs = Dictionary(uniqueKeysWithValues: answers(w).map { ($0["ts"]?.stringValue ?? "", $0) })
+      #expect(byTs[w.ts(110)]?["reason"] == "followup" && byTs[w.ts(110)]?["status"] == "skipped" && byTs[w.ts(110)]?["note"] == "not-for-owner")
+      #expect(byTs[w.ts(120)]?["reason"] == "followup" && byTs[w.ts(120)]?["status"] == "posted")
+      let answerRuns = w.claudeCalls.filter { c in
+        let s = jsTrimEnd(c.call.stdinText)
+        return c.kind == .model && s.contains("[[F1]]") && !s.contains("[[F2]]") && !s.hasSuffix("Route the latest message.")
+          && !s.hasSuffix("Classify the latest message.")
+      }
+      #expect(answerRuns.isEmpty, "no answer run for the reply that was not for the owner")
     }
   }
 
@@ -51,7 +81,7 @@ struct ScenarioTests {
   func answerArgv() async throws {
     try await scenario({ $0["answerSkills"] = true }) { w in
       for k in ["K1", "K2"] {
-        w.world.routes[k] = #"{"route":"deep","ack":""}"#
+        w.world.routes[k] = #"{"route":"deep","to":"owner"}"#
         w.world.answers[k] = "<reply>체인은 멀쩡해요 \(k)</reply>"
       }
       try w.message("C0FAKECHAN1", ts: w.ts(100), user: E2E_COLLEAGUE, text: "<@\(E2E_OWNER)> 체인 상태 어때요? [[K1]]")
@@ -62,7 +92,8 @@ struct ScenarioTests {
       try FS.writeFile(JSPath.join(skill, "SKILL.md"), "---\nname: e2e-skill\ndescription: invented\n---\ninvented\n")
       try w.message("C0FAKECHAN1", ts: w.ts(200), user: E2E_COLLEAGUE, text: "<@\(E2E_OWNER)> 지금은요? [[K2]]")
       _ = try await loop.tick()
-      #expect(w.sent.map(\.text) == ["넵 확인해볼게요", "체인은 멀쩡해요 K1", "넵 확인해볼게요", "체인은 멀쩡해요 K2"], "the default ack, then the answer")
+      #expect(w.sent.map(\.text) == ["체인은 멀쩡해요 K1", "체인은 멀쩡해요 K2"], "the answers only")
+      #expect(w.reacted.map(\.ts) == [w.ts(100), w.ts(200)] && w.reacted.allSatisfy(\.guardPassed), "a 🤖 on each deep one")
 
       let models = w.claudeCalls.filter { $0.kind == .model }.map(\.call)
       func after(_ a: [String], _ flag: String) -> String? { a.firstIndex(of: flag).flatMap { $0 + 1 < a.count ? a[$0 + 1] : nil } }

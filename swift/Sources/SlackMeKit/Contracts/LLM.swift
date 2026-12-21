@@ -7,7 +7,7 @@ public typealias Effort = Config.Effort
 public enum ModelRole: String, Sendable, CaseIterable {
   /// Answering from the repos (read-only tools + the pack's MCP).
   case answer
-  /// The router + "on it" acknowledgement (quick).
+  /// The router: how much thinking, and whom the message is for (quick).
   case router
   /// The scope gate (quick).
   case scope
@@ -233,7 +233,7 @@ public protocol AnswerEngine: Sendable {
   func answer(_ r: AnswerRequest) async throws -> ModelOutput
 }
 
-/// Scope gate, router + ack: no tools, 60 s, the prompt off argv.
+/// Scope gate and router: no tools, 60 s, the prompt off argv.
 public struct QuickRequest: Sendable, Equatable {
   public var prompt: String
   public var system: String

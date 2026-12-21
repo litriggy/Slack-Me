@@ -13,6 +13,7 @@ import Testing
 /// A poster whose version gate always holds the post back (B's ConnectorPoster throws exactly this).
 private struct WithholdingPoster: SlackPoster {
   func post(_ p: SealedPost, verifyOnly: Bool) async throws -> String? { throw PostWithheld(reason: "claude 9.9.9: 가드 canary 실패") }
+  func react(_ r: SealedReaction) async throws { throw PostWithheld(reason: "claude 9.9.9: 가드 canary 실패") }
 }
 
 @Suite("wave-2 seams")
@@ -353,6 +354,7 @@ private final class FlakyWithholdingPoster: SlackPoster, @unchecked Sendable {
     if k == 1 { throw PostWithheld(reason: "FAKE gate") }
     return "1700000200.000200"
   }
+  func react(_ r: SealedReaction) async throws {}
 }
 
 /// Records each text it is handed; ts 1700000300.00000N.
@@ -367,6 +369,7 @@ private final class CountingPoster: SlackPoster, @unchecked Sendable {
     }
     return "1700000300.\(String(format: "%06d", n))"
   }
+  func react(_ r: SealedReaction) async throws {}
 }
 
 

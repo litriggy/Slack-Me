@@ -1,6 +1,6 @@
 // scope.ts and route.ts: the two cheap, tool-less model runs before an answer, side by side (Core.respond runs them
 // in parallel). The scope gate decides from the question alone and fails CLOSED (off_topic); the router decides how
-// much thinking the answer needs and writes the "on it" line, and fails to deep with no line.
+// much thinking the answer needs and whom the message is for, and fails to deep with no addressee.
 import SlackMeKit
 
 /// scope.ts ScopeVerdict.
@@ -51,30 +51,32 @@ public enum Scope {
   }
 }
 
-/// route.ts Route: how much thinking the latest message needs, and the "on it" line.
+/// The router's verdict: how much thinking the latest message needs, and whom it is for.
 public struct Route: Sendable, Equatable {
   public enum Kind: String, Sendable { case quick, deep }
+  /// Whom the latest message's question or request is for (CoreText.notForOwner decides what that means per trigger).
+  /// `unknown`: the router gave no value it knows, or it failed.
+  public enum Addressee: String, Sendable { case owner, other, anyone, unknown }
   public var route: Kind
-  public var ack: String
-  public init(route: Kind, ack: String) {
+  public var to: Addressee
+  public init(route: Kind, to: Addressee) {
     self.route = route
-    self.ack = ack
+    self.to = to
   }
-  public static let fallback = Route(route: .deep, ack: "")
-  public var json: JSONValue { ["route": .string(route.rawValue), "ack": .string(ack)] }
+  public static let fallback = Route(route: .deep, to: .unknown)
+  public var json: JSONValue { ["route": .string(route.rawValue), "to": .string(to.rawValue)] }
 }
 
 public enum Router {
-  private static let spaces = JSRegex(#"\s+"#, "g")
-
-  /// parseRoute: the JSON object between the first "{" and the last "}"; anything else is deep with no line.
+  /// parseRoute: the JSON object between the first "{" and the last "}"; anything else is deep, addressee unknown.
+  /// "to" is read trimmed and case-blind; any other value is unknown.
   public static func parse(_ raw: String) -> Route {
     let a = jsIndexOf(raw, "{")
     let b = jsLastIndexOf(raw, "}")
     guard let o = try? JSONParser.parse(jsSlice(raw, a, b + 1)) else { return .fallback }
-    let ackValue: JSONValue? = if case .null? = o["ack"] { nil } else { o["ack"] }
-    let ack = jsSlice(jsTrim(spaces.replace(ackValue.map { jsToString($0) } ?? "", with: " ")), 0, 120)
-    return Route(route: o["route"] == .string("quick") ? .quick : .deep, ack: ack)
+    var to = Route.Addressee.unknown
+    if case let .string(t)? = o["to"], let known = Route.Addressee(rawValue: jsTrim(t).lowercased()) { to = known }
+    return Route(route: o["route"] == .string("quick") ? .quick : .deep, to: to)
   }
 
   /// The user prompt: the thread's last 6,000 UTF-16 units.
@@ -85,7 +87,8 @@ public enum Router {
   /// ROUTE_SYSTEM with {OWNER} filled in.
   public static func system(rendered: String, ownerName: String) -> String { jsReplaceAll(rendered, "{OWNER}", ownerName) }
 
-  /// routeQuestion: one tool-less run, 60 s, with answer.routerModel. A failure is logged and reads as deep, no line.
+  /// routeQuestion: one tool-less run, 60 s, with answer.routerModel. A failure is logged and reads as deep, addressee
+  /// unknown.
   public static func route(convo: String, ownerName: String, renderedSystem: String, model: String, engine: any QuickEngine, log: CoreLog) async -> Route {
     do {
       let r = try await engine.run(QuickRequest(prompt: userPrompt(convo), system: system(rendered: renderedSystem, ownerName: ownerName), model: model, timeoutSec: 60))

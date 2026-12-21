@@ -235,6 +235,24 @@ final class E2EWorld {
       return Sent(channel: channel, threadTs: thread, text: a >= 0 && b > a ? jsSlice(p, a + 7, b) : "", guardPassed: code == "0")
     }
   }
+  /// One connector reaction run: where, which emoji, and whether the REAL send guard let it through.
+  struct Reacted: Equatable {
+    var channel: String
+    var ts: String
+    var emoji: String
+    var guardPassed: Bool
+  }
+
+  /// Every connector reaction run, in order.
+  var reacted: [Reacted] {
+    stub.calls("claude").enumerated().compactMap { n, c -> Reacted? in
+      guard StubKind.claude(c) == .slackReact else { return nil }
+      let p = c.stdinText
+      let field = { (k: String) in JSRegex("^\(k): (\\S+)$", "m").exec(p)?[1] ?? "" }
+      let code = (try? FS.readText(JSPath.join(stub.root, "calls", "claude", "\(n)", "hook.code"))).map(jsTrim)
+      return Reacted(channel: field("channel_id"), ts: field("message_ts"), emoji: field("emoji"), guardPassed: code == "0")
+    }
+  }
   var http: [SlackHTTP.Seen] { httpId.isEmpty ? [] : SlackHTTP.seen(httpId) }
   /// Every message the stub MCP servers received ({msg, env, pid}).
   var mcpReceived: [JSONValue] {

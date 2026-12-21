@@ -4,6 +4,8 @@
 //   - the Web API: WebAPIPoster applies `SendPolicy.checkPost` in-process to the exact bytes right before the HTTP call.
 // DMs only when trigger.dms; channels only allowlisted, and only as a thread reply; never reply_broadcast or a draft;
 // the text must match an unused outbox entry (channel, thread, sha256 of the trimmed text) within 30 minutes, once.
+// The one other write is the 🤖 reaction (slack_add_reaction): BotReaction.emoji only, on a message in an allowlisted
+// channel (or a DM, with trigger.dms), and only as an unused reaction entry of the outbox, once.
 import SlackMeKit
 
 /// A guard's verdict: exit 0 lets the call through, exit 2 blocks it (the reason goes to stderr for the model).
@@ -26,6 +28,8 @@ public enum SendPolicy {
   /// The connector's tool prefix and its only write tool.
   public static let toolPrefix = "mcp__claude_ai_Slack__"
   public static let sendTool = "slack_send_message"
+  /// The reaction tool: BotReaction.emoji on a sealed message only (`reactionProblem`, `Outbox.consumeReaction`).
+  public static let reactTool = "slack_add_reaction"
   /// Slack reads the connector runs may make (send-guard.ts READS); they pass without a check.
   public static let reads = [
     "slack_search_public_and_private",
@@ -55,6 +59,8 @@ public enum SendPolicy {
     public static let noBroadcast = "reply_broadcast는 허용되지 않습니다"
     public static let noDraft = "draft_id는 허용되지 않습니다"
     public static func verifyMode(match: Bool) -> String { "verify mode (\(match ? "MATCH" : "MISMATCH")) — not sent" }
+    public static func notOurReaction(_ emoji: String) -> String { "반응은 \(BotReaction.emoji)만 허용됩니다: \"\(emoji)\"" }
+    public static let badMessageTs = "반응을 달 메시지(message_ts)가 올바르지 않습니다"
   }
 
   /// A 1:1 DM conversation id (a bare U… user id is refused).
@@ -86,6 +92,9 @@ public enum SendPolicy {
   ) throws -> GuardDecision {
     let name = try JSProp.stripPrefix(try JSProp.read(ev, "tool_name"), prefix, expr: "ev.tool_name")
     if (reads + onboardingReads).contains(where: { jsStrictEquals($0, name) }) { return .allow }
+    if jsStrictEquals(name, reactTool) {
+      return try decideReaction(JSProp.get(ev, "tool_input"), trigger: trigger, outbox: outbox, verify: verify, verifyLog: verifyLog, clock: clock)
+    }
     if !jsStrictEquals(name, sendTool) { return .block(Text.notInRelay(name)) }
 
     let i = JSProp.get(ev, "tool_input")
@@ -108,6 +117,44 @@ public enum SendPolicy {
     }
     if let why = try outbox.consume(channel: channel, threadTs: threadTs, text: message) { return .block(why) }
     return .allow
+  }
+
+  /// The reaction's decision: where it goes, then (verify mode: report and block) the single-use outbox entry.
+  static func decideReaction(
+    _ i: JSONValue?, trigger: () throws -> Config.Trigger, outbox: Outbox, verify: Bool, verifyLog: String, clock: any Clock
+  ) throws -> GuardDecision {
+    let channel = jsToString(JSProp.coalesce(try JSProp.read(i, "channel_id"), ""))
+    let ts = jsToString(JSProp.coalesce(JSProp.get(i, "message_ts"), ""))
+    let emoji = jsToString(JSProp.coalesce(JSProp.get(i, "emoji"), ""))
+    if let why = reactionProblem(channel: channel, ts: ts, emoji: emoji, trigger: try trigger()) { return .block(why) }
+    if verify {
+      let ok = outbox.hasUnusedReaction(channel: channel, ts: ts, emoji: emoji)
+      try FS.appendFile(verifyLog, "\(jsISOString(clock.nowMs())) \(ok ? "MATCH" : "MISMATCH") reaction\n")
+      return .block(Text.verifyMode(match: ok))
+    }
+    if let why = try outbox.consumeReaction(channel: channel, ts: ts, emoji: emoji) { return .block(why) }
+    return .allow
+  }
+
+  /// Where a reaction may go; nil = allowed: BotReaction.emoji only, on a message (a Slack ts) in an allowlisted channel
+  /// or, with trigger.dms, a DM. Unlike a send, no thread is needed: it goes on the message itself.
+  public static func reactionProblem(channel: String, ts: String, emoji: String, trigger: Config.Trigger) -> String? {
+    if !jsStrictEquals(emoji, BotReaction.emoji) { return Text.notOurReaction(emoji) }
+    if isDM(channel) {
+      if !trigger.dms { return Text.dmsOff }
+    } else {
+      if !channelOrGroup.test(channel) { return Text.notAChannel }
+      if !trigger.channels.contains(where: { jsStrictEquals($0, channel) }) { return Text.notAllowlisted(channel) }
+    }
+    if !slackTs.test(ts) { return Text.badMessageTs }
+    return nil
+  }
+  private static let slackTs = JSRegex(#"^\d{10}\.\d{6}$"#)
+
+  /// The Web API poster's in-process check of the reaction it is about to add: the same rules, then the outbox entry.
+  public static func checkReaction(_ r: SealedReaction, trigger: Config.Trigger, outbox: Outbox) throws -> String? {
+    if let why = reactionProblem(channel: r.channel, ts: r.ts, emoji: r.emoji, trigger: trigger) { return why }
+    return try outbox.consumeReaction(channel: r.channel, ts: r.ts, emoji: r.emoji)
   }
 
   /// The Web API poster's in-process check of the exact text it is about to send (no broadcast or draft is ever

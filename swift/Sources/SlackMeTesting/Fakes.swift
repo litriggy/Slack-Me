@@ -66,6 +66,9 @@ public final class FakeSlack: SlackReader, SlackPoster, Sendable {
     var messages: [SlackMessage] = []
     var reactions: [String: [Reaction]] = [:]
     var posts: [(post: SealedPost, verifyOnly: Bool)] = []
+    var reacted: [SealedReaction] = []
+    /// useOutbox: where `react` plays the send guard (consumes the sealed entry), as the real hook does.
+    var outbox: Outbox?
     var nextTs = 1_700_000_000_000_001
     var failNext: [String: any Error] = [:]
     var holds: [String: Hold] = [:]
@@ -88,6 +91,10 @@ public final class FakeSlack: SlackReader, SlackPoster, Sendable {
   /// The next call of `method` ("search", "readThread", "post"…) throws `error`.
   public func failNext(_ method: String, _ error: any Error) { state.withLock { $0.failNext[method] = error } }
   public var posts: [SealedPost] { state.withLock { $0.posts.map(\.post) } }
+  /// Every reaction it was asked to add.
+  public var reacted: [SealedReaction] { state.withLock { $0.reacted } }
+  /// `react` consumes the sealed entry in this outbox, as the send guard would (without it the entry stays unused).
+  public func useOutbox(_ o: Outbox) { state.withLock { $0.outbox = o } }
   public var messages: [SlackMessage] { state.withLock { $0.messages } }
 
   /// The next call of `method` ("search", "post"…) waits until release(method), and touches Slack only then.
@@ -173,6 +180,14 @@ public final class FakeSlack: SlackReader, SlackPoster, Sendable {
       s.messages.append(SlackMessage(channel: p.channel, ts: ts, threadTs: p.threadTs.isEmpty ? nil : p.threadTs, user: ownerId, userName: "owner", text: p.text))
       return ts
     }
+  }
+  /// Records the reaction; with useOutbox, consumes its sealed entry first (a refusal throws, as a blocked run fails).
+  public func react(_ r: SealedReaction) async throws {
+    await pause("react")
+    try check("react")
+    let outbox = state.withLock { $0.outbox }
+    if let outbox, let why = try outbox.consumeReaction(channel: r.channel, ts: r.ts, emoji: r.emoji) { throw BotError(why) }
+    state.withLock { $0.reacted.append(r) }
   }
 }
 

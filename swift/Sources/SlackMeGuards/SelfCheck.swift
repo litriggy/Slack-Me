@@ -211,6 +211,14 @@ public struct GuardSelfChecker: GuardSelfCheck {
       await Self.runHook(
         send, event: ["tool_name": "mcp__claude_ai_Slack__slack_send_message", "tool_input": ["channel_id": "U000SELFCHECK", "message": "self-check"]],
         env: connector), 2)
+    expect(
+      "send-guard 반응 차단",
+      await Self.runHook(
+        send,
+        event: [
+          "tool_name": "mcp__claude_ai_Slack__slack_add_reaction",
+          "tool_input": ["channel_id": "U000SELFCHECK", "message_ts": "1700000000.000100", "emoji": .string(BotReaction.emoji)],
+        ], env: connector), 2)
     if reviewBash {
       let bash = HookCommand.guardCommand(.reviewBash, binary: guardBinary, dataRoot: paths.dataRoot)
       let sandbox = ChildEnvs.bot(paths: paths, env: env)  // the env the review run (and so its hook) really has

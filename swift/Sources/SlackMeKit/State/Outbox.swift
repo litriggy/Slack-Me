@@ -26,7 +26,25 @@ public struct SealedPost: Sendable, Equatable {
   }
 }
 
-/// state/outbox.json (outbox.ts): seal before a post, consume in the send guard.
+/// A reaction the core decided to add, sealed into the outbox. ONLY `Outbox.sealReaction` creates one.
+public struct SealedReaction: Sendable, Equatable {
+  public let channel: String
+  /// The message it goes on.
+  public let ts: String
+  public let emoji: String
+  /// When it was sealed (ms).
+  public let sealedAt: Int
+
+  init(channel: String, ts: String, emoji: String, sealedAt: Int) {
+    self.channel = channel
+    self.ts = ts
+    self.emoji = emoji
+    self.sealedAt = sealedAt
+  }
+}
+
+/// state/outbox.json (outbox.ts): seal before a post, consume in the send guard. Reaction entries carry
+/// `"kind": "reaction"` and {channel, ts, emoji}: a post never consumes one and a reaction never consumes a post's.
 public struct Outbox: Sendable {
   /// An entry can be consumed for 30 minutes.
   public static let ttlMs = 30 * 60_000
@@ -81,7 +99,8 @@ public struct Outbox: Sendable {
       for (i, e) in list.enumerated() {
         if jsTruthy(try Self.get(e, "used")) { continue }
         if !Self.fresh(try Self.get(e, "createdAt"), now: now) { continue }
-        guard case var .object(hit) = e, Self.same(hit["channel"], channel), Self.same(hit["threadTs"], threadTs), Self.same(hit["sha"], sha)
+        guard case var .object(hit) = e, !Self.isReaction(hit), Self.same(hit["channel"], channel), Self.same(hit["threadTs"], threadTs),
+          Self.same(hit["sha"], sha)
         else { continue }
         hit["used"] = true
         list[i] = .object(hit)
@@ -99,9 +118,69 @@ public struct Outbox: Sendable {
     let sha = Self.digest(text)
     return (store.read().arrayValue ?? []).contains { e in
       guard case let .object(o) = e else { return false }
-      return !jsTruthy(o["used"]) && Self.same(o["channel"], channel) && Self.same(o["threadTs"], threadTs) && Self.same(o["sha"], sha)
+      return !Self.isReaction(o) && !jsTruthy(o["used"]) && Self.same(o["channel"], channel) && Self.same(o["threadTs"], threadTs)
+        && Self.same(o["sha"], sha)
     }
   }
+
+  // MARK: reactions
+
+  /// Seals the reaction for the send guard (or the Web API poster's in-process check), as `seal` does a post: drops
+  /// used and expired entries, appends it, keeps the last 200.
+  public func sealReaction(channel: String, ts: String, emoji: String) throws -> SealedReaction {
+    var sealedAt = 0
+    try store.update { v in
+      let list = try Self.list(v, "filter")
+      let now = clock.nowMs()
+      sealedAt = now
+      var keep: [JSONValue] = []
+      for e in list {
+        if jsTruthy(try Self.get(e, "used")) { continue }
+        if Self.fresh(try Self.get(e, "createdAt"), now: now) { keep.append(e) }
+      }
+      keep.append([
+        "kind": .string(Self.reactionKind), "channel": .string(channel), "ts": .string(ts), "emoji": .string(emoji),
+        "createdAt": .number(Double(now)), "used": false,
+      ])
+      v = .array(Array(keep.suffix(Self.maxEntries)))
+    }
+    return SealedReaction(channel: channel, ts: ts, emoji: emoji, sealedAt: sealedAt)
+  }
+
+  /// Marks the first unused, unexpired reaction entry for this message and emoji used. nil = allowed, else the reason.
+  public func consumeReaction(channel: String, ts: String, emoji: String) throws -> String? {
+    var verdict: String? = Self.reactionNotInOutbox
+    try store.update { v in
+      var list = try Self.list(v, "find")
+      let now = clock.nowMs()
+      for (i, e) in list.enumerated() {
+        guard case var .object(hit) = e, Self.isReaction(hit), !jsTruthy(hit["used"]), Self.fresh(hit["createdAt"], now: now),
+          Self.same(hit["channel"], channel), Self.same(hit["ts"], ts), Self.same(hit["emoji"], emoji)
+        else { continue }
+        hit["used"] = true
+        list[i] = .object(hit)
+        verdict = nil
+        break
+      }
+      v = .array(list)
+    }
+    return verdict
+  }
+
+  /// An unused entry for this message and emoji exists (consumes nothing): the send guard's verify mode, and the bot's
+  /// check after a reaction run (still unused = the guard never let it through; a used one may already be dropped).
+  public func hasUnusedReaction(channel: String, ts: String, emoji: String) -> Bool {
+    (store.read().arrayValue ?? []).contains { e in
+      guard case let .object(o) = e else { return false }
+      return Self.isReaction(o) && !jsTruthy(o["used"]) && Self.same(o["channel"], channel) && Self.same(o["ts"], ts)
+        && Self.same(o["emoji"], emoji)
+    }
+  }
+
+  static let reactionKind = "reaction"
+  /// consumeReaction's verdict when nothing matches.
+  public static let reactionNotInOutbox = "outbox에 없는 반응입니다 (봇이 정한 메시지에 정한 이모지만 달 수 있음)"
+  private static func isReaction(_ o: JSObject) -> Bool { o["kind"] == .string(reactionKind) }
 
   // MARK: JS semantics of the TS callbacks
 

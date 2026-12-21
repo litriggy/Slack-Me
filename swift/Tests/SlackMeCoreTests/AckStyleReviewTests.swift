@@ -1,41 +1,40 @@
-// TS: test/ack.test.ts (3), test/style.test.ts (agent C's 4 of 6; D has the 2 voice-sample tests) and
-// test/review.test.ts "parseAnswer: pr_review action" + "router: parse route + ack, fall back to deep" (2).
+// Whom a message is for (CoreText.notForOwner), test/style.test.ts (agent C's 4 of 6; D has the 2 voice-sample tests)
+// and test/review.test.ts "parseAnswer: pr_review action" + the router's parse (2).
 import Foundation
 import SlackMeCore
 import SlackMeTesting
 import Testing
 
 private let OWNER = "U0FAKEOWNER"
-private let bot = ThreadLine(user: "Alex", text: "넵 회의록 정리해서 올려둘게요", ts: "1700000000.000100", isBot: true)
-private let ask = ThreadLine(user: "colleague-FAKE-1", text: "그럼 오늘 안에 공유 부탁드려요", ts: "1700000060.000100")
 
-private func wants(_ thread: [ThreadLine], _ reason: TriggerReason = .followup, requester: String = "U0FAKECOLL1") -> Bool {
-  CoreText.wantsAck(reason: reason, requester: requester, messageTs: ask.ts, thread: thread, ownerId: OWNER)
+private func held(_ reason: TriggerReason, _ to: Route.Addressee, requester: String = "U0FAKECOLL1") -> Bool {
+  CoreText.notForOwner(reason: reason, requester: requester, ownerId: OWNER, to: to)
 }
 
-@Suite("ack.test.ts")
-struct AckTests {
-  // TS: ack: explicit calls always get the 'on it' line
-  @Test("ack: explicit calls always get the 'on it' line")
-  func explicit() {
-    for reason in [TriggerReason.mention, .botMention, .dm] { #expect(wants([ask], reason), "\(reason)") }
+@Suite("addressee: the bot answers only what is asked of the owner")
+struct AddresseeTests {
+  @Test("a teammate's thread reply (followup, thread) is answered only when it is for the owner")
+  func threadReplies() {
+    for reason in [TriggerReason.followup, .thread] {
+      #expect(!held(reason, .owner), "\(reason)")
+      for to in [Route.Addressee.other, .anyone, .unknown] { #expect(held(reason, to), "\(reason) \(to)") }
+    }
   }
 
-  // TS: ack: an untagged followup replying straight to the bot gets it
-  @Test("ack: an untagged followup replying straight to the bot gets it")
-  func followupToBot() {
-    #expect(wants([bot, ask]))
-    #expect(wants([ask, bot]), "thread order does not matter")
+  @Test("a channel question stays out when it is for someone else or has no addressee; a mention only when it is a cc")
+  func questionsAndMentions() {
+    #expect(!held(.question, .owner) && !held(.question, .anyone))
+    #expect(held(.question, .other) && held(.question, .unknown))
+    #expect(held(.mention, .other), "a cc for someone else")
+    for to in [Route.Addressee.owner, .anyone, .unknown] { #expect(!held(.mention, to), "\(to)") }
   }
 
-  // TS: ack: no ack when the followup does not reply to the bot, comes from the owner, or is passive
-  @Test("ack: no ack when the followup does not reply to the bot, comes from the owner, or is passive")
-  func noAck() {
-    let other = ThreadLine(user: "colleague-FAKE-2", text: "저도 궁금해요", ts: "1700000030.000100")
-    #expect(!wants([bot, other, ask]), "someone else spoke in between")
-    #expect(!wants([bot, ask], requester: OWNER), "owner's own line")
-    #expect(!wants([ask]), "nothing before it")
-    for reason in [TriggerReason.thread, .question] { #expect(!wants([bot, ask], reason), "\(reason)") }
+  @Test("the owner's own messages, bot mentions and 1:1 DMs are never held back")
+  func neverHeld() {
+    for to in [Route.Addressee.owner, .other, .anyone, .unknown] {
+      #expect(!held(.botMention, to) && !held(.dm, to), "\(to)")
+      for reason in TriggerReason.allCases { #expect(!held(reason, to, requester: OWNER), "\(reason) \(to)") }
+    }
   }
 }
 
@@ -51,15 +50,17 @@ struct StyleTests {
   }
 
   // TS: system prompts: no bold / '근거:' / closing-offer instructions; ack has no '!' or time promise
-  @Test("system prompts: no bold / '근거:' / closing-offer instructions; ack has no '!' or time promise")
+  @Test("system prompts: no bold / '근거:' / closing-offer instructions; no later-reply promise; the router asks whom it is for")
   func systemPrompts() throws {
     let root = try TempDataRoot()
     defer { root.remove() }
     let prompts = try fixturePrompts(root)
     #expect(!JSRegex(#"in \*\*bold\*\*|"더 자세히 원하시면 말씀해 주세요\."\s+instead|Last line: sources|Markdown: \*\*bold\*\*"#).test(prompts.answerSystem))
     #expect(JSRegex("Never promise or claim the owner's own work").test(prompts.answerSystem))
-    #expect(!JSRegex(#"1~2분|만요!|드릴게요\."#).test(prompts.routeSystem))
-    #expect(JSRegex(#"No "!", no time estimate"#).test(prompts.routeSystem))
+    #expect(JSRegex("Never promise a later reply").test(prompts.answerSystem))
+    #expect(!JSRegex(#"제가 보고 말씀드릴게요|제가 직접 보고 답드릴게요|follow up \{\{himself\}\}"#).test(prompts.answerSystem))
+    #expect(!JSRegex(#"1~2분|만요!|드릴게요\.|"ack""#).test(prompts.routeSystem))
+    #expect(JSRegex(#"\{"route":"quick"\|"deep","to":"owner"\|"other"\|"anyone"\}"#).test(prompts.routeSystem))
   }
 
   // TS: skip: a wrapped or echoed <skip/> is a skip, never a posted message
@@ -96,12 +97,12 @@ struct ReviewParseTests {
     #expect(bad.intentError != nil)
   }
 
-  // TS: router: parse route + ack, fall back to deep
-  @Test("router: parse route + ack, fall back to deep")
+  @Test("router: parse route + to, fall back to deep with no addressee")
   func router() {
-    #expect(Router.parse(#"{"route":"quick","ack":"넵, 바로 볼게요!"}"#) == Route(route: .quick, ack: "넵, 바로 볼게요!"))
-    #expect(Router.parse(#"sure: {"route":"deep","ack":"  코드 보고   정리할게요 "}"#) == Route(route: .deep, ack: "코드 보고 정리할게요"))
-    #expect(Router.parse("nonsense") == Route(route: .deep, ack: ""))
+    #expect(Router.parse(#"{"route":"quick","to":"owner"}"#) == Route(route: .quick, to: .owner))
+    #expect(Router.parse(#"sure: {"route":"deep","to":" Other "}"#) == Route(route: .deep, to: .other))
+    #expect(Router.parse(#"{"route":"quick","to":"the owner"}"#) == Route(route: .quick, to: .unknown))
+    #expect(Router.parse("nonsense") == Route(route: .deep, to: .unknown))
     #expect(CoreText.stripMentions("<@U0FAKEUSER1|Alex> <https://x/pull/7|pull/7> 다시 돌려") == "<https://x/pull/7|pull/7> 다시 돌려")
   }
 }

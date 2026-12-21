@@ -58,8 +58,28 @@ struct SendGuardTests {
     #expect(exact.code == 0 && exact.stderr.isEmpty && exact.stdout.isEmpty, "exact match passes")
     let again = try await run(GuardTest.send(["channel_id": .string(ch), "thread_ts": "111.222", "message": .string(text)]))
     #expect(again.code == 2 && again.stderr == "send-guard: \(Outbox.notInOutbox)", "single use")
-    let reaction = try await run(GuardTest.slack("slack_add_reaction"))
-    #expect(reaction.code == 2 && reaction.stderr == "send-guard: slack_add_reaction은(는) relay에서 허용되지 않습니다", "other write tools")
+    // The 🤖: robot_face only, on a message in an allowlisted channel, only as a sealed reaction entry, once.
+    let msg = "1700000100.000100"
+    func react(_ channel: String, _ ts: String, _ emoji: String) async throws -> GuardTest.Run {
+      try await run(GuardTest.slack("slack_add_reaction", ["channel_id": .string(channel), "message_ts": .string(ts), "emoji": .string(emoji)]))
+    }
+    let unsealed = try await react(ch, msg, "robot_face")
+    #expect(unsealed.code == 2 && unsealed.stderr == "send-guard: \(Outbox.reactionNotInOutbox)", "nothing sealed")
+    _ = try outbox.seal(channel: ch, threadTs: msg, text: text)
+    #expect(try await react(ch, msg, "robot_face").stderr == "send-guard: \(Outbox.reactionNotInOutbox)", "a post's entry never allows a reaction")
+    _ = try outbox.sealReaction(channel: ch, ts: msg, emoji: "robot_face")
+    let wrongEmoji = try await react(ch, msg, "thumbsup")
+    #expect(wrongEmoji.code == 2 && wrongEmoji.stderr == #"send-guard: 반응은 robot_face만 허용됩니다: "thumbsup""#, "another emoji")
+    let otherChannel = try await react("C0FAKEOTHR1", msg, "robot_face")
+    #expect(otherChannel.code == 2 && otherChannel.stderr == "send-guard: 허용 목록에 없는 채널입니다: C0FAKEOTHR1", "other channel")
+    let badTs = try await react(ch, "111.222", "robot_face")
+    #expect(badTs.code == 2 && badTs.stderr == "send-guard: 반응을 달 메시지(message_ts)가 올바르지 않습니다", "not a message ts")
+    let sealedReaction = try await run(GuardTest.send(["channel_id": .string(ch), "thread_ts": .string(msg), "message": .string(text + "x")]))
+    #expect(sealedReaction.code == 2, "a reaction's entry never allows a post")
+    let reacted = try await react(ch, msg, "robot_face")
+    #expect(reacted.code == 0 && reacted.stderr.isEmpty && reacted.stdout.isEmpty, "the sealed reaction passes")
+    #expect(try await react(ch, msg, "robot_face").code == 2, "single use")
+    #expect(!outbox.hasUnusedReaction(channel: ch, ts: msg, emoji: "robot_face"))
     // DMs (config trigger.dms = true): top-level reply allowed, still exact-match + single use
     let dmText = "dm-guard-test \(jsDateNow())"
     _ = try outbox.seal(channel: "D0FAKEDM123", threadTs: "", text: dmText)
@@ -93,7 +113,7 @@ struct SendGuardTests {
     #expect(SendPolicy.onboardingReads == ["slack_read_user_profile"])
     for t in SendPolicy.onboardingReads { #expect(r.run(GuardTest.slack(t)) == GuardCLI.Outcome(exitCode: 0), "\(t)") }
     for t in [
-      "slack_list_user_channels", "slack_send_message_draft", "slack_schedule_message", "slack_add_reaction", "slack_create_canvas",
+      "slack_list_user_channels", "slack_send_message_draft", "slack_schedule_message", "slack_create_canvas",
       "slack_update_canvas", "slack_create_list", "slack_add_list_record", "slack_update_list_record", "slack_create_conversation",
       "slack_get_file_upload_url", "slack_complete_file_upload",
     ] {
@@ -101,6 +121,8 @@ struct SendGuardTests {
     }
     let send = r.run(GuardTest.send(["channel_id": "C0FAKECHAN1", "thread_ts": "1.2", "message": "x"]))
     #expect(send.exitCode == 2 && send.stderr.hasPrefix("send-guard: 가드 오류라 막았습니다: "), "no config: a send fails closed")
+    let react = r.run(GuardTest.slack("slack_add_reaction", ["channel_id": "C0FAKECHAN1", "message_ts": "1700000100.000100", "emoji": "robot_face"]))
+    #expect(react.exitCode == 2 && react.stderr.hasPrefix("send-guard: 가드 오류라 막았습니다: "), "no config: a reaction fails closed")
   }
 
   @Test("malformed events fail closed with V8's messages")

@@ -73,21 +73,18 @@ public enum CoreText {
 
   /// Triggers where nobody explicitly called the bot: never post refusals or errors for these.
   public static let passive: Set<TriggerReason> = [.question, .dm, .followup, .thread]
-  /// Triggers where someone is clearly waiting on the owner: these get the quick "on it" line for deep answers.
-  public static let explicit: Set<TriggerReason> = [.mention, .botMention, .dm]
-
-  /// wantsAck: explicit calls always get the "on it" line; an untagged followup does when it replies straight to the
-  /// bot's last line in the thread (never the owner's own lines, never "thread"/"question").
-  public static func wantsAck(reason: TriggerReason, requester: String, messageTs: String, thread: [ThreadLine], ownerId: String) -> Bool {
-    if explicit.contains(reason) { return true }
-    if reason != .followup || jsStrictEquals(requester, ownerId) { return false }
-    let at = jsNumber(messageTs)
-    var prev: ThreadLine?
-    for t in thread where jsNumber(t.ts) < at {
-      if let p = prev, !(jsNumber(t.ts) > jsNumber(p.ts)) { continue }
-      prev = t
+  /// Whether the router's `to` says the latest message is not for the owner, so the bot stays out (the owner's rule: answer
+  /// only what is asked of him). A teammate's thread reply (followup, thread) is answered only when it is for the
+  /// owner; a mention only stays out when it is for someone else (a "cc"); a channel question when it is for someone
+  /// else or the router gave no addressee. The owner's own messages, bot mentions and 1:1 DMs are never held back here.
+  public static func notForOwner(reason: TriggerReason, requester: String, ownerId: String, to: Route.Addressee) -> Bool {
+    if jsStrictEquals(requester, ownerId) { return false }
+    switch reason {
+    case .botMention, .dm: return false
+    case .mention: return to == .other
+    case .question: return to == .other || to == .unknown
+    case .followup, .thread: return to != .owner
     }
-    return prev?.isBot ?? false
   }
 
   /// `x.toFixed(digits)` for log lines: JSCompat's jsToFixed (one implementation, vectored).
@@ -117,13 +114,13 @@ public struct RespondInput: Sendable {
   public var requester: String
   public var reason: TriggerReason
   public var thread: [ThreadLine]
-  /// Posts a short "on it" line right away (deep questions only); the full answer follows.
-  public var ack: (@BotActor @Sendable (String) async throws -> Void)?
+  /// Puts the 🤖 reaction on the message right away (deep answers only); the answer follows.
+  public var react: (@BotActor @Sendable () async throws -> Void)?
   /// The owner already replied after this message in its thread or DM: mark it seen and stay out.
   public var ownerAnswered: Bool
   public init(
     channel: String, threadTs: String, messageTs: String, requester: String, reason: TriggerReason, thread: [ThreadLine],
-    ack: (@BotActor @Sendable (String) async throws -> Void)? = nil, ownerAnswered: Bool = false
+    react: (@BotActor @Sendable () async throws -> Void)? = nil, ownerAnswered: Bool = false
   ) {
     self.channel = channel
     self.threadTs = threadTs
@@ -131,7 +128,7 @@ public struct RespondInput: Sendable {
     self.requester = requester
     self.reason = reason
     self.thread = thread
-    self.ack = ack
+    self.react = react
     self.ownerAnswered = ownerAnswered
   }
 }
@@ -319,20 +316,24 @@ public final class Core {
         status: .refused, posts: [OutPost(text: out(verdict == .personal ? prompts.refusalPersonal : prompts.refusalOffTopic))], note: verdict.rawValue)
     }
 
-    // 2) a deep answer takes minutes: when someone called the owner directly, say "on it" first (not awaited)
+    // 2) not asked of the owner (the router's "to"): stay out, silently, whatever the trigger allowed.
+    if CoreText.notForOwner(reason: input.reason, requester: input.requester, ownerId: approverUserId, to: route.to) {
+      let why = route.to == .unknown ? "받는 사람을 판단하지 못함(라우터)" : "나에게 한 말이 아님(to=\(route.to.rawValue))"
+      log.write("answer", "\(input.messageTs) \(input.reason.rawValue): \(why) · 답하지 않음 \(input.channel)")
+      return RespondResult(status: .skipped, note: route.to == .unknown ? "no-addressee" : "not-for-owner")
+    }
+
+    // 3) a deep answer takes a while: the 🤖 reaction says it is coming (never a text line; a failure only logs)
     let deep = route.route == .deep
-    var ackTask: Task<Void, Never>?
-    if deep, let ack = input.ack,
-      CoreText.wantsAck(reason: input.reason, requester: input.requester, messageTs: input.messageTs, thread: input.thread, ownerId: approverUserId)
-    {
-      let text = out(route.ack.isEmpty ? "넵 확인해볼게요" : route.ack)
+    var reactTask: Task<Void, Never>?
+    if deep, let react = input.react {
       let log = self.log
-      ackTask = Task { @BotActor in
-        do { try await ack(text) } catch { log.write("answer", "확인 메시지 실패:", jsSlice(jsMessage(error), 0, 160)) }
+      reactTask = Task { @BotActor in
+        do { try await react() } catch { log.write("answer", "🤖 반응 실패:", jsSlice(jsMessage(error), 0, 160)) }
       }
     }
 
-    // 3) answer from repos + knowledge only: quick → lighter model; deep → strongest model, high effort
+    // 4) answer from repos + knowledge only: quick → lighter model; deep → strongest model, high effort
     let heads = try await headsTask.value
     let syncedAt = clock.nowMs()
     let a = cfg.answer
@@ -349,16 +350,17 @@ public final class Core {
       // Where the time went: the gates (scope and route), the repos refresh still running after them, the model.
       let took = CoreText.durations([("판단", gatedAt - startedAt), ("레포", syncedAt - gatedAt), ("모델", clock.nowMs() - syncedAt)])
       log.write("answer", "\(input.messageTs) \(route.route.rawValue)(\(model)) cost=$\(r.costUsd.map { CoreText.toFixed($0, 3) } ?? "?")\(took)")
-      await ackTask?.value  // the "on it" line always lands before the answer
+      await reactTask?.value  // the 🤖 lands before the answer
     } catch {
       log.write("answer", "claude 실패:", jsMessage(error))
+      await reactTask?.value
       if CoreText.passive.contains(input.reason) { return RespondResult(status: .error) }
       return RespondResult(status: .error, posts: [OutPost(text: out(AnswerText.error))])
     }
     let parsed = await Answer.parse(raw, pack: pack)
     if parsed.skip { return RespondResult(status: .skipped, costUsd: costUsd) }
 
-    // 4) the output gate
+    // 5) the output gate
     let gate = "\(parsed.reply)\n\(JSONWriter.stringify(.array((parsed.intents ?? []).map(\.json))))\n\(JSONWriter.stringify(parsed.review?.json ?? .object([:])))"
     if Egress.containsPrivateTerm(gate, terms: Egress.privateTerms(env: env)) != nil {
       log.write("scope", "private term blocked \(input.messageTs)")

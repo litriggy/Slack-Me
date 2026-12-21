@@ -8,7 +8,7 @@ import Testing
 struct CoreVectorTests {
   private func strings(_ v: Vector, _ k: String) -> String { v[k]?.stringValue ?? "" }
 
-  @Test("core-answer: parseAnswer (no pack), styleGuard, toMrkdwn, replyBody, toMarkdown, out, stripMentions, wantsAck")
+  @Test("core-answer: parseAnswer (no pack), styleGuard, toMrkdwn, replyBody, toMarkdown, out, stripMentions")
   func answer() async throws {
     let vectors = try Vectors.load("core-answer")
     #expect(vectors.count > 100)
@@ -30,12 +30,6 @@ struct CoreVectorTests {
       case "toMarkdown": return .string(CoreText.toMarkdown(strings(v, "s")))
       case "outMarkdown": return .string(Egress.redact(CoreText.toMarkdown(strings(v, "s"))))
       case "stripMentions": return .string(CoreText.stripMentions(strings(v, "s")))
-      case "wantsAck":
-        let thread = (v["thread"]?.arrayValue ?? []).map { t in
-          ThreadLine(user: t["user"]?.stringValue ?? "", text: t["text"]?.stringValue ?? "", ts: t["ts"]?.stringValue ?? "", isBot: t["isBot"]?.boolValue ?? false)
-        }
-        let reason = try #require(TriggerReason(rawValue: strings(v, "reason")))
-        return .bool(CoreText.wantsAck(reason: reason, requester: strings(v, "requester"), messageTs: strings(v, "messageTs"), thread: thread, ownerId: strings(v, "ownerId")))
       default: throw BotError("unknown fn \(v.fn)")
       }
     }

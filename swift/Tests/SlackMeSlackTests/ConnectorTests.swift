@@ -182,6 +182,36 @@ struct ConnectorGuardTests {
     #expect(r.rig.hook(r.runs.last!.index)?.stderr == "send-guard: \(Outbox.notInOutbox)")
   }
 
+  @Test("the 🤖 run: slack_add_reaction only; the hook lets the sealed reaction through once, never another emoji")
+  func reaction() async throws {
+    let r = try Rig()
+    defer { r.remove() }
+    let poster = r.poster(r.gate())
+    let ts = "1700000000.000100"
+    let sealed = try r.outbox.sealReaction(channel: "C0FAKECHAN1", ts: ts, emoji: BotReaction.emoji)
+    try r.claude.sent("done")
+    // A model that picks another emoji: blocked, the entry stays unused (the bot checks the outbox afterwards).
+    try r.claude.reactionEvent(channel: "C0FAKECHAN1", ts: ts, emoji: "thumbsup")
+    try await poster.react(sealed)
+    #expect(r.rig.hook(r.runs.last!.index)?.code == "2")
+    #expect(r.rig.hook(r.runs.last!.index)?.stderr == #"send-guard: 반응은 robot_face만 허용됩니다: "thumbsup""#)
+    #expect(r.outbox.hasUnusedReaction(channel: "C0FAKECHAN1", ts: ts, emoji: BotReaction.emoji))
+    // The faithful one: through once, the entry used.
+    try r.claude.reactionEvent(channel: "C0FAKECHAN1", ts: ts, emoji: BotReaction.emoji)
+    try await poster.react(sealed)
+    #expect(r.rig.hook(r.runs.last!.index)?.code == "0")
+    #expect(!r.outbox.hasUnusedReaction(channel: "C0FAKECHAN1", ts: ts, emoji: BotReaction.emoji))
+    try await poster.react(sealed)
+    #expect(r.rig.hook(r.runs.last!.index)?.stderr == "send-guard: \(Outbox.reactionNotInOutbox)", "single use")
+    // The run's argv: the reaction tool alone, the same guard settings as a post; the prompt names exactly the sealed one.
+    let call = r.rig.calls[r.runs.last!.index]
+    let a = call.arguments
+    let allowed = a.firstIndex(of: "--allowedTools").map { Array(a[($0 + 1)...].prefix { !$0.hasPrefix("--") }) }
+    #expect(allowed == ["mcp__claude_ai_Slack__slack_add_reaction"])
+    #expect(a == r.rig.setup.reactArgs)
+    #expect(call.stdinText == ConnectorPoster.reactionPrompt(channel: "C0FAKECHAN1", ts: ts, emoji: "robot_face"))
+  }
+
   @Test("a model that alters the text, or sends elsewhere, is blocked by the hook: no ts, the entry stays unused")
   func tampered() async throws {
     let r = try Rig()

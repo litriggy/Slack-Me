@@ -25,7 +25,7 @@ public struct RoleRefused: JSErrorConvertible, CustomStringConvertible, Equatabl
 ///   answer   the read tools on READ_SCOPES in the workspace (cwd), the pack's MCP when `packTools` (and the Skill
 ///            tool when config answerSkills is on AND the workspace has project skills), the request's effort, the
 ///            sandbox env, limit timeoutSec.
-///   quick    (scope gate, router + ack) no tools, cwd <dataRoot>/.claude-home/empty, the sandbox env.
+///   quick    (scope gate, router)       no tools, cwd <dataRoot>/.claude-home/empty, the sandbox env.
 ///   text     the same, + effort and the JSON schema (`--json-schema`, session memory) when given.
 ///   review   stage A → reviewA (agy, the legacy agyArgs path), B → reviewB, C → reviewVerify, through ReviewStages.
 public struct RoleRouter: AnswerEngine, QuickEngine, TextEngine, ReviewEngine {
@@ -100,7 +100,7 @@ public struct RoleRouter: AnswerEngine, QuickEngine, TextEngine, ReviewEngine {
 
   // MARK: QuickEngine
 
-  /// The quick roles (router + ack, scope gate) as one engine: both must resolve to the same runnable backend.
+  /// The quick roles (router, scope gate) as one engine: both must resolve to the same runnable backend.
   public func run(_ r: QuickRequest) async throws -> ModelOutput {
     let b = try backend(for: .router)
     let s = try backend(for: .scope)

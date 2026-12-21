@@ -87,6 +87,37 @@ public struct ConnectorPoster: SlackPoster {
     return ts
   }
 
+  /// The reaction run's prompt.
+  public static func reactionPrompt(channel: String, ts: String, emoji: String) -> String {
+    [
+      "Call mcp__claude_ai_Slack__slack_add_reaction exactly once with these arguments and nothing else:",
+      "channel_id: \(channel)",
+      "message_ts: \(ts)",
+      "emoji: \(emoji)",
+      "Then output only: done",
+    ].joined(separator: "\n")
+  }
+
+  /// Adds the sealed reaction through one connector run (slack_add_reaction only; the send guard consumes the entry).
+  /// The version gate applies as for a post; the caller checks the outbox afterwards for whether the guard let it by.
+  public func react(_ r: SealedReaction) async throws {
+    guard let gate else { throw PostWithheld(reason: "버전 확인 없이 만든 poster") }
+    let v = await gate.verify()
+    if let why = v.problem { throw PostWithheld(reason: why) }
+    var s = setup
+    if let checked = v.executable { s.claude = checked }
+    let out: ProcessResult
+    do {
+      out = try await s.run(
+        args: s.reactArgs, prompt: Self.reactionPrompt(channel: r.channel, ts: r.ts, emoji: r.emoji), timeout: Self.timeout,
+        extraEnv: [:], cwdMode: 0o700)
+    } catch let e as ProcessError {
+      throw BotError("MCP 반응 실패: \(jsSlice(e.message, 0, 300))")
+    }
+    guard let j = ConnectorOutput.resultLine(out) else { throw BotError("MCP 반응 실패: \(jsSlice(ConnectorOutput.combined(out), 0, 300))") }
+    if j.isError { throw BotError(ConnectorOutput.errorText(j)) }
+  }
+
   /// The shadow outcome of a withheld post, as poll.ts writes a shadow post (state/shadow.log, mode 600 on creation).
   func withhold(_ p: SealedPost, _ why: String) {
     let entry = "\n===== \(jsISOString(clock.nowMs())) \(p.channel) thread=\(p.threadTs)\n\(p.text)\n"
