@@ -171,6 +171,52 @@ struct RespondTests {
     #expect(failed.status == .posted)
   }
 
+  @Test("the router sees his lines and the bot's under his name and every mention as @name; the scope gate sees the thread as read")
+  func routerView() async throws {
+    let root = try TempDataRoot()
+    defer { root.remove() }
+    let llm = FakeLLM()
+    llm.gates()
+    llm.onAnswer { _ in ModelOutput(text: "<reply>네 맞아요</reply>") }
+    let core = try makeCore(root, llm: llm)
+    let ts = "1700000300.000100"
+    let thread = [
+      ThreadLine(user: "alex-handle-FAKE", text: "스테이징 배포했어요", ts: "1700000200.000100", fromOwner: true),
+      ThreadLine(user: "alex-handle-FAKE", text: "주소는 example-staging-FAKE예요", ts: "1700000250.000100", isBot: true, fromOwner: true),
+      ThreadLine(user: "colleague-FAKE", text: "<@U0FAKEOWNER|alex-handle-FAKE> <@U0FAKEPAT1|pat> 둘 중 누가 키 갖고 있어요? <@U0FAKEOTHR>", ts: ts),
+    ]
+    _ = try await ask(core, reason: .thread, ts: ts, thread: thread)
+    let route = try #require(llm.quickRequests.first { $0.prompt.hasSuffix("Route the latest message.") })
+    #expect(
+      route.prompt == """
+        <slack_thread>
+        Alex: 스테이징 배포했어요
+        (bot) Alex: 주소는 example-staging-FAKE예요
+        colleague-FAKE: @Alex @pat 둘 중 누가 키 갖고 있어요? @U0FAKEOTHR
+        </slack_thread>
+        Route the latest message.
+        """)
+    let scope = try #require(llm.quickRequests.first { $0.prompt.hasSuffix("Classify the latest message.") })
+    #expect(scope.prompt.contains("alex-handle-FAKE: 스테이징 배포했어요") && scope.prompt.contains("<@U0FAKEOWNER|alex-handle-FAKE>"), "the scope gate's view is unchanged")
+  }
+
+  @Test("a teammate's message that @-mentions only other people is theirs: skipped before any model run; a DM never is")
+  func othersOnly() async throws {
+    let root = try TempDataRoot()
+    defer { root.remove() }
+    let llm = FakeLLM()
+    llm.gates()
+    let core = try makeCore(root, llm: llm)
+    for (reason, ts) in [(TriggerReason.followup, "1700000410.000100"), (.thread, "1700000420.000100"), (.question, "1700000430.000100")] {
+      let r = try await ask(core, reason: reason, text: "<@U0FAKEPAT1|pat> 이 PR 리뷰 부탁드려요", ts: ts)
+      #expect(r.status == .skipped && r.note == "not-for-owner", "\(reason)")
+    }
+    #expect(llm.quickRequests.isEmpty && llm.answerRequests.isEmpty, "no model run at all")
+    llm.onAnswer { _ in ModelOutput(text: "<reply>네 그분께 물어보셔도 돼요</reply>") }
+    let dm = try await ask(core, reason: .dm, text: "<@U0FAKEPAT1|pat> 한테 물어봐도 돼요?", ts: "1700000500.000100")
+    #expect(dm.status == .posted)
+  }
+
   @Test("not for the owner: skipped silently before any reaction or answer; no addressee holds back passive triggers only")
   func notForOwner() async throws {
     let root = try TempDataRoot()

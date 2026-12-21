@@ -8,12 +8,16 @@ public struct ThreadLine: Sendable, Equatable {
   public var isBot: Bool
   /// A marked post from another person's SlackMe.
   public var otherBot: Bool
-  public init(user: String, text: String, ts: String, isBot: Bool = false, otherBot: Bool = false) {
+  /// Written from the owner's account (his own lines and the bot's posts): the router names it by his name, since his
+  /// Slack display name need not be the name the prompts know him by.
+  public var fromOwner: Bool
+  public init(user: String, text: String, ts: String, isBot: Bool = false, otherBot: Bool = false, fromOwner: Bool = false) {
     self.user = user
     self.text = text
     self.ts = ts
     self.isBot = isBot
     self.otherBot = otherBot
+    self.fromOwner = fromOwner
   }
 }
 

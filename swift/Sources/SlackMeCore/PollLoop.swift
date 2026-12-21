@@ -718,7 +718,9 @@ public final class PollLoop {
       RespondInput(
         channel: m.channel, threadTs: threadTs, messageTs: m.ts, requester: m.user, reason: reason,
         thread: thread.map { t in
-          ThreadLine(user: t.userName.isEmpty ? t.user : t.userName, text: t.text, ts: t.ts, isBot: isOwnReply(t), otherBot: !isOwnReply(t) && PostedLog.hasLegacyMarker(t.text))
+          ThreadLine(
+            user: t.userName.isEmpty ? t.user : t.userName, text: t.text, ts: t.ts, isBot: isOwnReply(t),
+            otherBot: !isOwnReply(t) && PostedLog.hasLegacyMarker(t.text), fromOwner: jsStrictEquals(t.user, approver))
         },
         // A reaction, not a reply: it neither marks the thread active nor counts as the first answer.
         react: { [weak self] in try await self?.react(channel, m.ts) },

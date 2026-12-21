@@ -28,6 +28,8 @@ public struct ConnectorPoster: SlackPoster {
 
   /// poster.ts's timeout.
   public static let timeout = Duration.seconds(120)
+  /// The 🤖 run's: the answer waits for it, so a stuck run must not hold a finished answer for long.
+  public static let reactionTimeout = Duration.seconds(30)
 
   /// A live poster: every non-verify post goes through `gate` first.
   public init(setup: ConnectorSetup, gate: ClaudeVersionGate, clock: any Clock = SystemClock()) {
@@ -109,7 +111,7 @@ public struct ConnectorPoster: SlackPoster {
     let out: ProcessResult
     do {
       out = try await s.run(
-        args: s.reactArgs, prompt: Self.reactionPrompt(channel: r.channel, ts: r.ts, emoji: r.emoji), timeout: Self.timeout,
+        args: s.reactArgs, prompt: Self.reactionPrompt(channel: r.channel, ts: r.ts, emoji: r.emoji), timeout: Self.reactionTimeout,
         extraEnv: [:], cwdMode: 0o700)
     } catch let e as ProcessError {
       throw BotError("MCP 반응 실패: \(jsSlice(e.message, 0, 300))")

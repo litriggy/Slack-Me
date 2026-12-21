@@ -470,6 +470,38 @@ struct PollLoopTests {
     #expect(on.knowledge.calls.contains("sessions"))
   }
 
+  @Test("deep: the 🤖 goes on the message through the poster (its sealed entry used); it marks no thread, and the owner answering meanwhile still holds the answer back")
+  func deepReaction() async throws {
+    let bot = try await Bot()
+    defer { bot.root.remove() }
+    let outbox = Outbox(stateDir: bot.root.paths.stateDir, clock: bot.clock)  // the bot's clock: its entries are fresh
+    bot.slack.useOutbox(outbox)
+    bot.llm.gates(route: #"{"route":"deep","to":"owner"}"#)
+    // An answer that skips: the 🤖 stays (the connector cannot take it back), no thread is marked active.
+    bot.llm.onAnswer { _ in ModelOutput(text: "<skip/>") }
+    let first = bot.message(text: "<@U0FAKEOWNER> 이 설계에서 락은 왜 두 번 잡아요?")
+    bot.slack.add(first)
+    _ = try await bot.loop.tick()
+    #expect(bot.slack.reacted.map(\.ts) == [first.ts] && bot.slack.reacted.allSatisfy { $0.channel == first.channel && $0.emoji == "robot_face" })
+    #expect(!outbox.hasUnusedReaction(channel: first.channel, ts: first.ts, emoji: "robot_face"), "the poster used its entry")
+    #expect(bot.slack.posts.isEmpty)
+    #expect(bot.state()["activeThreads"]?["C0FAKECHAN1:\(first.ts)"] == nil, "a reaction marks no thread")
+    // A slow deep answer the owner answered meanwhile: the 🤖 did not commit it.
+    let q = bot.message(ts: "1700000200.000100", text: "<@U0FAKEOWNER> 캐시 무효화는 언제 일어나요?")
+    bot.slack.add(q)
+    let slack = bot.slack
+    let clock = bot.clock
+    bot.llm.onAnswer { _ in
+      clock.advance(31_000)
+      slack.add(SlackMessage(channel: q.channel, ts: "1700000250.000100", threadTs: q.ts, user: OWNER, userName: "Alex", text: "그건 제가 설명할게요"))
+      return ModelOutput(text: "<reply>배포할 때 무효화돼요</reply>")
+    }
+    _ = try await bot.loop.tick()
+    #expect(bot.slack.reacted.map(\.ts) == [first.ts, q.ts])
+    #expect(bot.slack.posts.isEmpty, "his reply stands")
+    #expect(bot.activity().contains { $0["kind"] == "answer" && $0["status"] == "skipped" && $0["note"] == "owner-answered-late" })
+  }
+
   @Test("an answer that took over 30 s is dropped when the owner answered meanwhile")
   func lateOwnerAnswer() async throws {
     let bot = try await Bot()

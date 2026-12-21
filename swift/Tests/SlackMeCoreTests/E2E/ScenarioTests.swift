@@ -60,6 +60,7 @@ struct ScenarioTests {
       _ = try await loop.tick()
       #expect(w.sent.map(\.text) == ["staging은 example-staging-FAKE에 있어요"])
       try w.message("C0FAKECHAN1", ts: w.ts(110), threadTs: w.ts(100), user: E2E_COLLEAGUE, text: "배포 끝났어요 공유드려요 Pat 키는 확인하셨지요? [[F1]]")
+      try w.message("C0FAKECHAN1", ts: w.ts(115), threadTs: w.ts(100), user: E2E_COLLEAGUE, text: "<@U0FAKEPAT1> 이 PR 리뷰 부탁드려요 [[F3]]")
       _ = try await loop.tick()
       try w.message("C0FAKECHAN1", ts: w.ts(120), threadTs: w.ts(100), user: E2E_COLLEAGUE, text: "아까 그 주소 맞죠? [[F2]]")
       _ = try await loop.tick()
@@ -68,6 +69,9 @@ struct ScenarioTests {
       let byTs = Dictionary(uniqueKeysWithValues: answers(w).map { ($0["ts"]?.stringValue ?? "", $0) })
       #expect(byTs[w.ts(110)]?["reason"] == "followup" && byTs[w.ts(110)]?["status"] == "skipped" && byTs[w.ts(110)]?["note"] == "not-for-owner")
       #expect(byTs[w.ts(120)]?["reason"] == "followup" && byTs[w.ts(120)]?["status"] == "posted")
+      #expect(byTs[w.ts(115)]?["status"] == "skipped" && byTs[w.ts(115)]?["note"] == "not-for-owner")
+      let lastMark = { (s: String) in JSRegex(#"\[\[([A-Z][0-9]+)\]\]"#, "g").allMatches(in: s).last?[1] }
+      #expect(!w.claudeCalls.contains { $0.kind == .model && lastMark($0.call.stdinText) == "F3" }, "only others mentioned: no model run at all")
       let answerRuns = w.claudeCalls.filter { c in
         let s = jsTrimEnd(c.call.stdinText)
         return c.kind == .model && s.contains("[[F1]]") && !s.contains("[[F2]]") && !s.hasSuffix("Route the latest message.")

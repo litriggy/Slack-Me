@@ -11,6 +11,33 @@ public enum CoreText {
   private static let mdBold = JSRegex(#"(^|[\s(>])\*([^*\n]+)\*(?=[\s).,:]|$)"#, "gm")
   private static let mdItalic = JSRegex(#"(^|\s)_([^_\n]+)_(?=\s|$)"#, "gm")
   private static let mention = JSRegex(#"<@[A-Z0-9]+(?:\|[^>]*)?>"#, "g")
+  private static let mentionParts = JSRegex(#"<@([A-Z0-9]+)(?:\|([^>]*))?>"#, "g")
+
+  /// The router's view of a line: his mention reads "@<his name>", anyone else's "@<their label>" (or "@<id>"). The
+  /// router knows him only by name; a raw `<@U…|handle>` made it read a plain mention of him as someone else's.
+  public static func readableMentions(_ s: String, ownerId: String, ownerName: String) -> String {
+    mentionParts.replace(s) { m in
+      let id = m[1] ?? ""
+      if !ownerId.isEmpty && !ownerName.isEmpty && jsStrictEquals(id, ownerId) { return "@\(ownerName)" }
+      let label = jsTrim(m[2] ?? "")
+      return "@\(label.isEmpty ? id : label)"
+    }
+  }
+
+  /// The user ids a text @-mentions, in order.
+  public static func mentionedIds(_ s: String) -> [String] { mentionParts.allMatches(in: s).compactMap { $0[1] } }
+
+  /// A teammate's message on a passive trigger (a thread reply, a channel question) that @-mentions people, none of them
+  /// the owner, is for them: held back before any model run. His own messages, DMs and mentions of him never are.
+  public static func forOthersOnly(reason: TriggerReason, requester: String, ownerId: String, text: String) -> Bool {
+    if jsStrictEquals(requester, ownerId) { return false }
+    switch reason {
+    case .question, .followup, .thread:
+      let ids = mentionedIds(text)
+      return !ids.isEmpty && !ids.contains { jsStrictEquals($0, ownerId) }
+    case .mention, .botMention, .dm: return false
+    }
+  }
 
   /// toMarkdown: the Slack mrkdwn bits used in fixed texts → standard markdown for the MCP sender.
   public static func toMarkdown(_ s: String) -> String {
@@ -295,7 +322,20 @@ public final class Core {
       log.write("answer", "주인이 이미 답함 · 건너뜀 \(input.channel) \(input.messageTs)")
       return RespondResult(status: .skipped, note: "owner-answered")
     }
+    // It @-mentions only other people: theirs, decided without a model run.
+    if let latest = input.thread.last(where: { $0.ts == input.messageTs }),
+      CoreText.forOthersOnly(reason: input.reason, requester: input.requester, ownerId: approverUserId, text: latest.text)
+    {
+      log.write("answer", "\(input.messageTs) \(input.reason.rawValue): 다른 사람만 부름 · 답하지 않음 \(input.channel)")
+      return RespondResult(status: .skipped, note: "not-for-owner")
+    }
     let convo = input.thread.map { t in "\(t.isBot ? "(bot) " : t.otherBot ? "(other bot) " : "")\(t.user): \(t.text)" }.joined(separator: "\n")
+    // The router's view: his lines and the bot's under his name, every mention as @name (whom it is for is its question).
+    let routeConvo = input.thread.map { t in
+      let who = (t.isBot || t.fromOwner) && !approverName.isEmpty ? approverName : t.user
+      let text = CoreText.readableMentions(t.text, ownerId: approverUserId, ownerName: approverName)
+      return "\(t.isBot ? "(bot) " : t.otherBot ? "(other bot) " : "")\(who): \(text)"
+    }.joined(separator: "\n")
 
     // 1) the scope gate (tool-less, fails closed) and, in parallel, the router: how much thinking this needs. The repos
     //    refresh starts at once too, so an answer does not wait for it after the gates (a refusal leaves it running).
@@ -305,7 +345,7 @@ public final class Core {
     let maxAgeSec = cfg.repoMaxAgeSec
     let headsTask = Task { @BotActor in try await syncer.sync(specs, maxAgeSec: maxAgeSec, force: false) }
     async let verdictRun = Scope.classify(convo: convo, approverName: approverName, renderedSystem: prompts.scopeSystem, engine: quick, log: log)
-    async let routeRun = Router.route(convo: convo, ownerName: approverName, renderedSystem: prompts.routeSystem, model: cfg.answer.routerModel, engine: quick, log: log)
+    async let routeRun = Router.route(convo: routeConvo, ownerName: approverName, renderedSystem: prompts.routeSystem, model: cfg.answer.routerModel, engine: quick, log: log)
     let (verdict, route) = await (verdictRun, routeRun)
     let gatedAt = clock.nowMs()
     if verdict != .inScope {

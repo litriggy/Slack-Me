@@ -29,6 +29,25 @@ struct AddresseeTests {
     for to in [Route.Addressee.owner, .anyone, .unknown] { #expect(!held(.mention, to), "\(to)") }
   }
 
+  @Test("the router's view of mentions: his reads @<his name>, others @<label> or @<id>; only others held back passive triggers")
+  func mentions() {
+    #expect(
+      CoreText.readableMentions("<@U0FAKEOWNER|alex-handle> <@U0FAKEPAT1|pat> <@U0FAKEOTHR> 봐주세요", ownerId: OWNER, ownerName: "Alex")
+        == "@Alex @pat @U0FAKEOTHR 봐주세요")
+    #expect(CoreText.readableMentions("<@U0FAKEOWNER> 질문", ownerId: OWNER, ownerName: "") == "@U0FAKEOWNER 질문", "no name to use: his id")
+    #expect(CoreText.mentionedIds("<@U0FAKEPAT1|pat> 그리고 <@U0FAKEOWNER>") == ["U0FAKEPAT1", "U0FAKEOWNER"])
+    let others = "<@U0FAKEPAT1|pat> 이 PR 리뷰 부탁드려요"
+    for reason in [TriggerReason.question, .followup, .thread] {
+      #expect(CoreText.forOthersOnly(reason: reason, requester: "U0FAKECOLL1", ownerId: OWNER, text: others), "\(reason)")
+      #expect(!CoreText.forOthersOnly(reason: reason, requester: "U0FAKECOLL1", ownerId: OWNER, text: others + " <@U0FAKEOWNER>"), "him too")
+      #expect(!CoreText.forOthersOnly(reason: reason, requester: "U0FAKECOLL1", ownerId: OWNER, text: "이 PR 리뷰 부탁드려요"), "nobody")
+      #expect(!CoreText.forOthersOnly(reason: reason, requester: OWNER, ownerId: OWNER, text: others), "his own")
+    }
+    for reason in [TriggerReason.mention, .botMention, .dm] {
+      #expect(!CoreText.forOthersOnly(reason: reason, requester: "U0FAKECOLL1", ownerId: OWNER, text: others), "\(reason)")
+    }
+  }
+
   @Test("the owner's own messages, bot mentions and 1:1 DMs are never held back")
   func neverHeld() {
     for to in [Route.Addressee.owner, .other, .anyone, .unknown] {
