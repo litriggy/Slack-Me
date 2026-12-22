@@ -47,7 +47,7 @@ struct ScenarioTests {
     }
   }
 
-  @Test("a thread the bot answered in: a reply that asks someone else gets nothing (no 🤖, no answer run); one for the owner is answered")
+  @Test("a thread the bot answered in: a reply that asks someone else gets nothing (no 🤖, no answer run); one for the owner is answered, with the 🤖")
   func followupAddressee() async throws {
     try await scenario { w in
       w.world.answers["F0"] = "<reply>staging은 example-staging-FAKE에 있어요</reply>"
@@ -65,7 +65,7 @@ struct ScenarioTests {
       try w.message("C0FAKECHAN1", ts: w.ts(120), threadTs: w.ts(100), user: E2E_COLLEAGUE, text: "아까 그 주소 맞죠? [[F2]]")
       _ = try await loop.tick()
       #expect(w.sent.map(\.text) == ["staging은 example-staging-FAKE에 있어요", "네 그 주소 맞아요"])
-      #expect(w.reacted.isEmpty, "quick answers and skipped ones get no 🤖")
+      #expect(w.reacted.map(\.ts) == [w.ts(100), w.ts(120)] && w.reacted.allSatisfy(\.guardPassed), "a 🤖 on each posted quick answer, none on the skipped ones")
       let byTs = Dictionary(uniqueKeysWithValues: answers(w).map { ($0["ts"]?.stringValue ?? "", $0) })
       #expect(byTs[w.ts(110)]?["reason"] == "followup" && byTs[w.ts(110)]?["status"] == "skipped" && byTs[w.ts(110)]?["note"] == "not-for-owner")
       #expect(byTs[w.ts(120)]?["reason"] == "followup" && byTs[w.ts(120)]?["status"] == "posted")

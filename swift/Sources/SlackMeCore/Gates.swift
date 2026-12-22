@@ -79,9 +79,13 @@ public enum Router {
     return Route(route: o["route"] == .string("quick") ? .quick : .deep, to: to)
   }
 
-  /// The user prompt: the thread's last 6,000 UTF-16 units.
-  public static func userPrompt(_ convo: String) -> String {
-    "<slack_thread>\n\(jsSlice(convo, -6000))\n</slack_thread>\nRoute the latest message."
+  /// The user prompt: the thread's last 6,000 UTF-16 units. `together`: how many of the same person's messages right
+  /// before the latest it goes on from (CoreText.goesOnFrom), routed with it as one.
+  public static func userPrompt(_ convo: String, together: Int = 0, ownerName: String = "the owner") -> String {
+    let joined = together < 1
+      ? ""
+      : "The latest message goes on from the same person's \(together == 1 ? "message" : "\(together) messages") right before it: route them together as one message, addressed to \(ownerName) if any of them is.\n"
+    return "<slack_thread>\n\(jsSlice(convo, -6000))\n</slack_thread>\n\(joined)Route the latest message."
   }
 
   /// ROUTE_SYSTEM with {OWNER} filled in.
@@ -89,9 +93,12 @@ public enum Router {
 
   /// routeQuestion: one tool-less run, 60 s, with answer.routerModel. A failure is logged and reads as deep, addressee
   /// unknown.
-  public static func route(convo: String, ownerName: String, renderedSystem: String, model: String, engine: any QuickEngine, log: CoreLog) async -> Route {
+  public static func route(
+    convo: String, ownerName: String, renderedSystem: String, model: String, engine: any QuickEngine, log: CoreLog, together: Int = 0
+  ) async -> Route {
     do {
-      let r = try await engine.run(QuickRequest(prompt: userPrompt(convo), system: system(rendered: renderedSystem, ownerName: ownerName), model: model, timeoutSec: 60))
+      let prompt = userPrompt(convo, together: together, ownerName: ownerName.isEmpty ? "the owner" : ownerName)
+      let r = try await engine.run(QuickRequest(prompt: prompt, system: system(rendered: renderedSystem, ownerName: ownerName), model: model, timeoutSec: 60))
       return parse(r.text)
     } catch {
       log.write("route", "분류 실패 → deep: \(jsSlice(jsMessage(error), 0, 160))")

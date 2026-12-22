@@ -85,6 +85,14 @@ struct StyleTests {
     #expect(!JSRegex(#"제가 보고 말씀드릴게요|제가 직접 보고 답드릴게요|follow up \{\{himself\}\}"#).test(prompts.answerSystem))
     #expect(!JSRegex(#"1~2분|만요!|드릴게요\.|"ack""#).test(prompts.routeSystem))
     #expect(JSRegex(#"\{"route":"quick"\|"deep","to":"owner"\|"other"\|"anyone"\}"#).test(prompts.routeSystem))
+    // Requests and updates for him get a one-line acknowledgement in his words, never when or how he'll do it; a
+    // deadline or his time stays his; channel-wide posts and app notifications are nobody's ask.
+    #expect(JSRegex(#"reply\s+with a short acknowledgement the way \w+ would \("앗 넵넵", "넵 확인했습니다"\), one line"#).test(prompts.answerSystem))
+    #expect(JSRegex(#"never when or how \w+'ll do it"#).test(prompts.answerSystem))
+    #expect(JSRegex(#"commit to a deadline or \w+ time[\s\S]*?neither accept nor refuse[\s\S]*?output only <skip/>"#).test(prompts.answerSystem))
+    #expect(JSRegex(#"is an update, notification or request for the whole channel \(an app's or a bot's\s+post too\)"#).test(prompts.answerSystem))
+    #expect(JSRegex(#""to" "other":[\s\S]*?an update, announcement, request or notification for the whole channel"#).test(prompts.routeSystem))
+    #expect(JSRegex(#""to" "anyone": a question to the whole channel, for no one in particular\."#).test(prompts.routeSystem))
   }
 
   // TS: skip: a wrapped or echoed <skip/> is a skip, never a posted message

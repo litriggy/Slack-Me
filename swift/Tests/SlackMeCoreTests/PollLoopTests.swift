@@ -90,9 +90,11 @@ struct PollLoopTests {
     #expect(bot.slack.posts.count == 1)
     #expect(post.channel == "C0FAKECHAN1" && post.threadTs == "1700000100.000100" && post.text == "넵 staging은 여기예요")
     #expect(post.sha == Outbox.digest("넵 staging은 여기예요"))
-    // sealed right before the post: one outbox entry for exactly this text and thread
+    // sealed right before the post: one outbox entry for exactly this text and thread (the quick answer's 🤖 is its own)
     let outbox = try JSONParser.parse(bot.text("outbox.json"))
-    #expect(outbox.arrayValue?.count == 1 && outbox.arrayValue?.first?["sha"] == .string(post.sha) && outbox.arrayValue?.first?["threadTs"] == "1700000100.000100")
+    let postEntries = outbox.arrayValue?.filter { $0["kind"] != "reaction" } ?? []
+    #expect(postEntries.count == 1 && postEntries.first?["sha"] == .string(post.sha) && postEntries.first?["threadTs"] == "1700000100.000100")
+    #expect(bot.slack.reacted.map(\.ts) == ["1700000100.000100"] && bot.slack.reacted.allSatisfy { $0.emoji == "robot_face" }, "a quick answer gets the 🤖 too")
     // posted.jsonl: before the send (no ts), then with the ts the poster returned
     let posted = bot.text("posted.jsonl").split(separator: "\n").compactMap { try? JSONParser.parse(String($0)) }
     #expect(posted.count == 2 && posted[0]["ts"] == nil && posted[1]["ts"] == "1700000000.000001")
@@ -500,6 +502,87 @@ struct PollLoopTests {
     #expect(bot.slack.reacted.map(\.ts) == [first.ts, q.ts])
     #expect(bot.slack.posts.isEmpty, "his reply stands")
     #expect(bot.activity().contains { $0["kind"] == "answer" && $0["status"] == "skipped" && $0["note"] == "owner-answered-late" })
+  }
+
+  @Test("quick: the 🤖 goes on only once the answer is sure to be posted; a quick answer that skips gets none")
+  func quickReaction() async throws {
+    let bot = try await Bot()
+    defer { bot.root.remove() }
+    bot.llm.onAnswer { _ in ModelOutput(text: "<skip/>") }
+    bot.slack.add(bot.message(text: "<@U0FAKEOWNER> 넵 감사합니다"))
+    _ = try await bot.loop.tick()
+    #expect(bot.slack.reacted.isEmpty && bot.slack.posts.isEmpty)
+    bot.llm.onAnswer { _ in ModelOutput(text: "<reply>넵 staging은 여기예요</reply>") }
+    let q = bot.message(ts: "1700000200.000100", text: "<@U0FAKEOWNER> staging 주소가 뭐예요?")
+    bot.slack.add(q)
+    _ = try await bot.loop.tick()
+    #expect(bot.slack.reacted.map(\.ts) == [q.ts] && bot.slack.reacted.allSatisfy { $0.emoji == "robot_face" })
+    #expect(bot.slack.posts.count == 1)
+  }
+
+  @Test("the same person's messages in a row: one answer, to the last, with the others in its context; the router takes them as one")
+  func burst() async throws {
+    let bot = try await Bot()
+    defer { bot.root.remove() }
+    bot.slack.add(bot.message("D0FAKEDM001", ts: "1700000100.000100", text: "Alex 캐시 설정 한번 봐주세요"))
+    bot.slack.add(bot.message("D0FAKEDM001", ts: "1700000104.000100", text: "로그도 같이 붙였어요"))
+    _ = try await bot.loop.tick()
+    #expect(bot.slack.posts.count == 1 && bot.llm.answerRequests.count == 1)
+    let prompt = try #require(bot.llm.answerRequests.last?.prompt)
+    #expect(jsIncludes(prompt, "캐시 설정 한번 봐주세요") && jsIncludes(prompt, "로그도 같이 붙였어요"))
+    #expect(
+      jsIncludes(
+        prompt,
+        "The latest message goes on from the same person's message right before it: answer them together as one message. A closing thanks or a filler line does not cancel a request or question in the earlier ones.\n\nAnswer the latest message in the thread."),
+      "the earlier message is answered with the last")
+    #expect(bot.logs.contains("[answer] 같은 사람이 이어서 보냄 · 마지막 메시지에서 함께 답함 D0FAKEDM001 1700000100.000100"))
+    let route = try #require(bot.llm.quickRequests.last { jsIncludes($0.prompt, "Route the latest message") }?.prompt)
+    #expect(
+      route.hasSuffix(
+        "</slack_thread>\nThe latest message goes on from the same person's message right before it: route them together as one message, addressed to Alex if any of them is.\nRoute the latest message."),
+      "\(route)")
+  }
+
+  @Test("a closing thanks right after a request does not hold the request back: the request is answered on its own")
+  func closingThanks() async throws {
+    let bot = try await Bot()
+    defer { bot.root.remove() }
+    bot.slack.add(bot.message("D0FAKEDM001", ts: "1700000100.000100", text: "Alex 캐시 설정 한번 봐주세요"))
+    bot.slack.add(bot.message("D0FAKEDM001", ts: "1700000104.000100", text: "감사합니다!"))
+    _ = try await bot.loop.tick()
+    #expect(!bot.logs.contains("같은 사람이 이어서 보냄"))
+    let request = try #require(bot.llm.answerRequests.first { jsIncludes($0.prompt, "캐시 설정 한번 봐주세요") }?.prompt)
+    #expect(!jsIncludes(request, "감사합니다!") && !jsIncludes(request, "The latest message goes on from"), "its context ends at the request")
+  }
+
+  @Test("a notified message that waited behind an answer in its thread reads the thread again: its answer is told what was already posted")
+  func staleThreadReadAgain() async throws {
+    let bot = try await Bot()
+    defer { bot.root.remove() }
+    bot.slack.postTsFrom(1_700_000_500_000_000)  // the bot's posts land after the follow-up
+    let a = bot.message(text: "<@U0FAKEOWNER> 첫 번째 질문이요")
+    bot.slack.add(a)
+    bot.slack.holdNext("post")  // the answer to a stays in flight
+    let loop = bot.loop!
+    let tick = Task { @BotActor in try await loop.tick() }
+    await bot.slack.whenHeld("post")
+    let c = bot.message(ts: "1700000300.000100", threadTs: a.ts, text: "<@U0FAKEOWNER> 하나 더 물어보면요")
+    bot.slack.add(c)
+    bot.loop.onSignal(SignalRef(channel: c.channel, ts: c.ts, threadTs: a.ts))
+    for _ in 0..<2000 where bot.loop.answersWaiting == 0 { await Task.yield() }
+    #expect(bot.loop.answersWaiting == 1, "c waits for a's answer; its thread was read without a's reply")
+    bot.slack.release("post")
+    await bot.loop.drained()
+    _ = try await tick.value
+    #expect(bot.llm.answerRequests.count == 2)
+    let prompt = try #require(bot.llm.answerRequests.last?.prompt)
+    #expect(
+      jsIncludes(
+        prompt,
+        "<already_posted>\nAfter the latest message, before you saw it, you already posted this in the same conversation:\n- 넵 staging은 여기예요\n</already_posted>"),
+      "\(prompt)")
+    let first = try #require(bot.llm.answerRequests.first?.prompt)
+    #expect(!jsIncludes(first, "<already_posted>"), "nothing was posted after a")
   }
 
   @Test("an answer that took over 30 s is dropped when the owner answered meanwhile")

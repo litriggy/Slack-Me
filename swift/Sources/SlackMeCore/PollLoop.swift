@@ -101,6 +101,8 @@ public final class PollLoop {
     var wait = 0
   }
   private var spans: [String: AnswerSpans] = [:]
+  /// When an answer last posted in each conversation (PollLoop.conversation): a thread read before then is stale.
+  private var lastPostAt: [String: Int] = [:]
   /// Answers waiting for their turn now (tests).
   var answersWaiting: Int { gate.waiting }
   /// Answers running now (tests).
@@ -712,6 +714,16 @@ public final class PollLoop {
     let startedAt = clock.nowMs()
     // Only someone else's message can be "already answered by him": his own self-mention asks the bot to act.
     let fromOwner = jsStrictEquals(m.user, approver)
+    // What came after the message: whether the same person went on (one answer, to their last message), and what this
+    // bot already posted after it (another answer did, while this one waited).
+    let after = conv.filter { jsCompare($0.ts, m.ts) > 0 }.sorted { jsCompare($0.ts, $1.ts) < 0 }
+    let burst = CoreText.burst(
+      reason: reason, requester: m.user, ownerId: approver, messageTs: m.ts, later: after.map { (user: $0.user, ts: $0.ts, text: $0.text) })
+    let repliedAfter = after.filter { isOwnReply($0) }.map(\.text)
+    let together = CoreText.goesOnFrom(
+      reason: reason, requester: m.user, ownerId: approver, messageTs: m.ts,
+      text: m.text,
+      earlier: conv.filter { jsCompare($0.ts, m.ts) < 0 }.sorted { jsCompare($0.ts, $1.ts) < 0 }.map { (user: $0.user, ts: $0.ts, text: $0.text) })
     let track = AnswerTrack()
     let channel = m.channel
     let res = try await core.respond(
@@ -724,7 +736,8 @@ public final class PollLoop {
         },
         // A reaction, not a reply: it neither marks the thread active nor counts as the first answer.
         react: { [weak self] in try await self?.react(channel, m.ts) },
-        ownerAnswered: !fromOwner && Trigger.ownerAnsweredAfter(conversation(conv), messageTs: m.ts, ownerId: approver, posted: posted)))
+        ownerAnswered: !fromOwner && Trigger.ownerAnsweredAfter(conversation(conv), messageTs: m.ts, ownerId: approver, posted: posted),
+        burst: burst, repliedAfter: repliedAfter, together: together))
     // A deep answer takes minutes: if he answered it himself meanwhile, his reply stands. Never for his own requests,
     // never when it carries an approval request.
     var posts = res.posts
@@ -738,6 +751,15 @@ public final class PollLoop {
       status = .skipped
       note = "owner-answered-late"
     }
+    // A quick answer gets the 🤖 too, once it is sure to be posted (a deep one got it before its model run); it goes on
+    // beside the posts, and a failure only logs.
+    var quickReaction: Task<Void, Never>?
+    if res.route == Route.Kind.quick.rawValue, status == .posted, !posts.isEmpty {
+      let log = self.log
+      quickReaction = Task { @BotActor [weak self] in
+        do { try await self?.react(channel, m.ts) } catch { log.write("answer", "🤖 반응 실패:", jsSlice(jsMessage(error), 0, 160)) }
+      }
+    }
     let postFrom = clock.nowMs()
     for p in posts {
       do {
@@ -748,6 +770,12 @@ public final class PollLoop {
       } catch {
         log.write("post", "게시 실패 \(m.channel) \(threadTs):", jsMessage(error))
       }
+    }
+    await quickReaction?.value
+    if track.firstAt != nil {
+      let now = clock.nowMs()
+      lastPostAt = lastPostAt.filter { now - $0.value < 3_600_000 }
+      lastPostAt[Self.conversation(m)] = now
     }
     if let first = track.firstAt, Self.capped.contains(reason) { repliesByThread[JSKey(capKey), default: []].append(first) }
     // Where the time went besides the answer itself (that one is on the answer line): the direct reads, the wait for
@@ -993,7 +1021,7 @@ public final class PollLoop {
         return
       }
       let read = clock.nowMs() - readFrom
-      let started = startAnswer(key, m, prefetched: thread, failed: { [self] error in
+      let started = startAnswer(key, m, prefetched: thread, readAt: readFrom, failed: { [self] error in
         log.write("signal", "\(key) 처리 실패 — 검색으로 확인:", jsSlice(jsMessage(error), 0, 160))
         requestTick()
       })
@@ -1009,19 +1037,24 @@ public final class PollLoop {
   /// whichever path gets there first. Marked here, before anything waits, so an answer that failed is not tried again
   /// by the other path. It takes its place in line at once and runs in its own task when the gate lets it: handle(),
   /// then `failed` if that threw, then `over` (both before its place is given up). nil: already taken.
+  /// `prefetched`: the thread as read at `readAt` (default: now); dropped when an answer posted in the conversation since.
   @discardableResult
   func startAnswer(
-    _ key: String, _ m: SlackMessage, prefetched: [SlackMessage]? = nil, failed: @escaping @BotActor (any Error) -> Void,
+    _ key: String, _ m: SlackMessage, prefetched: [SlackMessage]? = nil, readAt: Int? = nil, failed: @escaping @BotActor (any Error) -> Void,
     over: @escaping @BotActor () -> Void = {}
   ) -> Task<Void, Never>? {
     if exactHandled.contains(key) { return nil }
     exactHandled.insert(key)
-    let ticket = gate.enqueue(.answer(conversation: Self.conversation(m)))
+    let conversation = Self.conversation(m)
+    let ticket = gate.enqueue(.answer(conversation: conversation))
     let queuedAt = clock.nowMs()
+    let readAt = readAt ?? queuedAt
     let task = Task { @BotActor [self] in
       await gate.wait(ticket)
       spans[key, default: AnswerSpans()].wait += clock.nowMs() - queuedAt
-      do { try await handle(m, prefetched: prefetched) } catch { failed(error) }
+      // An answer in the same conversation posted after the thread was read: read it again, so this answer sees it.
+      let thread = (lastPostAt[conversation] ?? Int.min) >= readAt ? nil : prefetched
+      do { try await handle(m, prefetched: thread) } catch { failed(error) }
       over()
       gate.release(ticket)
       answerTasks[key] = nil

@@ -117,6 +117,54 @@ public enum CoreText {
     }
   }
 
+  /// How long after a message the same person's next one still counts as going on with it.
+  public static let burstWindowSec = 90.0
+
+  /// Emoji shortcodes (":pray:") and Slack mentions ("<@U…>"); every other character that is not a letter or a digit goes too.
+  private static let emojiCode = JSRegex(#":[a-z0-9_+'-]+:|<[@#!][^>]*>"#, "g")
+  /// A closing line once that is gone: thanks, an acknowledgement, a "please", laughter.
+  private static let closingWords = JSRegex(
+    #"^(?:감사(?:합니다|해요|드립니다|드려요|요)?|고맙(?:습니다|아요)|고마워요?|땡큐|ㄱㅅ|ㄳ|thanks?|thankyou|thx|ty|넵|네|넹|옙|예|ㅇㅋ|오케이|ok|okay|잘?부탁(?:드립니다|드려요|합니다|해요)|수고(?:하세요|하셨습니다|하셨어요|많으셨습니다)|ㅎ|ㅋ|ㅠ|ㅜ)+$"#)
+
+  /// A line that asks and tells nothing: a thanks, an acknowledgement, a "please", laughter or only emoji. After one,
+  /// the message before it is answered on its own (the scope gate reads such a line alone as chit-chat).
+  public static func isFiller(_ text: String) -> Bool {
+    let letters = String(jsToLowerCase(emojiCode.replace(text, with: "")).filter { $0.isLetter || $0.isNumber })
+    return letters.isEmpty || closingWords.test(letters)
+  }
+
+  /// Whether `next` goes on from the same person's message at `fromTs`: theirs, within burstWindowSec, @-mentioning no
+  /// one but the owner, and more than a closing line (isFiller).
+  static func goesOn(fromTs: String, next: (user: String, ts: String, text: String), requester: String, ownerId: String) -> Bool {
+    jsStrictEquals(next.user, requester) && jsNumber(next.ts) - jsNumber(fromTs) <= burstWindowSec
+      && mentionedIds(next.text).allSatisfy { jsStrictEquals($0, ownerId) } && !isFiller(next.text)
+  }
+  /// Whether someone else's passive message (a thread reply or a DM) is one of several they sent in a row: the very
+  /// next line of the conversation is theirs too, within burstWindowSec, and @-mentions no one but the owner. Then only
+  /// that later message is answered, with this one in its context. `later`: the conversation after the message, in
+  /// order, the bot's posts too (they are the owner's lines: a reply between them ends the run).
+  public static func burst(reason: TriggerReason, requester: String, ownerId: String, messageTs: String, later: [(user: String, ts: String, text: String)]) -> Bool {
+    guard [.thread, .followup, .dm].contains(reason), !jsStrictEquals(requester, ownerId), let next = later.first else { return false }
+    return goesOn(fromTs: messageTs, next: next, requester: requester, ownerId: ownerId)
+  }
+
+  /// How many of the same person's passive messages right before this one it goes on from: the ones skipped as a burst,
+  /// each going on to the next (goesOn), nobody else's line between. `text`: the message's own; `earlier`: the
+  /// conversation before it, in order.
+  public static func goesOnFrom(
+    reason: TriggerReason, requester: String, ownerId: String, messageTs: String, text: String, earlier: [(user: String, ts: String, text: String)]
+  ) -> Int {
+    guard [.thread, .followup, .dm].contains(reason), !jsStrictEquals(requester, ownerId) else { return 0 }
+    var count = 0
+    var next = (user: requester, ts: messageTs, text: text)
+    for x in earlier.reversed() {
+      guard jsStrictEquals(x.user, requester), goesOn(fromTs: x.ts, next: next, requester: requester, ownerId: ownerId) else { break }
+      count += 1
+      next = x
+    }
+    return count
+  }
+
   /// `x.toFixed(digits)` for log lines: JSCompat's jsToFixed (one implementation, vectored).
   public static func toFixed(_ x: Double, _ digits: Int) -> String { jsToFixed(x, digits) }
 
@@ -148,9 +196,18 @@ public struct RespondInput: Sendable {
   public var react: (@BotActor @Sendable () async throws -> Void)?
   /// The owner already replied after this message in its thread or DM: mark it seen and stay out.
   public var ownerAnswered: Bool
+  /// The same person went on right after this message (CoreText.burst): mark it seen and stay out; their last message
+  /// is answered, with this one in its context.
+  public var burst: Bool
+  /// This bot's own posts in the conversation after this message (another answer posted them while this one waited).
+  public var repliedAfter: [String]
+  /// How many of the same person's messages right before this one it goes on from (CoreText.goesOnFrom): the scope
+  /// gate, the router and the answer take them as one message.
+  public var together: Int
   public init(
     channel: String, threadTs: String, messageTs: String, requester: String, reason: TriggerReason, thread: [ThreadLine],
-    react: (@BotActor @Sendable () async throws -> Void)? = nil, ownerAnswered: Bool = false
+    react: (@BotActor @Sendable () async throws -> Void)? = nil, ownerAnswered: Bool = false, burst: Bool = false, repliedAfter: [String] = [],
+    together: Int = 0
   ) {
     self.channel = channel
     self.threadTs = threadTs
@@ -160,6 +217,9 @@ public struct RespondInput: Sendable {
     self.thread = thread
     self.react = react
     self.ownerAnswered = ownerAnswered
+    self.burst = burst
+    self.repliedAfter = repliedAfter
+    self.together = together
   }
 }
 
@@ -325,6 +385,11 @@ public final class Core {
       log.write("answer", "주인이 이미 답함 · 건너뜀 \(input.channel) \(input.messageTs)")
       return RespondResult(status: .skipped, note: "owner-answered")
     }
+    // They went on right away: one answer, to their last message, which has this one in its context.
+    if input.burst {
+      log.write("answer", "같은 사람이 이어서 보냄 · 마지막 메시지에서 함께 답함 \(input.channel) \(input.messageTs)")
+      return RespondResult(status: .skipped, note: "burst")
+    }
     // It @-mentions only other people: theirs, decided without a model run.
     if let latest = input.thread.last(where: { $0.ts == input.messageTs }),
       CoreText.forOthersOnly(reason: input.reason, requester: input.requester, ownerId: approverUserId, ownerName: approverName, text: latest.text)
@@ -347,8 +412,17 @@ public final class Core {
     let specs = cfg.repos
     let maxAgeSec = cfg.repoMaxAgeSec
     let headsTask = Task { @BotActor in try await syncer.sync(specs, maxAgeSec: maxAgeSec, force: false) }
-    async let verdictRun = Scope.classify(convo: convo, approverName: approverName, renderedSystem: prompts.scopeSystem, engine: quick, log: log)
-    async let routeRun = Router.route(convo: routeConvo, ownerName: approverName, renderedSystem: prompts.routeSystem, model: cfg.answer.routerModel, engine: quick, log: log)
+    // The scope gate reads a run as one message: the same person's lines it goes on from, joined with the latest.
+    var scopeConvo = convo
+    let run = input.thread.suffix(input.together + 1)
+    if input.together > 0, let last = run.last, run.count > 1, run.allSatisfy({ $0.user == last.user && !$0.isBot && !$0.otherBot }) {
+      let head = input.thread.dropLast(run.count).map { t in "\(t.isBot ? "(bot) " : t.otherBot ? "(other bot) " : "")\(t.user): \(t.text)" }
+      scopeConvo = (head + ["\(last.user): " + run.map(\.text).joined(separator: "\n")]).joined(separator: "\n")
+    }
+    async let verdictRun = Scope.classify(convo: scopeConvo, approverName: approverName, renderedSystem: prompts.scopeSystem, engine: quick, log: log)
+    async let routeRun = Router.route(
+      convo: routeConvo, ownerName: approverName, renderedSystem: prompts.routeSystem, model: cfg.answer.routerModel, engine: quick, log: log,
+      together: input.together)
     let (verdict, route) = await (verdictRun, routeRun)
     let gatedAt = clock.nowMs()
     if verdict != .inScope {
@@ -385,7 +459,8 @@ public final class Core {
     let costUsd: Double?
     do {
       let prompt = AnswerPrompt.build(
-        thread: input.thread, heads: heads, trigger: input.reason.rawValue, ownerName: approverName, samples: knowledge?.voiceSamples(10) ?? [])
+        thread: input.thread, heads: heads, trigger: input.reason.rawValue, ownerName: approverName, samples: knowledge?.voiceSamples(10) ?? [],
+        repliedAfter: input.repliedAfter, together: input.together)
       let r = try await answerEngine.answer(
         AnswerRequest(prompt: prompt, system: prompts.answerSystem, model: model, effort: deep ? a.deepEffort : a.quickEffort, timeoutSec: a.timeoutSec, packTools: true))
       raw = r.text

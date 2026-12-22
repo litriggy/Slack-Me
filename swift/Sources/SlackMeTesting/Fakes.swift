@@ -87,6 +87,8 @@ public final class FakeSlack: SlackReader, SlackPoster, Sendable {
   public init(ownerId: String = "U0FAKEOWNER") { self.ownerId = ownerId }
 
   public func add(_ m: SlackMessage) { state.withLock { $0.messages.append(m) } }
+  /// Where later posts' timestamps start, in millionths (1_700_000_500_000_000 is "1700000500.000000").
+  public func postTsFrom(_ n: Int) { state.withLock { $0.nextTs = n } }
   public func setReactions(channel: String, ts: String, _ r: [Reaction]) { state.withLock { $0.reactions["\(channel):\(ts)"] = r } }
   /// The next call of `method` ("search", "readThread", "post"…) throws `error`.
   public func failNext(_ method: String, _ error: any Error) { state.withLock { $0.failNext[method] = error } }

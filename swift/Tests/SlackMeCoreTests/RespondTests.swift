@@ -10,12 +10,12 @@ private func line(_ user: String, _ text: String, _ ts: String, bot: Bool = fals
 private func ask(
   _ core: Core, reason: TriggerReason = .mention, requester: String = "U0FAKECOLL1", text: String = "<@U0FAKEOWNER> staging 주소가 뭐예요?",
   ts: String = "1700000100.000100", thread: [ThreadLine]? = nil, react: (@BotActor @Sendable () async throws -> Void)? = nil,
-  ownerAnswered: Bool = false
+  ownerAnswered: Bool = false, burst: Bool = false, together: Int = 0
 ) async throws -> RespondResult {
   try await core.respond(
     RespondInput(
       channel: "C0FAKECHAN1", threadTs: ts, messageTs: ts, requester: requester, reason: reason, thread: thread ?? [line("colleague-FAKE", text, ts)], react: react,
-      ownerAnswered: ownerAnswered))
+      ownerAnswered: ownerAnswered, burst: burst, together: together))
 }
 
 /// Records the reaction and the answer run in order.
@@ -239,6 +239,91 @@ struct RespondTests {
     let mention = try await ask(core, ts: "1700001100.000100")
     #expect(mention.status == .posted)
     #expect(llm.answerRequests.count == 1)
+  }
+
+  @Test("they went on right away: the earlier message is claimed and skipped before any model run or reaction")
+  func burstSkip() async throws {
+    let root = try TempDataRoot()
+    defer { root.remove() }
+    let llm = FakeLLM()
+    llm.gates()
+    let core = try makeCore(root, llm: llm)
+    let reacted = Order()
+    let r = try await ask(core, reason: .thread, text: "Alex 캐시 설정 한번 봐주세요", react: { reacted.add("react") }, burst: true)
+    #expect(r == RespondResult(status: .skipped, note: "burst"))
+    #expect(llm.quickRequests.isEmpty && llm.answerRequests.isEmpty && reacted.all.isEmpty)
+    #expect(try await ask(core, reason: .thread, burst: true).status == .duplicate, "claimed: the next tick does not try it again")
+  }
+
+  @Test("burst and goesOnFrom: the same person's lines next to each other, within 90 s, for passive replies and DMs only, never his own")
+  func burstRules() {
+    let me = "U0FAKECOLL1", owner = "U0FAKEOWNER", ts = "1700000100.000100"
+    func burst(_ later: [(user: String, ts: String, text: String)], reason: TriggerReason = .thread, requester: String = "U0FAKECOLL1") -> Bool {
+      CoreText.burst(reason: reason, requester: requester, ownerId: owner, messageTs: ts, later: later)
+    }
+    #expect(burst([(user: me, ts: "1700000104.000100", text: "로그도 붙였어요")]))
+    #expect(burst([(user: me, ts: "1700000189.000100", text: "<@U0FAKEOWNER> 이것도요")], reason: .dm), "within 90 s, mentioning only the owner")
+    #expect(burst([(user: me, ts: "1700000104.000100", text: "그리고요")], reason: .followup))
+    #expect(!burst([(user: me, ts: "1700000191.000100", text: "늦게")]), "past 90 s")
+    #expect(!burst([(user: "U0FAKEPAT1", ts: "1700000104.000100", text: "저도요"), (user: me, ts: "1700000105.000100", text: "네")]), "someone came between")
+    #expect(!burst([(user: me, ts: "1700000104.000100", text: "<@U0FAKEPAT1> 이것도 봐줘")]), "the next one is for someone else")
+    #expect(!burst([(user: me, ts: "1700000104.000100", text: "네")], reason: .mention) && !burst([(user: me, ts: "1700000104.000100", text: "네")], reason: .question))
+    #expect(!burst([(user: owner, ts: "1700000104.000100", text: "그리고")], requester: owner), "never his own")
+    #expect(!burst([]))
+    for closing in ["감사합니다!", "넵넵 감사합니다~", "부탁드려요 :pray:", "🙏", "ㅎㅎ", "", "<@U0FAKEOWNER> 감사합니다!"] {
+      #expect(!burst([(user: me, ts: "1700000104.000100", text: closing)]), "a closing line does not hold the message back: \(closing)")
+    }
+    func on(_ earlier: [(user: String, ts: String, text: String)], text: String = "로그도 붙였어요", reason: TriggerReason = .thread, requester: String = "U0FAKECOLL1") -> Int {
+      CoreText.goesOnFrom(reason: reason, requester: requester, ownerId: owner, messageTs: ts, text: text, earlier: earlier)
+    }
+    let a = (user: me, ts: "1700000040.000100", text: "캐시 설정 봐주세요"), b = (user: me, ts: "1700000099.000100", text: "그리고 이것도요")
+    #expect(on([a, b]) == 2, "a chain, each within 90 s of the next")
+    #expect(on([(user: me, ts: "1700000001.000100", text: "캐시 설정 봐주세요"), b]) == 1, "the chain breaks past 90 s")
+    #expect(on([a, (user: me, ts: "1700000099.000100", text: "감사합니다!")]) == 1, "the line before a closing one was answered on its own")
+    #expect(on([a, b], text: "감사합니다!") == 0, "a closing line goes on from nothing: it is read alone")
+    #expect(on([a, (user: me, ts: "1700000099.000100", text: "<@U0FAKEPAT1> 이건 봐주세요")]) == 1, "a line for someone else ends the run")
+    #expect(on([(user: me, ts: "1700000090.000100", text: "a"), (user: "U0FAKEPAT1", ts: "1700000095.000100", text: "b")]) == 0, "someone else's line is last")
+    #expect(on([b], reason: .mention) == 0 && on([(user: owner, ts: "1700000099.000100", text: "그리고")], requester: owner) == 0)
+  }
+
+  @Test("isFiller: thanks, acknowledgements, a closing please, laughter and emoji only; anything with content is not")
+  func fillerLines() {
+    for s in [
+      "감사합니다!", "감사해요~", "넵넵 감사합니다", "고마워요 ㅎㅎ", "thanks!", "Thank you", ":pray:", "🙏🙏", "ㅋㅋㅋ", "부탁드립니다", "넵!", " ",
+      "<@U0FAKEOWNER> 감사합니다!", "잘 부탁드립니다~", "수고하셨습니다!",
+    ] {
+      #expect(CoreText.isFiller(s), "\(s)")
+    }
+    for s in ["로그도 붙였어요", "감사합니다! 근데 하나만 더요", "1", "https://example.com/pr/7", "ok 7번 PR도요", "네 그 브랜치요"] {
+      #expect(!CoreText.isFiller(s), "\(s)")
+    }
+  }
+
+  @Test("a run of the same person's messages reaches the scope gate as one message, their lines joined")
+  func scopeReadsTheRun() async throws {
+    let root = try TempDataRoot()
+    defer { root.remove() }
+    let llm = FakeLLM()
+    llm.gates()
+    let core = try makeCore(root, llm: llm)
+    let thread = [
+      line("Pat", "배포 끝났어요", "1700000090.000100"), line("colleague-FAKE", "캐시 설정 한번 봐주세요", "1700000099.000100"),
+      line("colleague-FAKE", "로그도 붙였어요", "1700000100.000100"),
+    ]
+    _ = try await ask(core, reason: .thread, thread: thread, together: 1)
+    let scope = try #require(llm.quickRequests.first { $0.prompt.hasSuffix("Classify the latest message.") }?.prompt)
+    #expect(
+      scope == "<slack_thread>\nPat: 배포 끝났어요\ncolleague-FAKE: 캐시 설정 한번 봐주세요\n로그도 붙였어요\n</slack_thread>\nClassify the latest message.",
+      "\(scope)")
+    let alone = try await { () -> String in
+      let llm2 = FakeLLM()
+      llm2.gates()
+      let root2 = try TempDataRoot()
+      defer { root2.remove() }
+      _ = try await ask(try makeCore(root2, llm: llm2), reason: .thread, thread: thread)
+      return try #require(llm2.quickRequests.first { $0.prompt.hasSuffix("Classify the latest message.") }?.prompt)
+    }()
+    #expect(jsIncludes(alone, "colleague-FAKE: 캐시 설정 한번 봐주세요\ncolleague-FAKE: 로그도 붙였어요\n"), "without a run, lines stay apart")
   }
 
   @Test("an answer run that fails: the error text for explicit calls, silence for passive ones")
