@@ -33,12 +33,9 @@ public struct Config: Sendable {
   public struct Watcher: Sendable, Equatable { public var enabled: Bool }
   public struct PersonaSettings: Sendable, Equatable { public var learnVoice: Bool }
   public struct Scope: Sendable, Equatable {
+    /// The reply to a personal question asked straight at the owner ("" = the pack's text, else the default).
     public var refusal: String
-    public var offTopicRefusal: String
-    public init(refusal: String, offTopicRefusal: String) {
-      self.refusal = refusal
-      self.offTopicRefusal = offTopicRefusal
-    }
+    public init(refusal: String) { self.refusal = refusal }
   }
   public struct Repo: Sendable, Equatable {
     public var name: String

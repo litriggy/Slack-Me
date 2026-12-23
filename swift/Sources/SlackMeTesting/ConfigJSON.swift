@@ -19,7 +19,7 @@ extension Config {
     o["slack"] = ["workspaceUrl": .string(slack.workspaceUrl)]
     o["watcher"] = ["enabled": .bool(watcher.enabled)]
     o["persona"] = ["learnVoice": .bool(persona.learnVoice)]
-    o["scope"] = ["refusal": .string(scope.refusal), "offTopicRefusal": .string(scope.offTopicRefusal)]
+    o["scope"] = ["refusal": .string(scope.refusal)]
     o["repos"] = .array(repos.map { ["name": .string($0.name), "slug": .string($0.slug), "branch": .string($0.branch)] })
     o["repoMaxAgeSec"] = int(repoMaxAgeSec)
     o["repoRefreshIntervalSec"] = int(repoRefreshIntervalSec)

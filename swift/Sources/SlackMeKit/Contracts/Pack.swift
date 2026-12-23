@@ -149,7 +149,7 @@ public struct MCPBundle: Sendable, Equatable {
 public struct PackDescription: Sendable, Equatable {
   /// {{>slot}} wording, in order.
   public var slots: [(key: String, text: String)]
-  /// Fixed texts (packText keys: refusalPersonal, refusalOffTopic, reviewRepoLabel, decisionsTitle…).
+  /// Fixed texts (packText keys: refusalPersonal, reviewRepoLabel, decisionsTitle…).
   public var texts: [(key: String, text: String)]
   /// flags(cfg) with this install's config.
   public var flags: PersonaFlags

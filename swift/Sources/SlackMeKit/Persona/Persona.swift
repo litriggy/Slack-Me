@@ -2,13 +2,12 @@
 ///   {{>slot}}                    a named passage: the pack's wording, else PromptTemplates.slotDefaults
 ///   {{#flag}}…{{/flag}}          kept only when that feature is on (review, actions, + every flag a pack adds)
 ///   {{token}}                    principal tokens (name, NAME, role, he/him/his…, nameI, patternsSentence…) and
-///                                config tokens (refusalPersonal, refusalOffTopic, reviewLinks, reviewRepo, reviewScope)
+///                                config tokens (refusalPersonal, reviewLinks, reviewRepo, reviewScope)
 /// An unknown slot, flag or token throws ("persona: unknown token x"). Values are inserted literally.
 public typealias PersonaFlags = [String: Bool]
 
 public enum Persona {
   public static let defaultRefusalPersonal = "이 봇은 업무 질문에만 답합니다. 개인 정보나 개인 프로젝트에 관한 내용은 어떤 사유로도 답하지 않습니다."
-  public static let defaultRefusalOffTopic = "이 봇은 업무 관련 질문에만 답합니다."
 
   /// SLOT_DEFAULTS by key.
   public static let slotDefaults: [String: String] = Dictionary(uniqueKeysWithValues: PromptTemplates.slotDefaults.map { ($0.key, $0.text) })
@@ -87,14 +86,14 @@ public enum Persona {
     ]
   }
 
-  /// The tokens from the config (scope replies: config, else the pack's text, else the generic sentence; the review
-  /// allowlist in words). `packTexts` = describe's `texts`.
+  /// The tokens from the config (the personal refusal: config, else the pack's text, else the generic sentence; the
+  /// review allowlist in words). `packTexts` = describe's `texts`.
   public static func configTokens(_ cfg: Config?, packTexts: [String: String] = [:]) -> [(key: String, value: String)] {
-    configTokens(refusal: cfg?.scope.refusal, offTopicRefusal: cfg?.scope.offTopicRefusal, reviewRepos: cfg?.review.repos ?? [], packTexts: packTexts)
+    configTokens(refusal: cfg?.scope.refusal, reviewRepos: cfg?.review.repos ?? [], packTexts: packTexts)
   }
 
-  /// The same from the three config values it reads (nil refusals = no config).
-  public static func configTokens(refusal: String?, offTopicRefusal: String?, reviewRepos repos: [String], packTexts: [String: String] = [:]) -> [(key: String, value: String)] {
+  /// The same from the two config values it reads (nil refusal = no config).
+  public static func configTokens(refusal: String?, reviewRepos repos: [String], packTexts: [String: String] = [:]) -> [(key: String, value: String)] {
     var owners: [String] = []
     for r in repos {
       let o = jsSplit(r, "/")[0]
@@ -102,10 +101,8 @@ public enum Persona {
     }
     let one = owners.count == 1 ? owners[0] : ""
     let personal = jsTrim(refusal ?? "")
-    let offTopic = jsTrim(offTopicRefusal ?? "")
     return [
       ("refusalPersonal", !personal.isEmpty ? personal : packTexts["refusalPersonal"] ?? defaultRefusalPersonal),
-      ("refusalOffTopic", !offTopic.isEmpty ? offTopic : packTexts["refusalOffTopic"] ?? defaultRefusalOffTopic),
       ("reviewLinks", !one.isEmpty ? "github.com/\(one)/…" : repos.map { "github.com/" + trailingStar.replace($0, with: "/…") }.joined(separator: ", ")),
       ("reviewRepo", !one.isEmpty ? "\(one)/<repo>" : "<owner>/<repo>"),
       ("reviewScope", !one.isEmpty ? one : repos.joined(separator: ", ")),
@@ -188,7 +185,6 @@ public struct PersonaContext: Sendable {
     try Persona.render(template, principal: principal, flags: flags, configTokens: configTokens, slots: slots)
   }
 
-  /// The scope gate's fixed replies (scope.ts REFUSAL_PERSONAL / REFUSAL_OFF_TOPIC).
+  /// The scope gate's fixed reply to a personal question asked straight at the owner (nothing else is refused).
   public var refusalPersonal: String { configTokens.first { $0.key == "refusalPersonal" }?.value ?? Persona.defaultRefusalPersonal }
-  public var refusalOffTopic: String { configTokens.first { $0.key == "refusalOffTopic" }?.value ?? Persona.defaultRefusalOffTopic }
 }

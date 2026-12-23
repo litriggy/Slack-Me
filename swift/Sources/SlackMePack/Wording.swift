@@ -62,7 +62,7 @@ public struct Wording: Sendable, Equatable {
 
   /// The {{token}} names a slot may use: the principal's and the config's (Persona).
   static var knownTokens: Set<String> {
-    Set(Persona.tokens(Config.Principal()).map { $0.key } + Persona.configTokens(refusal: nil, offTopicRefusal: nil, reviewRepos: []).map { $0.key })
+    Set(Persona.tokens(Config.Principal()).map { $0.key } + Persona.configTokens(refusal: nil, reviewRepos: []).map { $0.key })
   }
 
   /// The file's text → the wording, or what is wrong with it (the first problem, "path: why").
@@ -121,7 +121,7 @@ public struct Wording: Sendable, Equatable {
     // Each slot rendered as the bot will (every flag on, then every flag off): an unclosed, stray or nested section —
     // which the renderer would leave in the prompt as text — is refused here instead.
     let flagsAll = flagNames.union(coreFlags)
-    let configTokens = Persona.configTokens(refusal: nil, offTopicRefusal: nil, reviewRepos: [])
+    let configTokens = Persona.configTokens(refusal: nil, reviewRepos: [])
     for (k, s) in slots {
       for on in [true, false] {
         let out: String

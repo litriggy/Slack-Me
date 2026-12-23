@@ -59,7 +59,7 @@ struct PersonaTests {
   @Test("persona: the review allowlist and the refusal sentence come from the config")
   func allowlistAndRefusal() throws {
     var own = fixtureCfg
-    own.scope = .init(refusal: "업무 질문만 받아요.", offTopicRefusal: "")
+    own.scope = .init(refusal: "업무 질문만 받아요.")
     own.review.repos = ["acme-FAKE/*"]
     var flags = NONE
     flags["review"] = true
@@ -76,11 +76,22 @@ struct PersonaTests {
     #expect(Persona.configTokens(own).first { $0.key == "refusalPersonal" }?.value == "업무 질문만 받아요.")
   }
 
+  // A config from before the off-topic refusal went away still loads (its scope.offTopicRefusal is dropped like any
+  // unknown key), and a pack's old refusalOffTopic text changes nothing: only personal questions get a refusal.
+  @Test("persona: an old scope.offTopicRefusal and a pack's refusalOffTopic text are ignored")
+  func oldOffTopicRefusal() throws {
+    let cfg = try ConfigLoader.parse(text: #"{"scope":{"refusal":"업무 질문만 받아요.","offTopicRefusal":"업무만 받아요."}}"#)
+    #expect(cfg.scope == .init(refusal: "업무 질문만 받아요."))
+    let tokens = Persona.configTokens(cfg, packTexts: ["refusalOffTopic": "업무 관련 질문만 받아요."])
+    #expect(tokens.map(\.key) == ["refusalPersonal", "reviewLinks", "reviewRepo", "reviewScope"])
+    #expect(tokens.first?.value == "업무 질문만 받아요.")
+  }
+
   // persona: the generic scope keeps the personal-info refusal
   @Test("persona: the generic scope keeps the personal-info refusal")
   func genericScope() throws {
     var cfg = fixtureCfg
-    cfg.scope = .init(refusal: "", offTopicRefusal: "")
+    cfg.scope = .init(refusal: "")
     let out = try persona("{{>scope}}", ALEX, NONE, cfg: cfg, slots: Persona.slotDefaults)
     #expect(JSRegex("^- Scope: ONLY the team's work").test(out))
     #expect(JSRegex(#"reply exactly: "[^"]+개인 정보나 개인 프로젝트에 관한 내용은 어떤 사유로도 답하지 않습니다\.""#).test(out))
@@ -130,7 +141,7 @@ private func flags(_ v: JSONValue?) -> PersonaFlags {
 private func cfgTokens(_ v: JSONValue?, packTexts: [String: String] = [:]) -> [(key: String, value: String)] {
   guard let v, !v.isNull else { return Persona.configTokens(nil, packTexts: packTexts) }
   return Persona.configTokens(
-    refusal: v["scope"]?["refusal"]?.stringValue, offTopicRefusal: v["scope"]?["offTopicRefusal"]?.stringValue,
+    refusal: v["scope"]?["refusal"]?.stringValue,
     reviewRepos: (v["review"]?["repos"]?.arrayValue ?? []).compactMap(\.stringValue), packTexts: packTexts)
 }
 
@@ -152,7 +163,7 @@ struct PersonaVectorTests {
       switch v.fn {
       case "template": return v.output
       case "slotDefaults": return .array(PromptTemplates.slotDefaults.map { [.string($0.key), .string($0.text)] })
-      case "refusalDefaults": return ["personal": .string(Persona.defaultRefusalPersonal), "offTopic": .string(Persona.defaultRefusalOffTopic)]
+      case "refusalDefaults": return ["personal": .string(Persona.defaultRefusalPersonal)]
       case "hasFinalConsonant": return .bool(Persona.hasFinalConsonant(v["name"]?.stringValue ?? ""))
       case "tokens": return .pairs(Persona.tokens(principal(v["principal"])))
       case "configTokens": return .pairs(cfgTokens(v["cfg"]))
@@ -175,7 +186,7 @@ struct PersonaVectorTests {
         return .string(try ctx.render(PromptTemplates.all.first { $0.name == v["name"]?.stringValue }!.text))
       case "refusals":
         let ctx = PersonaContext(cfg: fixtureCfg, env: BotEnv([:]))
-        return ["personal": .string(ctx.refusalPersonal), "offTopic": .string(ctx.refusalOffTopic)]
+        return ["personal": .string(ctx.refusalPersonal)]
       case "principal":
         let p = Persona.principal(fixtureCfg, env: BotEnv([:]))
         return ["name": .string(p.name), "role": .string(p.role), "roleShort": .string(p.roleShort), "pronoun": .string(p.pronoun.rawValue), "patterns": .strings(p.patterns)]

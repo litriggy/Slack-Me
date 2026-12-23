@@ -256,7 +256,7 @@ public struct RespondResult: Sendable, Equatable {
 }
 
 /// The rendered prompts and fixed replies the core uses (TS module constants ANSWER_SYSTEM_PROMPT, SCOPE_SYSTEM_PROMPT,
-/// ROUTE_SYSTEM, REFUSAL_PERSONAL, REFUSAL_OFF_TOPIC), from the persona built at start.
+/// ROUTE_SYSTEM, REFUSAL_PERSONAL), from the persona built at start.
 public struct CorePrompts: Sendable, Equatable {
   public var answerSystem: String
   /// The scope template rendered; {APPROVER} is filled per run.
@@ -264,13 +264,11 @@ public struct CorePrompts: Sendable, Equatable {
   /// The route template rendered; {OWNER} is filled per run.
   public var routeSystem: String
   public var refusalPersonal: String
-  public var refusalOffTopic: String
   public init(persona: PersonaContext) throws {
     answerSystem = try persona.render(PromptTemplates.answerSystem)
     scopeSystem = try persona.render(PromptTemplates.scope)
     routeSystem = try persona.render(PromptTemplates.route)
     refusalPersonal = persona.refusalPersonal
-    refusalOffTopic = persona.refusalOffTopic
   }
 }
 

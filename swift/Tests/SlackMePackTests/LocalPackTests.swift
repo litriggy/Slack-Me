@@ -250,6 +250,8 @@ struct LocalPackDescribeTests {
     }
     // The core's own flags (review, actions) and the principal's and config's tokens are fine in a slot.
     #expect(throws: Never.self) { try Wording.parse(#"{"slots":{"actions":"{{#review}}{{him}} {{name}} {{refusalPersonal}}{{/review}}{{#actions}}a{{/actions}}"}}"#).get() }
+    // A wording from before the off-topic refusal went away still loads: its refusalOffTopic text is never looked up.
+    #expect(throws: Never.self) { try Wording.parse(#"{"texts":{"refusalOffTopic":"업무 관련 질문만 받아요."}}"#).get() }
   }
 
   @Test("load asks each server with approval tools for its tools once, WITHOUT the secrets; a server without approval tools is never started")
