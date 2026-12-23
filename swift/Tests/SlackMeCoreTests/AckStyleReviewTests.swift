@@ -88,7 +88,14 @@ struct StyleTests {
     // Requests and updates for him get a one-line acknowledgement in his words, never when or how he'll do it; a
     // deadline or his time stays his; channel-wide posts and app notifications are nobody's ask.
     #expect(JSRegex(#"reply\s+with a short acknowledgement the way \w+ would \("앗 넵넵", "넵 확인했습니다"\), one line"#).test(prompts.answerSystem))
-    #expect(JSRegex(#"never when or how \w+'ll do it"#).test(prompts.answerSystem))
+    #expect(JSRegex(#"never when or how \w+'ll do it or whether it is done, and never what this reply can or cannot do"#).test(prompts.answerSystem))
+    // Personal is only someone's own life (personal info, résumé, personal projects) and credentials: a work request
+    // that names wallets, test accounts or coins, or asks for someone's time for a work meeting, is work.
+    #expect(JSRegex(#"personal: only a person's own life, not their work"#).test(prompts.scopeSystem))
+    #expect(JSRegex(#"their résumé or career history, their personal/side/hobby projects"#).test(prompts.scopeSystem))
+    #expect(JSRegex(#"the team's test and company accounts and\s+sending test coins to them are work"#).test(prompts.scopeSystem))
+    #expect(!JSRegex(#"personal wallets/bank accounts|choose the non in_scope class|schedule/whereabouts"#).test(prompts.scopeSystem))
+    #expect(!JSRegex(#"schedule, location, private life,\s+finances, accounts, opinions"#).test(prompts.answerSystem))
     #expect(JSRegex(#"commit to a deadline or \w+ time[\s\S]*?neither accept nor refuse[\s\S]*?output only <skip/>"#).test(prompts.answerSystem))
     #expect(JSRegex(#"is an update, notification or request for the whole channel \(an app's or a bot's\s+post too\)"#).test(prompts.answerSystem))
     #expect(JSRegex(#""to" "other":[\s\S]*?an update, announcement, request or notification for the whole channel"#).test(prompts.routeSystem))
