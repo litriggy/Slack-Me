@@ -14,9 +14,16 @@ public enum Log {
     var clock: any Clock = SystemClock()
   }
 
-  /// The line TS would print: `new Date().toISOString()`, `[scope]`, then every part, joined by single spaces.
+  /// `ISO [scope]`, then every part, joined by single spaces. A part's line breaks, with the spaces around them,
+  /// become one space: one call is always one line (a pretty-printed error used to show only as "[tick] 실패: [").
   public static func format(_ scope: String, _ parts: [String], nowMs: Int) -> String {
-    ([jsISOString(nowMs), "[\(scope)]"] + parts).joined(separator: " ")
+    ([jsISOString(nowMs), "[\(scope)]"] + parts.map(oneLine)).joined(separator: " ")
+  }
+
+  /// `s` with each line break and the spaces or tabs around it as one space (blank lines dropped).
+  public static func oneLine(_ s: String) -> String {
+    guard s.contains(where: \.isNewline) else { return s }
+    return s.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: " ")
   }
 
   /// Writes one log line.

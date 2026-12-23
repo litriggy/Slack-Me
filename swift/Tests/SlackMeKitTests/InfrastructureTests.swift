@@ -93,6 +93,13 @@ struct InfrastructureTests {
     #expect(Log.format("posted", ["기록 실패 (C1):", "x"], nowMs: 1_768_446_245_678) == "2026-01-15T03:04:05.678Z [posted] 기록 실패 (C1): x")
   }
 
+  @Test("log line format: a part's line breaks (and the spaces around them) become one space, so one call is one line")
+  func logOneLine() {
+    let zod = "[\n  {\n    \"code\": \"invalid_format\",\n    \"path\": [\n      \"messages\",\n      43\n    ]\n  }\n]"
+    #expect(Log.format("tick", ["실패:", zod], nowMs: 1_768_446_245_678) == #"2026-01-15T03:04:05.678Z [tick] 실패: [ { "code": "invalid_format", "path": [ "messages", 43 ] } ]"#)
+    #expect(Log.format("tick", ["a\r\n\r\n  b\t\n", "c"], nowMs: 1_768_446_245_678) == "2026-01-15T03:04:05.678Z [tick] a b c")
+  }
+
   @Test("JsonStore: atomic write as JSON.stringify(v, null, 2), mode 600, fallback on a broken file; SeenSet claims once")
   func stores() throws {
     let root = try TempDataRoot()

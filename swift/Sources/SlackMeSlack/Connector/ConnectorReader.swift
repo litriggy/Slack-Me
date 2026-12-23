@@ -8,7 +8,12 @@ public struct ConnectorReader: SlackReader {
   public let setup: ConnectorSetup
   public var format: TextFormat { .markdown }
 
-  public init(setup: ConnectorSetup) { self.setup = setup }
+  /// Where a read's notes go: the bot log ("[slack] …") unless a test captures them.
+  let log: @Sendable (String) -> Void
+  public init(setup: ConnectorSetup, log: @escaping @Sendable (String) -> Void = { Log.write("slack", $0) }) {
+    self.setup = setup
+    self.log = log
+  }
 
   /// mcpfetch.ts runMcp's timeout.
   public static let timeout = Duration.seconds(180)
@@ -71,9 +76,22 @@ public struct ConnectorReader: SlackReader {
     } catch let e as ProcessError {
       throw BotError("MCP 호출 실패: \(jsSlice(e.message, 0, 300))")  // TS: an unhandled spawn 'error' (crash)
     }
-    guard let j = ConnectorOutput.resultLine(r) else { throw BotError("MCP 호출 실패: \(jsSlice(ConnectorOutput.combined(r), 0, 300))") }
+    guard let j = ConnectorOutput.resultLine(r) else {
+      throw BotError("MCP 호출 실패: \(Self.noResult(output: ConnectorOutput.combined(r), timedOut: r.timedOut, exitCode: r.exitCode, signal: r.signal))")
+    }
     if j.isError { throw BotError(ConnectorOutput.errorText(j)) }
     return j.result
+  }
+
+  /// What a run without a result line left: its output, and why it ended when that says nothing (a search that ran
+  /// past the timeout used to log only "MCP 호출 실패: ").
+  public static func noResult(output: String, timedOut: Bool, exitCode: Int32?, signal: Int32?) -> String {
+    let out = jsSlice(output, 0, 300)
+    let empty = jsTrim(out).isEmpty
+    if timedOut { return "시간 초과 (\(timeout.components.seconds)초)" + (empty ? "" : ": \(out)") }
+    if !empty { return out }
+    if let signal { return "출력 없음 (signal \(signal))" }
+    return "출력 없음 (exit \(exitCode.map { String($0) } ?? "?"))"
   }
 
   private static func byTs(_ a: SlackMessage, _ b: SlackMessage) -> Double { jsCompare(a.ts, b.ts) < 0 ? -1 : 1 }
@@ -87,7 +105,8 @@ public struct ConnectorReader: SlackReader {
   /// 1:1 DMs sent to the approver (`to:me`, channel_types "im" — group DMs excluded).
   public func search(channels: [String], after: String, dms: Bool) async throws -> [SlackMessage] {
     let raw = try await runMcp(Self.searchPrompt(channels: channels, after: after, dms: dms), tools: ["slack_search_public_and_private"])
-    let parsed = try MCPParse.messages(try MCPParse.extractJson(raw))
+    let (parsed, recovered) = try MCPParse.searchMessages(try MCPParse.extractJson(raw))
+    if recovered > 0 { log("검색 결과 \(recovered)개: 모델이 잘못 옮긴 ts·thread_ts를 permalink에서 읽음") }
     var out: [SlackMessage] = []
     for m in parsed {
       // Never trust a channel the model names; only the permalink. DMs only as D… ids, only if enabled.

@@ -124,9 +124,19 @@ enum MCPParse {
   }
 
   /// z.object({ messages: z.array(Msg) }).parse(v).messages
-  static func messages(_ v: JSONValue) throws -> [MCPMessage] {
+  static func messages(_ v: JSONValue) throws -> [MCPMessage] { try parseMessages(v, fromLink: false).messages }
+
+  /// The same for a search, where an item's permalink is its identity (search takes the channel from the link and
+  /// drops an item whose ts is not in it): a ts or thread_ts the model garbled is read from the item's own message link
+  /// instead, and `recovered` counts those items. What the link cannot settle still fails the whole read (a message is
+  /// never skipped, so no cursor moves past one), and its issue says what came, as a shape only. Other reads never do
+  /// this: a link the model writes there may be another message's.
+  static func searchMessages(_ v: JSONValue) throws -> (messages: [MCPMessage], recovered: Int) { try parseMessages(v, fromLink: true) }
+
+  private static func parseMessages(_ v: JSONValue, fromLink: Bool) throws -> (messages: [MCPMessage], recovered: Int) {
     var issues: [JSONValue] = []
     var out: [MCPMessage] = []
+    var recovered = 0
     guard case let .object(root) = v else { throw ZodError(issues: [invalidType("object", v, [])]) }
     guard case let .array(items)? = root["messages"] else {
       throw ZodError(issues: [invalidType("array", root["messages"], ["messages"])])
@@ -137,12 +147,34 @@ enum MCPParse {
         issues.append(invalidType("object", item, base))
         continue
       }
-      let ts = string(o["ts"], base + ["ts"], regex: true, &issues)
+      var link: String?
+      if fromLink, case let .string(s)? = o["permalink"] { link = s }
+      let linkTs = link.flatMap { Permalink.ts(fromLink: $0) }
+      var fixed = false
+      let ts: String?
+      if let linkTs, !isTs(o["ts"]) {
+        ts = linkTs
+        fixed = true
+      } else {
+        let before = issues.count
+        ts = string(o["ts"], base + ["ts"], regex: true, &issues)
+        if fromLink, issues.count > before, case var .object(issue) = issues[before] {
+          issue["received"] = .string(shape(o["ts"]))
+          issue["permalink"] = .string(linkShape(o["permalink"]))
+          issues[before] = .object(issue)
+        }
+      }
       var thread: JSONValue?
       switch o["thread_ts"] {
       case nil: thread = nil
       case .null?: thread = .null
-      case let t?: thread = string(t, base + ["thread_ts"], regex: true, &issues).map { .string($0) }
+      case let t?:
+        if !isTs(t), let link, let linkTs, linkTs == ts {  // the link speaks only for its own message
+          thread = Permalink.threadTs(fromLink: link, ts: linkTs).map { .string($0) }
+          fixed = true
+        } else {
+          thread = string(t, base + ["thread_ts"], regex: true, &issues).map { .string($0) }
+        }
       }
       let user = defaulted(o["user"], base + ["user"], &issues)
       let userName = defaulted(o["user_name"], base + ["user_name"], &issues)
@@ -150,10 +182,33 @@ enum MCPParse {
       let permalink = defaulted(o["permalink"], base + ["permalink"], &issues)
       if let ts {
         out.append(MCPMessage(ts: ts, threadTs: thread, user: user, userName: userName, text: text, permalink: permalink))
+        if fixed { recovered += 1 }
       }
     }
     if !issues.isEmpty { throw ZodError(issues: issues) }
-    return out
+    return (out, recovered)
+  }
+
+  private static func isTs(_ v: JSONValue?) -> Bool {
+    if case let .string(s)? = v { return tsPattern.test(s) }
+    return false
+  }
+
+  /// A value as the log may show it: its type, or for a string its length and shape (digits as 9, letters as a, the
+  /// first 40 characters), so no message text reaches the log.
+  static func shape(_ v: JSONValue?) -> String {
+    guard let v else { return "undefined" }
+    guard case let .string(s) = v else { return v.zodTypeName }
+    let masked = String(s.prefix(40).map { c -> Character in c.isNumber ? "9" : c.isLetter ? "a" : c })
+    return "string(\(s.count))" + (s.isEmpty ? "" : " \(masked)") + (s.count > 40 ? "…" : "")
+  }
+
+  /// What came as the permalink of an item whose ts could not be read from it.
+  static func linkShape(_ v: JSONValue?) -> String {
+    guard let v else { return "undefined" }
+    guard case let .string(s) = v else { return v.zodTypeName }
+    if s.isEmpty { return "empty" }
+    return s.contains("/archives/") ? "archives link without /p<ts>" : "other text (\(s.count))"
   }
 
   /// z.object({ reactions: z.array(z.object({ name: z.string(), users: z.array(z.string()) })) }).parse(v).reactions
