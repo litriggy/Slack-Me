@@ -427,10 +427,12 @@ public final class Core {
     let gatedAt = clock.nowMs()
     if verdict != .inScope {
       log.write("scope", "\(verdict.rawValue) \(input.channel) \(input.messageTs)")
-      // Passive triggers (channel questions, DMs) never get a refusal posted: just stay silent.
-      if CoreText.passive.contains(input.reason) { return RespondResult(status: .skipped, note: verdict.rawValue) }
-      return RespondResult(
-        status: .refused, posts: [OutPost(text: out(verdict == .personal ? prompts.refusalPersonal : prompts.refusalOffTopic))], note: verdict.rawValue)
+      // The owner refuses only personal questions (someone's own life, résumé or personal projects, and credentials), and
+      // only one asked straight at him gets the refusal posted. Anything else not for the bot (small talk, a prompt that
+      // tries to change its rules, a gate that failed) and every passive trigger (channel questions, DMs, thread replies)
+      // just stays unanswered, for the owner to answer himself.
+      if verdict != .personal || CoreText.passive.contains(input.reason) { return RespondResult(status: .skipped, note: verdict.rawValue) }
+      return RespondResult(status: .refused, posts: [OutPost(text: out(prompts.refusalPersonal))], note: verdict.rawValue)
     }
 
     // 2) not asked of the owner (the router's "to"): stay out, silently, whatever the trigger allowed.

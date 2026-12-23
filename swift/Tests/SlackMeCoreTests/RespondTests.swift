@@ -89,7 +89,7 @@ struct RespondTests {
     }
   }
 
-  @Test("out of scope: refused for an explicit call, silent for passive triggers; personal gets its own refusal")
+  @Test("out of scope: only a personal question asked straight at the owner is refused; off topic and passive triggers stay silent")
   func scopeGate() async throws {
     let root = try TempDataRoot()
     defer { root.remove() }
@@ -97,17 +97,19 @@ struct RespondTests {
     let llm = FakeLLM()
     llm.gates(scope: "off_topic")
     let core = try makeCore(root, llm: llm)
-    let refused = try await ask(core)
-    #expect(refused == RespondResult(status: .refused, posts: [OutPost(text: prompts.refusalOffTopic)], note: "off_topic"))
+    let offTopic = try await ask(core)
+    #expect(offTopic == RespondResult(status: .skipped, note: "off_topic"), "no canned refusal under the owner's name")
     let silent = try await ask(core, reason: .question, ts: "1700000200.000100")
     #expect(silent == RespondResult(status: .skipped, note: "off_topic"))
     llm.gates(scope: "personal")
     let personal = try await ask(core, ts: "1700000300.000100")
-    #expect(personal.posts == [OutPost(text: prompts.refusalPersonal)] && personal.note == "personal")
+    #expect(personal == RespondResult(status: .refused, posts: [OutPost(text: prompts.refusalPersonal)], note: "personal"))
+    let passivePersonal = try await ask(core, reason: .question, ts: "1700000400.000100")
+    #expect(passivePersonal == RespondResult(status: .skipped, note: "personal"))
     #expect(llm.answerRequests.isEmpty, "the answer model never ran")
   }
 
-  @Test("a scope failure fails closed (off_topic), a router failure means deep with no line")
+  @Test("a scope failure fails closed (off_topic, nothing posted), a router failure means deep with no line")
   func gateFailures() async throws {
     let root = try TempDataRoot()
     defer { root.remove() }
@@ -116,7 +118,7 @@ struct RespondTests {
     llm.onQuick { _ in throw BotError("claude 실행 실패: spawn claude ENOENT") }
     let core = try makeCore(root, llm: llm, log: logs.log)
     let r = try await ask(core)
-    #expect(r.status == .refused && r.note == "off_topic")
+    #expect(r == RespondResult(status: .skipped, note: "off_topic"))
     #expect(logs.contains("[scope] 분류 실패 → off_topic 처리: claude 실행 실패: spawn claude ENOENT"))
     #expect(logs.contains("[route] 분류 실패 → deep: claude 실행 실패: spawn claude ENOENT"))
   }
